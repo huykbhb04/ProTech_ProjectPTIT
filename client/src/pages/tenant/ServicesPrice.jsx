@@ -191,32 +191,18 @@ const ServicesPrice = () => {
               { id: '3', name: 'Nhà nguyên căn' },
               { id: '2', name: 'Căn hộ chung cư' },
               { id: '8', name: 'Căn hộ mini' },
-              { id: '12', name: 'Căn hộ dịch vụ' },
               { id: '5', name: 'Ở ghép' },
-              { id: '4', name: 'Mặt bằng' },
-              { id: 'pricing', name: 'Bảng giá dịch vụ' },
               { id: 'roommates', name: 'Tìm bạn cùng phòng' }
-            ].filter(cat => cat.id !== 'roommates' || user?.role === 'tenant').map(cat => {
-              const isActive = cat.id === 'pricing';
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => {
-                    if (cat.id === 'roommates') { navigate('/tenant/roommates'); return; }
-                    if (cat.id === 'pricing') return;
-                    navigate(`/tenant/discover?category=${cat.id}`);
-                  }}
-                  className={`pb-1 transition-all border-b-2 whitespace-nowrap text-[13px] ${
-                    isActive 
-                      ? 'border-indigo-600 text-indigo-600 font-bold' 
-                      : 'border-transparent text-[#515d81] hover:text-indigo-600 hover:border-indigo-600/30 font-semibold'
-                  }`}
-                >
-                  {cat.name}
-                </button>
-              );
-            })}
+            ].filter(cat => cat.id !== 'roommates' || user?.role === 'tenant').map(cat => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => navigate(cat.id === 'roommates' ? '/tenant/roommates' : `/tenant/discover?category=${cat.id}`)}
+                className="pb-1 transition-all border-b-2 whitespace-nowrap text-[13px] border-transparent text-[#515d81] hover:text-indigo-600 hover:border-indigo-600/30 font-semibold"
+              >
+                {cat.name}
+              </button>
+            ))}
           </div>
         </div>
       </nav>

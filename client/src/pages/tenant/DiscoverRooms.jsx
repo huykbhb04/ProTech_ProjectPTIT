@@ -5,14 +5,12 @@ import { toast } from 'react-hot-toast';
 import {
   Award,
   BadgeCheck,
-  Calendar,
   ChevronLeft,
   ChevronRight,
   Clock3,
   Filter,
   Heart,
   Home,
-  LogOut,
   MapPin,
   MoveRight,
   ParkingCircle,
@@ -23,15 +21,14 @@ import {
   SlidersHorizontal,
   Sparkles,
   Star,
-  User,
   WashingMachine,
   Wifi,
   Wind,
 } from 'lucide-react';
 import api from '../../services/api';
 import listingService from '../../services/listingService';
-import { toggleSaveListing, fetchSavedIds } from '../../features/savedListings/savedListingsSlice';
-import { logout, reset } from '../../features/auth/authSlice';
+import { toggleSaveListing } from '../../features/savedListings/savedListingsSlice';
+import TenantSiteNavbar from '../../components/layout/TenantSiteNavbar';
 import provincesData from '../../data/vietnam_provinces.json';
 
 const removeAccents = (str) => {
@@ -399,12 +396,6 @@ const DiscoverRooms = () => {
     return () => clearInterval(interval);
   }, []);
 
-  useEffect(() => {
-    if (user && (user.role === 'tenant' || user.role === 'guest')) {
-      dispatch(fetchSavedIds());
-    }
-  }, [dispatch, user]);
-
   // Advanced Filter Modal States
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const [tempPrice, setTempPrice] = useState('all');
@@ -474,12 +465,6 @@ const DiscoverRooms = () => {
       setSelectedCategory('all');
     }
   }, [searchParams]);
-
-  const handleLogout = () => {
-    dispatch(logout());
-    dispatch(reset());
-    navigate('/');
-  };
 
   const filtered = useMemo(() => {
     let result = listings.filter(item => {
@@ -603,49 +588,7 @@ const DiscoverRooms = () => {
     <div className="min-h-screen bg-[#faf8ff] text-[#191b23]">
       <style>{`:root { --primary: ${primary}; } .no-scrollbar::-webkit-scrollbar { display: none; } .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }`}</style>
 
-      <nav className="sticky top-0 z-50 border-b border-[#e2e8f0] bg-white/95 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between px-4 md:px-8">
-          <div className="flex items-center gap-8">
-            <Link to="/" className="flex flex-col items-start min-w-fit group shrink-0">
-                <div className="flex items-center">
-                    <span className="text-2xl font-black tracking-tighter uppercase text-indigo-600">PropTech</span>
-                </div>
-                <span className="text-[10px] font-bold text-gray-500 uppercase tracking-tight -mt-1 hidden md:block">Nền tảng thuê phòng thông minh</span>
-            </Link>
-          </div>
-
-          <div className="flex items-center gap-2 md:gap-3">
-            {(!user || user.role === 'tenant' || user.role === 'guest') && (
-              <>
-                <Link to="/tenant/saved" className="hidden sm:flex items-center gap-2 rounded-[8px] border border-[#e2e8f0] px-4 py-2 text-[14px] font-medium text-[#191b23] transition-colors hover:border-[var(--primary)] hover:text-[var(--primary)]">
-                  <Heart size={16} className="text-[#ba1a1a]" />
-                  Tin đã lưu
-                  {savedIds.length > 0 && <span className="ml-1 rounded-full bg-[#ba1a1a] px-2 py-0.5 text-[11px] font-bold text-white">{savedIds.length}</span>}
-                </Link>
-                <Link to="/tenant/bookings" className="hidden sm:flex items-center gap-2 rounded-[8px] border border-[#e2e8f0] px-4 py-2 text-[14px] font-medium text-[#191b23] transition-colors hover:border-[var(--primary)] hover:text-[var(--primary)]">
-                  <Calendar size={16} className="text-[#737686]" />
-                  Lịch hẹn
-                </Link>
-              </>
-            )}
-            {user ? (
-              <>
-                <Link to={`/${user.role === 'guest' ? 'tenant' : user.role}/profile`} className="flex items-center gap-2 rounded-[8px] border border-[#e2e8f0] px-3 py-2 text-[14px] font-medium text-[#191b23] hover:border-[var(--primary)] hover:text-[var(--primary)]">
-                  <User size={16} />
-                  <span className="hidden md:inline">{user.full_name || user.fullName || 'Tài khoản'}</span>
-                </Link>
-                <button onClick={handleLogout} className="inline-flex items-center gap-2 rounded-[8px] bg-[#0c1a3a] px-4 py-2 text-[14px] font-medium text-white hover:opacity-90">
-                  <LogOut size={16} /> <span className="hidden md:inline">Đăng xuất</span>
-                </button>
-              </>
-            ) : (
-              <>
-                <Link to="/login" className="rounded-[8px] px-4 py-2 text-[14px] font-medium text-[#191b23] transition-colors hover:bg-[#f3f3fe]">Đăng nhập</Link>
-                <Link to="/register" className="rounded-[8px] bg-[var(--primary)] px-5 py-2 text-[14px] font-medium text-white shadow-sm transition-opacity hover:opacity-90">Đăng ký</Link>
-              </>
-            )}
-          </div>
-        </div>
+      <TenantSiteNavbar primaryColor={primary}>
         <div className="border-t border-[#e2e8f0] bg-white shadow-sm">
           <div className="mx-auto max-w-[1280px] px-4 md:px-8 py-4 flex items-center gap-8 overflow-x-auto no-scrollbar scroll-smooth">
             {[
@@ -653,10 +596,7 @@ const DiscoverRooms = () => {
               { id: '3', name: 'Nhà nguyên căn' },
               { id: '2', name: 'Căn hộ chung cư' },
               { id: '8', name: 'Căn hộ mini' },
-              { id: '12', name: 'Căn hộ dịch vụ' },
               { id: '5', name: 'Ở ghép' },
-              { id: '4', name: 'Mặt bằng' },
-              { id: 'pricing', name: 'Bảng giá dịch vụ' },
               { id: 'roommates', name: 'Tìm bạn cùng phòng' }
             ].filter(cat => cat.id !== 'roommates' || user?.role === 'tenant').map(cat => {
               const isActive = selectedCategory === cat.id;
@@ -669,10 +609,6 @@ const DiscoverRooms = () => {
                       navigate('/tenant/roommates');
                       return;
                     }
-                    if (cat.id === 'pricing') {
-                      navigate('/services-price');
-                      return;
-                    }
                     setSelectedCategory(cat.id);
                     setSearchParams(prev => {
                       prev.set('category', cat.id);
@@ -680,8 +616,8 @@ const DiscoverRooms = () => {
                     });
                   }}
                   className={`pb-1 transition-all border-b-2 whitespace-nowrap text-[13px] ${
-                    isActive 
-                      ? 'border-[var(--primary)] text-[var(--primary)] font-bold' 
+                    isActive
+                      ? 'border-[var(--primary)] text-[var(--primary)] font-bold'
                       : 'border-transparent text-[#515d81] hover:text-[var(--primary)] hover:border-[var(--primary)]/30 font-semibold'
                   }`}
                 >
@@ -691,7 +627,7 @@ const DiscoverRooms = () => {
             })}
           </div>
         </div>
-      </nav>
+      </TenantSiteNavbar>
 
       <main>
         <section className="relative z-[45]">

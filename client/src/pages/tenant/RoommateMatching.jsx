@@ -1,16 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useSelector } from 'react-redux';
-import { Users, MapPin, Clock3, Info, Search, LoaderCircle, CalendarDays, ArrowLeft, Eye, EyeOff, CircleCheck, Phone, Mail } from 'lucide-react';
-import TopNavbar from '../../components/layout/TopNavbar';
+import { Users, MapPin, Clock3, Info, Search, LoaderCircle, CalendarDays, ArrowLeft, Phone, Mail } from 'lucide-react';
+import TenantSiteNavbar from '../../components/layout/TenantSiteNavbar';
 import RoommateAreaPicker from '../../components/RoommateAreaPicker';
 import api from '../../services/api';
 import './RoommateMatching.css';
 
 const navigation = [
   ['1', 'Phòng trọ'], ['3', 'Nhà nguyên căn'], ['2', 'Căn hộ chung cư'],
-  ['8', 'Căn hộ mini'], ['12', 'Căn hộ dịch vụ'], ['5', 'Ở ghép'], ['4', 'Mặt bằng'],
-  ['pricing', 'Bảng giá dịch vụ'], ['roommates', 'Tìm bạn cùng phòng'],
+  ['8', 'Căn hộ mini'], ['5', 'Ở ghép'], ['roommates', 'Tìm bạn cùng phòng'],
 ];
 const defaults = {
   schema_version: 2, gender: '', smoking: '', pets: '', cleanliness: 2, shared_meals: 2,
@@ -20,9 +18,9 @@ const defaults = {
 const labels = { location: 'Địa điểm', budget: 'Tài chính', schedule: 'Giờ giấc', habits: 'Lối sống', duration: 'Thời gian thuê' };
 
 const searchStatuses = [
-  { id: 'active', label: 'Đang tìm', icon: Eye, description: 'Hồ sơ xuất hiện trong kết quả tìm bạn của người khác.' },
-  { id: 'hidden', label: 'Tạm ẩn', icon: EyeOff, description: 'Hồ sơ được giữ lại và không xuất hiện trong các lần tìm kiếm mới.' },
-  { id: 'matched', label: 'Đã tìm được bạn', icon: CircleCheck, description: 'Đã ngừng tìm bạn. Hồ sơ được giữ lại để bạn có thể tìm lại khi cần.' },
+  { id: 'active', label: 'Đang tìm', description: 'Hồ sơ xuất hiện trong kết quả tìm bạn của người khác.' },
+  { id: 'hidden', label: 'Tạm ẩn', description: 'Hồ sơ được giữ lại và không xuất hiện trong các lần tìm kiếm mới.' },
+  { id: 'matched', label: 'Đã tìm được bạn', description: 'Đã ngừng tìm bạn. Hồ sơ được giữ lại để bạn có thể tìm lại khi cần.' },
 ];
 
 function MatchContact({ match }) {
@@ -63,7 +61,6 @@ function TimeRange({ title, prefix, values, onChange }) {
 }
 
 export default function RoommateMatching() {
-  const { user } = useSelector(state => state.auth);
   const [values, setValues] = useState(defaults);
   const [budget, setBudget] = useState({ min: 2000000, max: 3000000 });
   const [loadingProfile, setLoadingProfile] = useState(true);
@@ -74,6 +71,7 @@ export default function RoommateMatching() {
   const [statusUpdating, setStatusUpdating] = useState(false);
   const [profileLoadFailed, setProfileLoadFailed] = useState(false);
   const [statusNotice, setStatusNotice] = useState('');
+  const isSearchActive = profileStatus === 'active';
   const currentStatus = searchStatuses.find(item => item.id === profileStatus);
   const change = (key, value) => setValues(previous => ({ ...previous, [key]: value }));
 
@@ -103,9 +101,7 @@ export default function RoommateMatching() {
       setMatches(null);
       setStatusNotice(data.status === 'active'
         ? 'Đã bật tìm bạn trở lại. Hồ sơ của bạn có thể được gợi ý cho người khác.'
-        : data.status === 'matched'
-          ? 'Đã ghi nhận bạn tìm được người ở cùng. Hồ sơ sẽ không xuất hiện trong các lần tìm kiếm mới.'
-          : 'Đã tạm ẩn hồ sơ khỏi các lần tìm kiếm mới.');
+        : 'Đã tạm ẩn hồ sơ khỏi các lần tìm kiếm mới.');
     } catch (err) {
       setError(err.response?.data?.message || 'Không cập nhật được trạng thái. Vui lòng thử lại.');
     } finally { setStatusUpdating(false); }
@@ -124,7 +120,7 @@ export default function RoommateMatching() {
       const saved = await api.post('/roommates/profile', { budget_min: Number(budget.min), budget_max: Number(budget.max), lifestyle_vector: values });
       setProfileStatus(saved.data.status);
       if (saved.data.status !== 'active') {
-        setStatusNotice('Đã lưu thông tin. Hồ sơ vẫn được ẩn cho đến khi bạn chọn Tìm bạn trở lại.');
+        setStatusNotice('Đã lưu thông tin. Hồ sơ vẫn được ẩn cho đến khi bạn bật lại tìm bạn.');
         return;
       }
       const { data } = await api.get('/roommates/matches');
@@ -134,10 +130,10 @@ export default function RoommateMatching() {
   };
 
   return <div className="roommate-page">
-    <TopNavbar user={user} />
+    <TenantSiteNavbar />
     <nav className="rm-navigation" aria-label="Danh mục phòng">
       <div>{navigation.map(([id, title]) => <Link key={id} aria-current={id === 'roommates' ? 'page' : undefined}
-        to={id === 'roommates' ? '/tenant/roommates' : id === 'pricing' ? '/services-price' : `/tenant/discover?category=${id}`}>{title}</Link>)}</div>
+        to={id === 'roommates' ? '/tenant/roommates' : `/tenant/discover?category=${id}`}>{title}</Link>)}</div>
     </nav>
     <main className="rm-main">
       <div className="rm-heading"><div><h1>Tìm bạn cùng phòng</h1><p>Tìm người hợp lối sống, cùng khu vực bạn muốn ở.</p></div>
@@ -145,25 +141,21 @@ export default function RoommateMatching() {
       {!loadingProfile && !profileLoadFailed && <section className="rm-status-panel" aria-labelledby="rm-status-title">
         <div className="rm-status-heading"><div><h2 id="rm-status-title">Trạng thái tìm bạn</h2>
           <p>{currentStatus?.description || 'Bạn chưa đăng hồ sơ. Hoàn thiện thông tin và nhấn tìm bạn để bắt đầu.'}</p></div>
-          {profileStatus && <span className={`rm-status-pill rm-status-${profileStatus}`}><span />{currentStatus?.label}</span>}
-        </div>
-        {profileStatus && <>
-          <div className="rm-status-options" role="group" aria-label="Đổi trạng thái tìm bạn">
-            {searchStatuses.map(item => {
-              const Icon = item.icon;
-              return <button type="button" key={item.id} aria-pressed={profileStatus === item.id}
-                disabled={statusUpdating || submitting || profileStatus === item.id}
-                onClick={() => updateSearchStatus(item.id)}>
-                <Icon size={18} /><span>{item.label}</span>
-                {profileStatus === item.id && <CircleCheck size={15} className="rm-status-check" />}
-              </button>;
-            })}
+          <div className="rm-status-control">
+            <span>{currentStatus?.label || 'Chưa bật'}</span>
+            <button
+              type="button"
+              className="rm-status-switch"
+              role="switch"
+              aria-labelledby="rm-status-title"
+              aria-checked={isSearchActive}
+              disabled={!profileStatus || statusUpdating || submitting}
+              onClick={() => updateSearchStatus(isSearchActive ? 'hidden' : 'active')}
+            >
+              <span aria-hidden="true" />
+            </button>
           </div>
-          {profileStatus !== 'active' && <div className="rm-status-resume"><span>Thông tin và tiêu chí tìm bạn vẫn được giữ nguyên.</span>
-            <button type="button" disabled={statusUpdating || submitting} onClick={() => updateSearchStatus('active')}>
-              {statusUpdating ? <LoaderCircle size={16} className="animate-spin" /> : <Search size={16} />} Tìm bạn trở lại
-            </button></div>}
-        </>}
+        </div>
         <div className="rm-status-feedback" role="status" aria-live="polite">{statusUpdating ? 'Đang cập nhật trạng thái…' : statusNotice}</div>
       </section>}
       {error && <div className="rm-error rm-page-error" role="alert">{error}</div>}
@@ -209,9 +201,9 @@ export default function RoommateMatching() {
             <div className="rm-duration"><h2><CalendarDays /> Thời gian thuê</h2><div className="rm-two"><label className="rm-field">Ngày chuyển vào<input required type="date" value={values.move_in} onChange={e => change('move_in', e.target.value)} /></label>
               <label className="rm-field">Thời hạn thuê<select value={values.lease_months} onChange={e => change('lease_months', Number(e.target.value))}>{[1, 3, 6, 12, 24].map(n => <option value={n} key={n}>{n} tháng</option>)}</select></label></div></div>
           </section>
-          <button className="rm-submit" type="submit" disabled={submitting || statusUpdating || profileLoadFailed}>{submitting ? <LoaderCircle className="animate-spin" size={21} /> : <Search size={21} />}{submitting ? 'Đang xử lý…' : profileStatus && profileStatus !== 'active' ? 'Lưu thông tin' : 'Tìm bạn cùng phòng'}</button>
-          <p className="rm-footnote">{profileStatus && profileStatus !== 'active'
-            ? 'Lưu thông tin không bật lại tìm kiếm. Chọn “Tìm bạn trở lại” khi bạn sẵn sàng.'
+          <button className="rm-submit" type="submit" disabled={submitting || statusUpdating || profileLoadFailed}>{submitting ? <LoaderCircle className="animate-spin" size={21} /> : <Search size={21} />}{submitting ? 'Đang xử lý…' : profileStatus && !isSearchActive ? 'Lưu thông tin' : 'Tìm bạn cùng phòng'}</button>
+          <p className="rm-footnote">{profileStatus && !isSearchActive
+            ? 'Lưu thông tin không bật lại tìm kiếm. Bật công tắc “Trạng thái tìm bạn” khi bạn sẵn sàng.'
             : 'Kết quả được xếp theo độ tương đồng trên thang 100.'}</p>
           </div>
         </form>}

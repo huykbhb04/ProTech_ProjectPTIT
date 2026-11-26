@@ -462,19 +462,14 @@ const RoomDetail = () => {
                             { id: '3', name: 'Nhà nguyên căn' },
                             { id: '2', name: 'Căn hộ chung cư' },
                             { id: '8', name: 'Căn hộ mini' },
-                            { id: '12', name: 'Căn hộ dịch vụ' },
                             { id: '5', name: 'Ở ghép' },
-                            { id: '4', name: 'Mặt bằng' },
-                            { id: 'pricing', name: 'Bảng giá dịch vụ' },
-              { id: 'roommates', name: 'Tìm bạn cùng phòng' }
+                            { id: 'roommates', name: 'Tìm bạn cùng phòng' }
                         ].filter(cat => cat.id !== 'roommates' || user?.role === 'tenant').map(cat => {
-                            const targetUrl = cat.id === 'roommates' ? '/tenant/roommates' : cat.id === 'pricing' 
-                                ? '/services-price' 
-                                : `/tenant/discover?category=${cat.id}`;
+                            const targetUrl = cat.id === 'roommates' ? '/tenant/roommates' : `/tenant/discover?category=${cat.id}`;
                             return (
-                                <Link 
-                                    key={cat.id} 
-                                    className="text-[13px] font-bold text-[#434655] hover:text-[#004ac6] transition-colors whitespace-nowrap py-1" 
+                                <Link
+                                    key={cat.id}
+                                    className="text-[13px] font-bold text-[#434655] hover:text-[#004ac6] transition-colors whitespace-nowrap py-1"
                                     to={targetUrl}
                                 >
                                     {cat.name}
