@@ -12,8 +12,9 @@ router.post('/generate-description', protect, aiController.generateDescription);
 // AI Chat
 router.post('/chat', protect, aiController.chat);
 
-// AI Price Suggestion (ML)
+// AI Price Suggestion (ML V6)
 router.post('/predict-price', protect, aiController.predictPrice);
+router.get('/price-model-status', protect, aiController.getPriceModelStatus);
 
 // AI OCR
 router.post('/ocr/cccd', protect, uploadMemory.single('file'), ocrController.processCCCD);
