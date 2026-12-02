@@ -9,7 +9,7 @@ const getBuildingForLandlord = async (buildingId, landlordId) => {
     const [rows] = await db.execute(
         `SELECT b.*
          FROM buildings b
-         WHERE b.building_id = ? AND b.landlord_id = ?
+         WHERE b.building_id = ? AND b.landlord_id = ? AND b.archived_at IS NULL
          LIMIT 1`,
         [buildingId, landlordId]
     );
@@ -21,7 +21,7 @@ const getRoomForLandlord = async (roomId, landlordId) => {
         `SELECT r.*, b.landlord_id, b.name AS building_name, b.address_full
          FROM rooms r
          JOIN buildings b ON b.building_id = r.building_id
-         WHERE r.room_id = ? AND b.landlord_id = ?
+         WHERE r.room_id = ? AND b.landlord_id = ? AND b.archived_at IS NULL
          LIMIT 1`,
         [roomId, landlordId]
     );
@@ -34,7 +34,7 @@ const getListingForLandlord = async (listingId, landlordId) => {
          FROM room_listings rl
          JOIN rooms r ON r.room_id = rl.room_id
          JOIN buildings b ON b.building_id = r.building_id
-         WHERE rl.listing_id = ? AND b.landlord_id = ?
+         WHERE rl.listing_id = ? AND b.landlord_id = ? AND b.archived_at IS NULL
          LIMIT 1`,
         [listingId, landlordId]
     );
@@ -49,7 +49,7 @@ const getBookingForLandlord = async (bookingId, landlordId) => {
          JOIN rooms r ON r.room_id = bk.room_id
          JOIN buildings b ON b.building_id = r.building_id
          JOIN users u ON u.user_id = bk.tenant_id
-         WHERE bk.booking_id = ? AND b.landlord_id = ?
+         WHERE bk.booking_id = ? AND b.landlord_id = ? AND b.archived_at IS NULL
          LIMIT 1`,
         [bookingId, landlordId]
     );
@@ -68,7 +68,7 @@ const getContractForLandlord = async (contractId, landlordId) => {
          FROM contracts c
          JOIN rooms r ON r.room_id = c.room_id
          JOIN buildings b ON b.building_id = r.building_id
-         WHERE c.contract_id = ? AND b.landlord_id = ?
+         WHERE c.contract_id = ? AND b.landlord_id = ? AND b.archived_at IS NULL
          LIMIT 1`,
         [contractId, landlordId]
     );

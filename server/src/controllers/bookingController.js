@@ -201,6 +201,30 @@ exports.confirmBooking = async (req, res) => {
     }
 };
 
+exports.completeBooking = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const landlordId = getUserId(req.user);
+        const booking = await Booking.findById(id);
+        if (!booking || booking.landlord_id !== landlordId) {
+            return res.status(404).json({ message: 'Không tìm thấy lịch hẹn thuộc quyền quản lý của bạn.' });
+        }
+        if (booking.status !== 'confirmed') {
+            return res.status(400).json({ message: 'Chỉ lịch hẹn đã xác nhận mới có thể hoàn thành.' });
+        }
+        const scheduledAt = new Date(`${booking.booking_date}T${String(booking.booking_time).slice(0, 8)}`);
+        if (!Number.isNaN(scheduledAt.getTime()) && scheduledAt > new Date()) {
+            return res.status(400).json({ message: 'Chưa đến thời gian xem phòng.' });
+        }
+        if (!await Booking.updateStatusIfCurrent(id, 'completed', 'confirmed')) {
+            return res.status(409).json({ message: 'Trạng thái lịch hẹn đã thay đổi. Vui lòng tải lại.' });
+        }
+        res.json({ success: true, message: 'Đã đánh dấu lịch hẹn hoàn thành.' });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
 exports.rejectBooking = async (req, res) => {
     const connection = await db.getConnection();
     try {

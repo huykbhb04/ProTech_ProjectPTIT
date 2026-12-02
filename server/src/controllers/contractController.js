@@ -22,8 +22,8 @@ exports.createContractFromBooking = async (req, res) => {
         if (!isLandlord && booking.tenant_id !== actorId) {
             return res.status(403).json({ message: 'Không có quyền tạo hợp đồng cho lịch hẹn này.' });
         }
-        if (!['confirmed', 'completed'].includes(booking.status)) {
-            return res.status(400).json({ message: 'Chỉ có thể tạo hợp đồng từ lịch hẹn đã được xác nhận.' });
+        if (booking.status !== 'completed') {
+            return res.status(400).json({ message: 'Chỉ có thể tạo hợp đồng sau khi lịch xem phòng đã hoàn thành.' });
         }
 
         // Check if contract already exists

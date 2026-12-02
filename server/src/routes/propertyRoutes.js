@@ -10,6 +10,8 @@ router.use(protect, landlordOnly);
 router.post('/buildings', propertyController.createBuilding);
 router.get('/buildings', propertyController.getMyBuildings);
 router.get('/buildings/:id', propertyController.getBuilding);
+router.put('/buildings/:id', propertyController.updateBuilding);
+router.delete('/buildings/:id', propertyController.archiveBuilding);
 
 // Room Routes
 router.post('/rooms', propertyController.createRoom);

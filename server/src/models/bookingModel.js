@@ -96,6 +96,12 @@ class Booking {
         return result.affectedRows > 0;
     }
 
+    static async updateStatusIfCurrent(bookingId, status, currentStatus) {
+        const query = 'UPDATE bookings SET status = ? WHERE booking_id = ? AND status = ?';
+        const [result] = await db.execute(query, [status, bookingId, currentStatus]);
+        return result.affectedRows > 0;
+    }
+
     static async updateStatus(bookingId, status) {
         const query = 'UPDATE bookings SET status = ? WHERE booking_id = ?';
         const [result] = await db.execute(query, [status, bookingId]);
