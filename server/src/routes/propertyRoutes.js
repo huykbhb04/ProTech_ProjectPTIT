@@ -1,10 +1,10 @@
 const express = require('express');
 const router = express.Router();
 const propertyController = require('../controllers/propertyController');
-const { protect } = require('../middleware/authMiddleware');
+const { protect, landlordOnly } = require('../middleware/authMiddleware');
 
-// Protected routes (require login)
-router.use(protect);
+// Property management is landlord-only; controllers additionally verify ownership.
+router.use(protect, landlordOnly);
 
 // Building Routes
 router.post('/buildings', propertyController.createBuilding);

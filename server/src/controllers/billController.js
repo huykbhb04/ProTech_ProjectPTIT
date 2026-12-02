@@ -4,6 +4,7 @@ const cloudinary = require('../config/cloudinary');
 const axios = require('axios');
 const FormData = require('form-data');
 const fs = require('fs');
+const { getUserId, getBillForLandlord, getBillForTenant, getRoomForLandlord } = require('../middleware/ownershipMiddleware');
 
 // ==================== Tenant Endpoints ====================
 
@@ -21,13 +22,14 @@ exports.getBillDetail = async (req, res) => {
     try {
         const { id } = req.params;
         const bill = await Bill.getById(id);
-
         if (!bill) {
             return res.status(404).json({ message: 'Không tìm thấy hóa đơn' });
         }
 
-        // Verify access
-        if (req.user.role === 'tenant' && bill.tenant_id !== req.user.user_id) {
+        const actorId = getUserId(req.user);
+        const landlordBill = req.user.role === 'landlord' ? await getBillForLandlord(id, actorId) : null;
+        const tenantBill = req.user.role === 'tenant' ? await getBillForTenant(id, actorId) : null;
+        if (!landlordBill && !tenantBill && req.user.role !== 'admin') {
             return res.status(403).json({ message: 'Không có quyền truy cập' });
         }
 
@@ -45,6 +47,14 @@ exports.uploadMeterReading = async (req, res) => {
 
         if (!file) {
             return res.status(400).json({ message: 'Vui lòng upload ảnh đồng hồ để làm bằng chứng' });
+        }
+
+        const bill = await getBillForTenant(id, getUserId(req.user));
+        if (!bill) {
+            return res.status(404).json({ message: 'Không tìm thấy hóa đơn hoặc bạn không có quyền cập nhật.' });
+        }
+        if (['paid', 'cancelled'].includes(bill.status)) {
+            return res.status(400).json({ message: 'Hóa đơn đã kết thúc và không thể cập nhật chỉ số.' });
         }
 
         // file.path = Cloudinary URL (https://...) when using multer-cloudinary
@@ -82,12 +92,16 @@ exports.uploadMeterReading = async (req, res) => {
             }
         }
 
+        if (!['electricity', 'water'].includes(type) || !Number.isFinite(Number(reading)) || Number(reading) < 0) {
+            return res.status(400).json({ message: 'Loại hoặc chỉ số công tơ không hợp lệ.' });
+        }
+
         // Update bill with meter reading
         await Bill.updateMeterReading(id, type, reading, cloudinaryUrl, confidence);
 
         // Recalculate total if both readings are available
-        const bill = await Bill.getById(id);
-        if (bill.electricity_new && bill.water_new) {
+        const updatedBill = await Bill.getById(id);
+        if (updatedBill.electricity_new !== null && updatedBill.water_new !== null) {
             await Bill.calculateTotalAmount(id);
         }
 
@@ -110,15 +124,23 @@ exports.submitPaymentProof = async (req, res) => {
         const { id } = req.params;
         const { payment_note, transaction_ref } = req.body;
         const file = req.file;
+        if (!file) return res.status(400).json({ message: 'Vui lòng tải lên bằng chứng thanh toán.' });
+        const bill = await getBillForTenant(id, getUserId(req.user));
+        if (!bill) return res.status(404).json({ message: 'Không tìm thấy hóa đơn hoặc bạn không có quyền cập nhật.' });
+        if (!['confirmed', 'overdue'].includes(bill.status)) {
+            return res.status(400).json({ message: 'Hóa đơn chưa ở trạng thái chờ thanh toán.' });
+        }
 
         const paymentData = {
             payment_method: 'transfer',
-            payment_proof_url: file ? file.path : null,
-            payment_note,
-            transaction_ref
+            payment_proof_url: file.path,
+            payment_note: payment_note || null,
+            transaction_ref: transaction_ref || null
         };
 
-        await Bill.submitPayment(id, paymentData);
+        if (!await Bill.submitPayment(id, paymentData)) {
+            return res.status(409).json({ message: 'Trạng thái hóa đơn đã thay đổi. Vui lòng tải lại.' });
+        }
 
         res.json({
             success: true,
@@ -133,7 +155,7 @@ exports.submitPaymentProof = async (req, res) => {
 
 exports.getLandlordBills = async (req, res) => {
     try {
-        const landlordId = req.user.user_id;
+        const landlordId = getUserId(req.user);
         const filters = {
             status: req.query.status,
             month: req.query.month
@@ -161,25 +183,19 @@ exports.getLandlordBills = async (req, res) => {
 exports.confirmBill = async (req, res) => {
     try {
         const { id } = req.params;
-        const landlordId = req.user.user_id;
+        const landlordId = getUserId(req.user);
 
-        const bill = await Bill.getById(id);
-
+        const bill = await getBillForLandlord(id, landlordId);
         if (!bill) {
-            return res.status(404).json({ message: 'Không tìm thấy hóa đơn' });
+            return res.status(404).json({ message: 'Không tìm thấy hóa đơn hoặc bạn không có quyền thực hiện.' });
+        }
+        if (!['pending', 'overdue'].includes(bill.status)) {
+            return res.status(400).json({ message: 'Chỉ hóa đơn đang chờ mới có thể xác nhận.' });
         }
 
-        // Verify ownership
-        const [building] = await require('../config/database').execute(
-            'SELECT landlord_id FROM buildings b JOIN rooms r ON b.building_id = r.building_id WHERE r.room_id = ?',
-            [bill.room_id]
-        );
-
-        if (building[0].landlord_id !== landlordId) {
-            return res.status(403).json({ message: 'Không có quyền thực hiện' });
+        if (!await Bill.confirmBill(id, landlordId)) {
+            return res.status(409).json({ message: 'Trạng thái hóa đơn đã thay đổi. Vui lòng tải lại.' });
         }
-
-        await Bill.confirmBill(id, landlordId);
 
         res.json({
             success: true,
@@ -193,14 +209,17 @@ exports.confirmBill = async (req, res) => {
 exports.approvePayment = async (req, res) => {
     try {
         const { id } = req.params;
-        const landlordId = req.user.user_id;
+        const landlordId = getUserId(req.user);
 
-        const bill = await Bill.getById(id);
+        const bill = await getBillForLandlord(id, landlordId);
         if (!bill) return res.status(404).json({ message: 'Bill not found' });
+        if (bill.status !== 'pending_approval') {
+            return res.status(400).json({ message: 'Chỉ hóa đơn đang chờ duyệt thanh toán mới có thể xác nhận.' });
+        }
 
-        // Verify ownership (simplified check if trusted middleware, but good to keep)
-
-        await Bill.approvePayment(id, landlordId);
+        if (!await Bill.approvePayment(id, landlordId)) {
+            return res.status(409).json({ message: 'Trạng thái hóa đơn đã thay đổi. Vui lòng tải lại.' });
+        }
 
         res.json({
             success: true,
@@ -214,12 +233,17 @@ exports.approvePayment = async (req, res) => {
 exports.landlordMarkAsPaid = async (req, res) => {
     try {
         const { id } = req.params;
-        // For landlord manually marking as paid (cash), logic remains similar but perhaps direct to paid
         const { payment_method = 'cash', payment_note } = req.body;
+        const landlordId = getUserId(req.user);
+        const bill = await getBillForLandlord(id, landlordId);
+        if (!bill) return res.status(404).json({ message: 'Bill not found' });
+        if (!['confirmed', 'overdue'].includes(bill.status)) {
+            return res.status(400).json({ message: 'Chỉ hóa đơn chưa thu mới có thể đánh dấu đã thanh toán.' });
+        }
 
         const paymentData = {
             payment_method,
-            payment_note,
+            payment_note: payment_note || null,
             payment_proof_url: null,
             transaction_ref: 'CASH-' + Date.now()
         };
@@ -229,7 +253,9 @@ exports.landlordMarkAsPaid = async (req, res) => {
         // Let's keep markAsPaid existing logic for 'Cash' but ensure it sets status='paid'.
         // My Bill.markAsPaid sets status='paid'. That is fine.
 
-        await Bill.markAsPaid(id, paymentData);
+        if (!await Bill.markAsPaid(id, paymentData)) {
+            return res.status(409).json({ message: 'Trạng thái hóa đơn đã thay đổi. Vui lòng tải lại.' });
+        }
 
         res.json({
             success: true,
@@ -246,9 +272,17 @@ exports.generateVietQR = async (req, res) => {
     try {
         const { id } = req.params;
         const bill = await Bill.getById(id);
-
         if (!bill) {
             return res.status(404).json({ message: 'Không tìm thấy hóa đơn' });
+        }
+        if (bill.status === 'paid' || bill.status === 'cancelled') {
+            return res.status(400).json({ message: 'Hóa đơn không còn có thể thanh toán.' });
+        }
+        const actorId = getUserId(req.user);
+        const landlordBill = req.user.role === 'landlord' ? await getBillForLandlord(id, actorId) : null;
+        const tenantBill = req.user.role === 'tenant' ? await getBillForTenant(id, actorId) : null;
+        if (!landlordBill && !tenantBill && req.user.role !== 'admin') {
+            return res.status(403).json({ message: 'Không có quyền truy cập' });
         }
 
         // Get landlord bank info
@@ -303,7 +337,21 @@ exports.generateVietQR = async (req, res) => {
 
 exports.createBill = async (req, res) => {
     try {
-        const billData = req.body;
+        const { contract_id, room_id } = req.body;
+        if (!contract_id || !room_id) {
+            return res.status(400).json({ message: 'Thiếu contract_id hoặc room_id.' });
+        }
+        const landlordId = getUserId(req.user);
+        const room = await getRoomForLandlord(room_id, landlordId);
+        if (!room) return res.status(403).json({ message: 'Phòng không thuộc quyền quản lý của bạn.' });
+        const contract = await Contract.getById(contract_id);
+        if (!contract || Number(contract.room_id) !== Number(room_id) || contract.landlord_id !== landlordId) {
+            return res.status(403).json({ message: 'Hợp đồng không thuộc phòng hoặc landlord hiện tại.' });
+        }
+        if (contract.status !== 'active') {
+            return res.status(400).json({ message: 'Chỉ hợp đồng đang hoạt động mới được tạo hóa đơn.' });
+        }
+        const billData = { ...req.body, contract_id, room_id };
         const billId = await Bill.create(billData);
 
         res.status(201).json({

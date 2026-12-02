@@ -5,6 +5,7 @@ import { toast } from 'react-hot-toast';
 import { ArrowLeft, Loader, Sparkles, CalendarClock, ShieldCheck, BadgePlus, RotateCw, CheckCircle2 } from 'lucide-react';
 import listingService from '../../services/listingService';
 import propertyService from '../../services/propertyService';
+import monetizationService from '../../services/monetizationService';
 import { getBuilding, getRooms } from '../../features/properties/propertySlice';
 
 const RENEWAL_OPTIONS = [
@@ -21,6 +22,7 @@ const EditListing = () => {
   const dispatch = useDispatch();
   const { buildingId, roomId } = useParams();
   const { currentBuilding, rooms } = useSelector((state) => state.properties);
+  const { token } = useSelector((state) => state.auth);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [room, setRoom] = useState(null);
@@ -81,7 +83,7 @@ const EditListing = () => {
       if (listing?.listing_id) {
         await listingService.updateListing(listing.listing_id, {
           ...form,
-          status: listing.status || 'active'
+          status: ['active', 'paused', 'closed'].includes(listing.status) ? listing.status : undefined
         });
         toast.success('Cập nhật tin đăng thành công');
       } else {
@@ -121,12 +123,20 @@ const EditListing = () => {
 
     try {
       setSaving(true);
-      const expiresAt = new Date(Date.now() + renewDays * 24 * 60 * 60 * 1000).toISOString();
-      await listingService.updateListing(listing.listing_id, {
-        ...form,
-        status: 'active',
-        expires_at: expiresAt,
-      });
+      const total = renewDays * 10000;
+      const wallet = await monetizationService.getWalletInfo(token);
+      if (Number(wallet?.balance || 0) < total) {
+        toast.error(`Số dư ví không đủ. Cần ${formatCurrency(total)} đ`);
+        return;
+      }
+      await monetizationService.processPayment({
+        listingId: listing.listing_id,
+        paymentType: 'listing_renewal',
+        referenceId: listing.listing_id,
+        paymentMethod: 'wallet',
+        durationDays: renewDays,
+      }, token);
+      const expiresAt = new Date(Math.max(Date.now(), new Date(listing.expires_at || 0).getTime()) + renewDays * 86400000).toISOString();
       setListing(prev => ({ ...prev, status: 'active', expires_at: expiresAt }));
       toast.success(`Đã gia hạn tin đăng ${renewDays} ngày`);
     } catch (err) {
@@ -256,7 +266,7 @@ const EditListing = () => {
           <div className="space-y-6">
             <div className="rounded-3xl border border-[#e2e8f0] bg-white p-6 shadow-sm">
               <div className="flex items-center gap-2 text-sm font-semibold text-[#0f172a]"><ShieldCheck size={16} className="text-emerald-600" /> Gia hạn tin đăng</div>
-              <p className="mt-2 text-sm text-[#64748b]">Gia hạn giúp tin tiếp tục hiển thị. Nếu backend chưa có cột ngày hết hạn, hệ thống vẫn kích hoạt lại tin về trạng thái hoạt động.</p>
+              <p className="mt-2 text-sm text-[#64748b]">Gia hạn thường: 10.000 đ/ngày. Phí được trừ từ ví khi bạn xác nhận.</p>
               <div className="mt-4 grid grid-cols-2 gap-2">
                 {RENEWAL_OPTIONS.map(opt => (
                   <button
@@ -269,8 +279,8 @@ const EditListing = () => {
                   </button>
                 ))}
               </div>
-              <button onClick={handleRenewListing} disabled={!listing?.listing_id || saving} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-blue-700 px-5 py-3 font-semibold text-white hover:bg-blue-800 disabled:opacity-50">
-                <RotateCw size={16} /> Gia hạn tin
+              <button onClick={handleRenewListing} disabled={!listing?.listing_id || saving} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-5 py-3 font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">
+                <RotateCw size={16} /> Thanh toán {formatCurrency(renewDays * 10000)} đ &amp; gia hạn
               </button>
               {isPremium && (
                 <div className="mt-3 rounded-2xl bg-amber-50 p-4 text-sm text-amber-800">

@@ -2,6 +2,7 @@ const Contract = require('../models/contractModel');
 const Booking = require('../models/bookingModel');
 const Property = require('../models/propertyModel');
 const Notification = require('../models/notificationModel');
+const { getUserId, getContractForLandlord, getContractForTenant } = require('../middleware/ownershipMiddleware');
 
 exports.createContractFromBooking = async (req, res) => {
     try {
@@ -12,9 +13,17 @@ exports.createContractFromBooking = async (req, res) => {
             return res.status(404).json({ message: 'Không tìm thấy thông tin đặt lịch.' });
         }
 
-        // Verify ownership/relationship
-        if (req.user.role === 'landlord' && booking.landlord_id !== req.user.user_id) {
+        // Both sides must own the booking relationship.
+        const actorId = getUserId(req.user);
+        const isLandlord = req.user.role === 'landlord';
+        if (isLandlord && booking.landlord_id !== actorId) {
             return res.status(403).json({ message: 'Không có quyền tạo hợp đồng cho lịch hẹn này.' });
+        }
+        if (!isLandlord && booking.tenant_id !== actorId) {
+            return res.status(403).json({ message: 'Không có quyền tạo hợp đồng cho lịch hẹn này.' });
+        }
+        if (!['confirmed', 'completed'].includes(booking.status)) {
+            return res.status(400).json({ message: 'Chỉ có thể tạo hợp đồng từ lịch hẹn đã được xác nhận.' });
         }
 
         // Check if contract already exists
@@ -62,9 +71,8 @@ exports.createContractFromBooking = async (req, res) => {
 exports.uploadTenantCCCD = async (req, res) => {
     try {
         const { id } = req.params;
-        const contract = await Contract.getById(id);
-
-        if (!contract || contract.tenant_id !== req.user.user_id) {
+        const contract = await getContractForTenant(id, getUserId(req.user));
+        if (!contract) {
             return res.status(403).json({ message: 'Không có quyền thực hiện.' });
         }
 
@@ -91,9 +99,8 @@ exports.uploadTenantCCCD = async (req, res) => {
 exports.updateTenantInfo = async (req, res) => {
     try {
         const { id } = req.params;
-        const contract = await Contract.getById(id);
-
-        if (!contract || contract.tenant_id !== req.user.user_id) {
+        const contract = await getContractForTenant(id, getUserId(req.user));
+        if (!contract) {
             return res.status(403).json({ message: 'Không có quyền thực hiện.' });
         }
 
@@ -116,7 +123,7 @@ exports.updateTenantInfo = async (req, res) => {
 
 exports.getLandlordContracts = async (req, res) => {
     try {
-        const contracts = await Contract.getContractsByLandlord(req.user.user_id);
+        const contracts = await Contract.getContractsByLandlord(getUserId(req.user));
         res.json(contracts);
     } catch (error) {
         res.status(500).json({ message: error.message });
@@ -127,9 +134,8 @@ exports.updateContractTerms = async (req, res) => {
     try {
         const { id } = req.params;
         const { terms } = req.body;
-        const contract = await Contract.getById(id);
-
-        if (!contract || contract.landlord_id !== req.user.user_id) {
+        const contract = await getContractForLandlord(id, getUserId(req.user));
+        if (!contract) {
             return res.status(403).json({ message: 'Không có quyền thực hiện.' });
         }
 
@@ -147,9 +153,8 @@ exports.updateContractTerms = async (req, res) => {
 exports.uploadLandlordCCCD = async (req, res) => {
     try {
         const { id } = req.params;
-        const contract = await Contract.getById(id);
-
-        if (!contract || contract.landlord_id !== req.user.user_id) {
+        const contract = await getContractForLandlord(id, getUserId(req.user));
+        if (!contract) {
             return res.status(403).json({ message: 'Không có quyền thực hiện.' });
         }
 
@@ -177,13 +182,12 @@ exports.getContractDetail = async (req, res) => {
     try {
         const { id } = req.params;
         const contract = await Contract.getById(id);
-
         if (!contract) {
             return res.status(404).json({ message: 'Không tìm thấy hợp đồng.' });
         }
 
-        // Access check
-        if (contract.tenant_id !== req.user.user_id && contract.landlord_id !== req.user.user_id) {
+        const actorId = getUserId(req.user);
+        if (contract.tenant_id !== actorId && contract.landlord_id !== actorId) {
             return res.status(403).json({ message: 'Bạn không có quyền xem hợp đồng này.' });
         }
 
@@ -196,9 +200,8 @@ exports.getContractDetail = async (req, res) => {
 exports.tenantSignContract = async (req, res) => {
     try {
         const { id } = req.params;
-        const contract = await Contract.getById(id);
-
-        if (!contract || contract.tenant_id !== req.user.user_id) {
+        const contract = await getContractForTenant(id, getUserId(req.user));
+        if (!contract) {
             return res.status(403).json({ message: 'Không có quyền thực hiện.' });
         }
 
@@ -234,9 +237,8 @@ exports.tenantSignContract = async (req, res) => {
 exports.landlordSignContract = async (req, res) => {
     try {
         const { id } = req.params;
-        const contract = await Contract.getById(id);
-
-        if (!contract || contract.landlord_id !== req.user.user_id) {
+        const contract = await getContractForLandlord(id, getUserId(req.user));
+        if (!contract) {
             return res.status(403).json({ message: 'Không có quyền thực hiện.' });
         }
 
@@ -266,9 +268,8 @@ exports.landlordSignContract = async (req, res) => {
 exports.landlordRejectContract = async (req, res) => {
     try {
         const { id } = req.params;
-        const contract = await Contract.getById(id);
-
-        if (!contract || contract.landlord_id !== req.user.user_id) {
+        const contract = await getContractForLandlord(id, getUserId(req.user));
+        if (!contract) {
             return res.status(403).json({ message: 'Không có quyền thực hiện.' });
         }
 
@@ -294,9 +295,8 @@ exports.landlordRejectContract = async (req, res) => {
 exports.landlordCancelContract = async (req, res) => {
     try {
         const { id } = req.params;
-        const contract = await Contract.getById(id);
-
-        if (!contract || contract.landlord_id !== req.user.user_id) {
+        const contract = await getContractForLandlord(id, getUserId(req.user));
+        if (!contract) {
             return res.status(403).json({ message: 'Không có quyền thực hiện.' });
         }
 
@@ -325,13 +325,14 @@ exports.saveContractHandover = async (req, res) => {
         const handoverData = req.body;
 
         // Verify ownership
-        const contract = await Contract.getById(id);
-        if (!contract || contract.landlord_id !== req.user.user_id) {
+        const contract = await getContractForLandlord(id, getUserId(req.user));
+        if (!contract) {
             return res.status(403).json({ message: 'Không có quyền thực hiện.' });
         }
 
         // Validate required fields
-        if (!handoverData.electricity_index || !handoverData.water_index) {
+        if (handoverData.electricity_index === undefined || handoverData.electricity_index === null ||
+            handoverData.water_index === undefined || handoverData.water_index === null) {
             return res.status(400).json({
                 message: 'Vui lòng nhập chỉ số điện và nước.'
             });
@@ -358,7 +359,8 @@ exports.getRoomAssets = async (req, res) => {
         }
 
         // Verify access (landlord or tenant)
-        if (contract.landlord_id !== req.user.user_id && contract.tenant_id !== req.user.user_id) {
+        const actorId = getUserId(req.user);
+        if (contract.landlord_id !== actorId && contract.tenant_id !== actorId) {
             return res.status(403).json({ message: 'Không có quyền truy cập.' });
         }
 
@@ -379,7 +381,8 @@ exports.getUtilityConfigs = async (req, res) => {
         }
 
         // Verify access (landlord or tenant)
-        if (contract.landlord_id !== req.user.user_id && contract.tenant_id !== req.user.user_id) {
+        const actorId = getUserId(req.user);
+        if (contract.landlord_id !== actorId && contract.tenant_id !== actorId) {
             return res.status(403).json({ message: 'Không có quyền truy cập.' });
         }
 

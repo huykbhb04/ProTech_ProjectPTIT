@@ -15,6 +15,15 @@ exports.createBannerRequest = async (req, res) => {
             throw new Error('Số ngày chạy quảng cáo phải lớn hơn 0.');
         }
 
+        const [owned] = await connection.execute(`SELECT rl.listing_id FROM room_listings rl
+            JOIN rooms r ON r.room_id = rl.room_id JOIN buildings b ON b.building_id = r.building_id
+            WHERE rl.listing_id = ? AND b.landlord_id = ? AND rl.status = 'active'
+            AND (rl.expires_at IS NULL OR rl.expires_at > NOW()) FOR UPDATE`, [listing_id, landlordId]);
+        if (!owned.length) {
+            await connection.rollback();
+            return res.status(404).json({ message: 'Không tìm thấy tin đang hoạt động của bạn.' });
+        }
+
         // Lấy giá price_per_day từ bảng premium_services (dựa trên type truyền lên tương ứng với badge_type)
         const [services] = await connection.query('SELECT price_per_day FROM premium_services WHERE badge_type = ? AND is_active = 1', [type]);
         

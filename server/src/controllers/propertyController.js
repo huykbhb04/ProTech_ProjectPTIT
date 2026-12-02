@@ -1,4 +1,5 @@
 const Property = require('../models/propertyModel');
+const { getUserId, getBuildingForLandlord, getRoomForLandlord } = require('../middleware/ownershipMiddleware');
 
 // --- Building Controllers ---
 exports.createBuilding = async (req, res) => {
@@ -39,10 +40,12 @@ exports.getMyBuildings = async (req, res) => {
 exports.getBuilding = async (req, res) => {
     try {
         const { id } = req.params;
-        const building = await Property.getBuildingById(id);
-        if (!building) {
+        const landlordId = getUserId(req.user);
+        const ownedBuilding = await getBuildingForLandlord(id, landlordId);
+        if (!ownedBuilding) {
             return res.status(404).json({ message: 'Building not found' });
         }
+        const building = await Property.getBuildingById(id);
         const stats = await Property.getBuildingStatistics(id);
         const rooms = await Property.getRoomsByBuilding(id);
         res.json({ ...building, statistics: stats, rooms });
@@ -57,9 +60,11 @@ exports.createRoom = async (req, res) => {
     try {
         const { buildingId, roomNumber, floor, area, basePrice, electricityPrice, waterPrice, servicePrice, description, amenities, images } = req.body;
 
-        // Verify ownership (optional but recommended)
-        // const building = await Property.getBuildingById(buildingId);
-        // if (building.landlord_id !== req.user.userId) return res.status(403).json({ message: 'Unauthorized' });
+        const landlordId = getUserId(req.user);
+        const building = await getBuildingForLandlord(buildingId, landlordId);
+        if (!building) {
+            return res.status(403).json({ message: 'Bạn không có quyền thêm phòng vào tòa nhà này' });
+        }
 
         const roomId = await Property.createRoom({
             buildingId,
@@ -85,6 +90,9 @@ exports.createRoom = async (req, res) => {
 exports.getRooms = async (req, res) => {
     try {
         const { buildingId } = req.params;
+        const landlordId = getUserId(req.user);
+        const building = await getBuildingForLandlord(buildingId, landlordId);
+        if (!building) return res.status(404).json({ message: 'Building not found' });
         const rooms = await Property.getRoomsByBuilding(buildingId);
         res.json(rooms);
     } catch (error) {
@@ -96,6 +104,9 @@ exports.getRooms = async (req, res) => {
 exports.updateRoom = async (req, res) => {
     try {
         const { roomId } = req.params;
+        const landlordId = getUserId(req.user);
+        const room = await getRoomForLandlord(roomId, landlordId);
+        if (!room) return res.status(404).json({ message: 'Room not found' });
         const updates = req.body;
         await Property.updateRoom(roomId, updates);
         res.json({ message: 'Room updated successfully', roomId });
@@ -109,8 +120,9 @@ exports.deleteRoom = async (req, res) => {
     try {
         const { roomId } = req.params;
 
-        // 1. Check if room exists and its status
-        const room = await Property.getRoomDetails(roomId);
+        // Check ownership before evaluating or deleting the room.
+        const landlordId = getUserId(req.user);
+        const room = await getRoomForLandlord(roomId, landlordId);
         if (!room) return res.status(404).json({ message: 'Room not found' });
 
         if (room.status === 'occupied') {
@@ -128,6 +140,11 @@ exports.deleteRoom = async (req, res) => {
 exports.getRoomDetails = async (req, res) => {
     try {
         const { roomId } = req.params;
+        const landlordId = getUserId(req.user);
+        const room = await getRoomForLandlord(roomId, landlordId);
+        if (!room) {
+            return res.status(404).json({ message: 'Room not found' });
+        }
         const details = await Property.getRoomDetails(roomId);
         if (!details) {
             return res.status(404).json({ message: 'Room not found' });

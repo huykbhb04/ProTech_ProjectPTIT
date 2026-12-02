@@ -200,7 +200,7 @@ class Contract {
             await connection.beginTransaction();
             
             await connection.execute(
-                "UPDATE contracts SET status = 'signed_by_tenant', tenant_signed_at = NOW(), terms_accepted = TRUE WHERE contract_id = ?",
+                "UPDATE contracts SET status = 'signed_by_tenant', tenant_signed_at = NOW(), terms_accepted = TRUE WHERE contract_id = ? AND status = 'draft'",
                 [contractId]
             );
 
@@ -238,14 +238,15 @@ class Contract {
             const electricityIndex = contract[0].handover_electricity_index;
             const waterIndex = contract[0].handover_water_index;
 
-            if (!electricityIndex || !waterIndex) {
+            if (electricityIndex === null || electricityIndex === undefined || waterIndex === null || waterIndex === undefined) {
                 throw new Error('Vui lòng hoàn tất thông tin bàn giao trước khi ký hợp đồng');
             }
 
-            await connection.execute(
-                "UPDATE contracts SET status = 'active', landlord_signed_at = NOW() WHERE contract_id = ?",
+            const [updated] = await connection.execute(
+                "UPDATE contracts SET status = 'active', landlord_signed_at = NOW() WHERE contract_id = ? AND status = 'signed_by_tenant'",
                 [contractId]
             );
+            if (!updated.affectedRows) throw new Error('Hợp đồng không còn ở trạng thái chờ ký');
 
             const [bookingInfo] = await connection.execute(
                 `SELECT b.booking_id, b.type, b.deposit_amount, b.status, bl.landlord_id 
@@ -259,7 +260,7 @@ class Contract {
 
             if (bookingInfo.length) {
                 const b = bookingInfo[0];
-                await connection.execute("UPDATE bookings SET status = 'renting' WHERE booking_id = ?", [b.booking_id]);
+                await connection.execute("UPDATE bookings SET status = 'completed' WHERE booking_id = ?", [b.booking_id]);
 
                 if (b.type === 'reservation' && b.status === 'deposited') {
                     await connection.execute(
@@ -366,7 +367,7 @@ class Contract {
 
             if (contracts[0].booking_id) {
                 await connection.execute(
-                    "UPDATE bookings SET status = 'terminated' WHERE booking_id = ?",
+                    "UPDATE bookings SET status = 'completed' WHERE booking_id = ?",
                     [contracts[0].booking_id]
                 );
             }
