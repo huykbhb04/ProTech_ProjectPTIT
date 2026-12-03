@@ -74,33 +74,6 @@
       "artifact_path": "D:\\DA\\ProTech_ProjectPTIT-hieu\\ai_service\\models\\fallback\\catboost_v5_4_apt_only.pkl"
     },
     {
-      "stem": "catboost_v5_on_v6_room_only",
-      "version": "v5_on_v6",
-      "role": "candidate_not_promoted",
-      "feature_count": 44,
-      "size_mb": 62.19,
-      "metadata_path": "D:\\DA\\ProTech_ProjectPTIT-hieu\\ai_service\\models\\metadata\\catboost_v5_on_v6_room_only.meta.json",
-      "artifact_path": "D:\\DA\\ProTech_ProjectPTIT-hieu\\ai_service\\models\\candidates\\v5_on_v6\\catboost_v5_on_v6_room_only.pkl"
-    },
-    {
-      "stem": "catboost_v5_on_v6_g1_room_ccmn",
-      "version": "v5_on_v6",
-      "role": "candidate_not_promoted",
-      "feature_count": 44,
-      "size_mb": 74.49,
-      "metadata_path": "D:\\DA\\ProTech_ProjectPTIT-hieu\\ai_service\\models\\metadata\\catboost_v5_on_v6_g1_room_ccmn.meta.json",
-      "artifact_path": "D:\\DA\\ProTech_ProjectPTIT-hieu\\ai_service\\models\\candidates\\v5_on_v6\\catboost_v5_on_v6_g1_room_ccmn.pkl"
-    },
-    {
-      "stem": "catboost_v5_on_v6_apt_only",
-      "version": "v5_on_v6",
-      "role": "candidate_not_promoted",
-      "feature_count": 40,
-      "size_mb": 49.91,
-      "metadata_path": "D:\\DA\\ProTech_ProjectPTIT-hieu\\ai_service\\models\\metadata\\catboost_v5_on_v6_apt_only.meta.json",
-      "artifact_path": "D:\\DA\\ProTech_ProjectPTIT-hieu\\ai_service\\models\\candidates\\v5_on_v6\\catboost_v5_on_v6_apt_only.pkl"
-    },
-    {
       "stem": "catboost_v6_candidate",
       "version": "v6_candidate",
       "role": "reference_not_promoted",

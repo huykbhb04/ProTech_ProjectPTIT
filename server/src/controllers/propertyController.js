@@ -3,7 +3,7 @@ const Property = require('../models/propertyModel');
 // --- Building Controllers ---
 exports.createBuilding = async (req, res) => {
     try {
-        const { name, address, type, description, totalFloors, coordinates } = req.body;
+        const { name, address, type, description, totalFloors, coordinates, district, ward, hasElevator, buildingAge } = req.body;
         const landlordId = req.user.userId; // From JWT middleware
 
         const buildingId = await Property.createBuilding({
@@ -13,7 +13,11 @@ exports.createBuilding = async (req, res) => {
             type,
             description,
             totalFloors,
-            coordinates
+            coordinates,
+            district,
+            ward,
+            hasElevator,
+            buildingAge
         });
 
         const newBuilding = await Property.getBuildingById(buildingId);
@@ -52,14 +56,44 @@ exports.getBuilding = async (req, res) => {
     }
 };
 
+exports.updateBuilding = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const landlordId = req.user.userId;
+        const updates = req.body;
+
+        await Property.updateBuilding(id, landlordId, updates);
+        const updated = await Property.getBuildingById(id);
+        res.json({ message: 'Building updated successfully', building: updated });
+    } catch (error) {
+        console.error("Update Building Error:", error);
+        res.status(500).json({ message: 'Error updating building', error: error.message });
+    }
+};
+
+exports.deleteBuilding = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const landlordId = req.user.userId;
+
+        await Property.deleteBuilding(id, landlordId);
+        res.json({ message: 'Tòa nhà đã được xóa thành công' });
+    } catch (error) {
+        console.error("Delete Building Error:", error);
+        res.status(400).json({ message: error.message || 'Error deleting building' });
+    }
+};
+
 // --- Room Controllers ---
 exports.createRoom = async (req, res) => {
     try {
-        const { buildingId, roomNumber, floor, area, basePrice, electricityPrice, waterPrice, servicePrice, description, amenities, images } = req.body;
-
-        // Verify ownership (optional but recommended)
-        // const building = await Property.getBuildingById(buildingId);
-        // if (building.landlord_id !== req.user.userId) return res.status(403).json({ message: 'Unauthorized' });
+        const {
+            buildingId, roomNumber, floor, area, basePrice,
+            electricityPrice, waterPrice, servicePrice, description,
+            amenities, images, bedrooms, bathrooms,
+            has_ac, has_water_heater, has_parking, has_wifi,
+            has_balcony, has_private_bathroom, has_elevator
+        } = req.body;
 
         const roomId = await Property.createRoom({
             buildingId,
@@ -72,13 +106,22 @@ exports.createRoom = async (req, res) => {
             servicePrice,
             description,
             amenities,
-            images
+            images,
+            bedrooms,
+            bathrooms,
+            has_ac,
+            has_water_heater,
+            has_parking,
+            has_wifi,
+            has_balcony,
+            has_private_bathroom,
+            has_elevator
         });
 
         res.status(201).json({ message: 'Room created successfully', roomId });
     } catch (error) {
         console.error(error);
-        res.status(500).json({ message: 'Error creating room' });
+        res.status(500).json({ message: 'Error creating room', error: error.message });
     }
 };
 

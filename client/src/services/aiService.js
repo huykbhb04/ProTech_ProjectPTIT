@@ -28,12 +28,14 @@ const aiService = {
     },
 
     /**
-     * Gợi ý giá thuê phòng bằng ML.
-     * Dữ liệu được đọc từ thông tin phòng thật trên web.
-     * ⚠️ Model huấn luyện trên dữ liệu giả lập - chỉ mang tính tham khảo.
+     * Gợi ý giá thuê bằng Smart PropTech V6 ML.
      */
     predictPrice: async (roomFeatures) => {
         const response = await api.post('/ai/predict-price', roomFeatures);
+        return response.data;
+    },
+    getPriceModelStatus: async () => {
+        const response = await api.get('/ai/price-model-status');
         return response.data;
     },
 };

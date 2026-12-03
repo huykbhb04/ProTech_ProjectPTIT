@@ -306,7 +306,7 @@ const TopAppBar = ({ user }) => {
                     </Link>
                 </div>
                 <Link
-                    to="/landlord/properties/new"
+                    to="/landlord/properties"
                     className="text-white px-4 py-1.5 rounded-lg text-sm font-semibold hover:opacity-90 transition-all"
                     style={{ backgroundColor: '#0f6e56' }}
                 >
@@ -558,13 +558,13 @@ const LandlordDashboard = () => {
                     <div className="grid grid-cols-2 gap-4">
                         <QuickAccessBtn
                             icon={Building2}
-                            label="Thêm phòng"
-                            onClick={() => navigate('/landlord/properties/new')}
+                            label="Quản lý phòng"
+                            onClick={() => navigate('/landlord/properties')}
                         />
                         <QuickAccessBtn
-                            icon={User}
-                            label="Thêm khách"
-                            onClick={() => navigate('/landlord/contracts/new')}
+                            icon={Home}
+                            label="Đăng tin mới"
+                            onClick={() => navigate('/landlord/listings')}
                         />
                         <QuickAccessBtn
                             icon={Receipt}

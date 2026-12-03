@@ -28,7 +28,7 @@ const LandlordLayout = () => {
         { path: '/landlord/contracts', label: 'Hợp đồng', icon: FileText },
         { path: '/landlord/bills', label: 'Hóa đơn', icon: Receipt },
         { path: '/landlord/wallet', label: 'Thu chi', icon: CreditCard },
-        { path: '/landlord/campaigns', label: 'Yêu cầu', icon: Megaphone },
+        { path: '/landlord/campaigns', label: 'Quảng cáo tin', icon: Megaphone },
         { path: '/landlord/maintenance', label: 'Bảo trì', icon: Settings },
     ];
 
@@ -36,7 +36,15 @@ const LandlordLayout = () => {
         <nav className="flex-1 overflow-y-auto py-4 px-4">
             {menuItems.map((item) => {
                 const Icon = item.icon;
-                const isActive = location.pathname === item.path || location.pathname.startsWith(item.path + '/');
+                const isListingRoute = location.pathname.startsWith('/landlord/listings') || location.pathname.includes('/edit-listing');
+                let isActive = false;
+                if (item.path === '/landlord/listings') {
+                    isActive = isListingRoute;
+                } else if (item.path === '/landlord/properties') {
+                    isActive = (location.pathname === item.path || location.pathname.startsWith(item.path + '/')) && !isListingRoute;
+                } else {
+                    isActive = location.pathname === item.path || location.pathname.startsWith(item.path + '/');
+                }
                 return (
                     <Link
                         key={item.path}

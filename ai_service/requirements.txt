@@ -17,3 +17,6 @@ geopy
 # ML Price Prediction (added)
 pandas
 joblib
+xgboost==3.2.0
+lightgbm==4.7.0
+tabpfn==2.2.1

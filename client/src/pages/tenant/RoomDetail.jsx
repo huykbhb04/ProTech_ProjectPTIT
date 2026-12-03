@@ -49,6 +49,11 @@ const AMENITY_MAP = {
     parking: { label: 'Chỗ để xe', icon: CarFront },
     bathroom: { label: 'Phòng tắm riêng', icon: Bath },
     balcony: { label: 'Ban công', icon: Sparkles },
+    elevator: { label: 'Thang máy', icon: CircleCheck },
+    water_heater: { label: 'Bình nóng lạnh', icon: Sparkles },
+    fingerprint: { label: 'Khóa vân tay', icon: CircleCheck },
+    loft: { label: 'Gác xép', icon: Sparkles },
+    free_hours: { label: 'Giờ giấc tự do', icon: CircleCheck },
 };
 
 const splitImages = (value) => {
@@ -409,7 +414,26 @@ const RoomDetail = () => {
         { label: 'Tiền đặt cọc', value: listing.deposit_amount ? `${formatCurrency(listing.deposit_amount)} VNĐ` : 'Không yêu cầu' },
         { label: 'Số người ở', value: `Tối đa ${listing.max_occupants || 2} người` },
     ];
-    const amenityEntries = Object.entries(amenities).filter(([, value]) => Boolean(value));
+    const rawAmenityEntries = Object.entries(amenities).filter(([, value]) => Boolean(value));
+    const existingKeys = new Set(rawAmenityEntries.map(([k]) => k));
+    const booleanAmenityFlags = [
+        ['elevator', listing.has_elevator],
+        ['balcony', listing.has_balcony],
+        ['bathroom', listing.has_private_bathroom],
+        ['air_conditioner', listing.has_ac],
+        ['water_heater', listing.has_water_heater],
+        ['parking', listing.has_parking],
+        ['wifi', listing.has_wifi],
+        ['fingerprint', listing.has_fingerprint],
+        ['loft', listing.has_loft],
+        ['free_hours', listing.free_hours],
+        ['washing_machine', listing.has_washing_machine],
+        ['fridge', listing.has_fridge],
+    ];
+    const extraAmenityEntries = booleanAmenityFlags
+        .filter(([key, val]) => Boolean(Number(val)) && !existingKeys.has(key))
+        .map(([key]) => [key, true]);
+    const amenityEntries = [...rawAmenityEntries, ...extraAmenityEntries];
 
     return (
         <div className="min-h-screen bg-[#faf8ff] text-[#191b23]">

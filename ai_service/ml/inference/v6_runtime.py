@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import pickle
+import re
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +27,8 @@ class SegmentNotReadyError(RuntimeError):
 class V6InferenceRuntime:
     """Loads packaged V6 segment models and performs contract-compliant inference."""
 
+    READY_STATUSES = {"READY", "READY_WITH_TAIL_LIMITATION", "RESEARCH_READY"}
+
     def __init__(self, bundle_dir: str | Path) -> None:
         self.bundle_dir = Path(bundle_dir)
         self.manifest: dict[str, Any] = {}
@@ -43,7 +46,7 @@ class V6InferenceRuntime:
 
         for seg_name, seg_cfg in self.manifest.get("segments", {}).items():
             status = seg_cfg.get("status", "NOT_READY")
-            if status not in ("READY", "READY_WITH_TAIL_LIMITATION"):
+            if status not in self.READY_STATUSES:
                 continue
             pkl_path = self.bundle_dir / seg_cfg["artifact"]
             try:
@@ -56,13 +59,15 @@ class V6InferenceRuntime:
                 builder = V6FeatureBuilderV31(profile_id=profile_id)
                 builder.load_state_dict(artifact["builder_state"])
                 profile = V6_FOUNDATION_CONTRACT.profile(profile_id)
+                additional_cat = list(artifact.get("additional_categorical_features", []))
+                additional_num = list(artifact.get("additional_numerical_features", []))
                 self.loaded_segments[seg_name] = {
                     "config": seg_cfg,
                     "artifact": artifact,
                     "builder": builder,
                     "profile": profile,
-                    "cat_cols": list(profile.categorical_features),
-                    "num_cols": list(profile.numerical_features) + list(profile.target_derived_features),
+                    "cat_cols": list(profile.categorical_features) + additional_cat,
+                    "num_cols": list(profile.numerical_features) + list(profile.target_derived_features) + additional_num,
                 }
             except Exception as exc:
                 self.segment_errors[seg_name] = f"{type(exc).__name__}: {exc}"
@@ -95,7 +100,7 @@ class V6InferenceRuntime:
             "enabled_segments": list(self.loaded_segments.keys()),
             "not_ready_segments": [
                 k for k, v in self.manifest.get("segments", {}).items()
-                if v.get("status") not in ("READY", "READY_WITH_TAIL_LIMITATION")
+                if v.get("status") not in self.READY_STATUSES
             ],
             "segment_errors": self.segment_errors,
             "segments": segments_info,
@@ -155,6 +160,40 @@ class V6InferenceRuntime:
             else:
                 factor = float(policy.get("segment_smearing_factor", 1.0))
         return base_pred * factor, factor
+
+    @staticmethod
+    def _layout_from_title(value: Any) -> str:
+        title = str(value or "").lower()
+        if re.search(r"3\s*(ngủ|pn)|3n1k", title):
+            return "3n1k"
+        if re.search(r"2\s*(ngủ|pn)|2n1k|2n2k", title):
+            return "2n1k_or_2n2k"
+        if re.search(r"1\s*(ngủ|pn)|1n1k|1k1n", title):
+            return "1n1k"
+        if re.search(r"studio|khép kín|khep kin", title):
+            return "studio_enclosed"
+        if re.search(r"gác|duplex", title):
+            return "compact_loft"
+        return "unknown"
+
+    def _apply_additional_features(
+        self,
+        frame: pd.DataFrame,
+        artifact: dict[str, Any],
+        payload: dict[str, Any],
+    ) -> pd.DataFrame:
+        result = frame.copy()
+        for feature in artifact.get("additional_numerical_features", []):
+            prefix = "is_missing__"
+            if not feature.startswith(prefix):
+                raise RuntimeError(f"unsupported additional numeric feature: {feature}")
+            source = feature[len(prefix):]
+            result[feature] = result[source].isna().astype(float) if source in result else 1.0
+        for feature in artifact.get("additional_categorical_features", []):
+            if feature != "unit_layout_research":
+                raise RuntimeError(f"unsupported additional categorical feature: {feature}")
+            result[feature] = self._layout_from_title(payload.get("title"))
+        return result
 
     def _explain_catboost(
         self,
@@ -216,7 +255,7 @@ class V6InferenceRuntime:
             raise SegmentNotReadyError(room_type, f"Loại bất động sản '{room_type}' không được hỗ trợ trong V6.", "UNSUPPORTED")
 
         status = seg_cfg.get("status", "NOT_READY")
-        if status not in ("READY", "READY_WITH_TAIL_LIMITATION"):
+        if status not in self.READY_STATUSES:
             raise SegmentNotReadyError(
                 room_type,
                 seg_cfg.get("reason", f"Phân khúc '{room_type}' tạm thời chưa khả dụng trong V6."),
@@ -236,6 +275,7 @@ class V6InferenceRuntime:
 
         raw_df = self._build_raw_row(payload)
         batch = builder.transform(raw_df)
+        batch.frame = self._apply_additional_features(batch.frame, artifact, payload)
         X = batch.frame[cat_cols + num_cols].copy()
         for col in cat_cols:
             X[col] = X[col].fillna("unknown").astype(str)

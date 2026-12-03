@@ -1,0 +1,42 @@
+{
+  "dataset_sha256": "dab50488d8ecee71278c2bc045b833a7b07e06f8dbb7463bf0dc54b1a9146903",
+  "contract_version": "v6_foundation_3",
+  "builder_version": "v6_builder_v3_1",
+  "seed": 20261126,
+  "final_holdout_used": false,
+  "catboost_config": {
+    "room": {
+      "depth": 5,
+      "iterations": 300,
+      "l2_leaf_reg": 12,
+      "learning_rate": 0.05
+    },
+    "mini_apartment_g1": {
+      "depth": 7,
+      "iterations": 320,
+      "l2_leaf_reg": 10,
+      "learning_rate": 0.035
+    },
+    "apartment": {
+      "depth": 6,
+      "iterations": 220,
+      "l2_leaf_reg": 6,
+      "learning_rate": 0.05
+    },
+    "house": {
+      "depth": 6,
+      "iterations": 220,
+      "l2_leaf_reg": 6,
+      "learning_rate": 0.05
+    }
+  },
+  "split_manifest": "D:\\DA\\ProTech_ProjectPTIT-hieu\\ai_service\\ml\\reports\\v6_phase2\\run_20261127_03\\V6_PHASE2_SPLIT_MANIFEST.json",
+  "groups": [
+    "property",
+    "geographic",
+    "amenities",
+    "furniture",
+    "derived",
+    "target_derived"
+  ]
+}

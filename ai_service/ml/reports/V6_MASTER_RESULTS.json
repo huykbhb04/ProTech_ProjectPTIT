@@ -1,0 +1,213 @@
+{
+  "master_version": "v6_master_results_1",
+  "generated_at": "2026-12-02",
+  "policy": "Verified evidence only. Missing or unverified metrics are explicitly null or omitted rather than inferred.",
+  "production_state": {
+    "approval_status": "VERIFIED_PARTIAL_V6_RUNTIME_NOT_FULL_FOUR_SEGMENT_PRODUCTION",
+    "contract_version": "v6_foundation_3",
+    "builder_lifecycle_version": "v6_builder_v3_1",
+    "locked_environment": {
+      "venv": ".venv-v6-final",
+      "python": "3.11.9",
+      "scikit_learn": "1.6.1",
+      "catboost": "1.2.10",
+      "xgboost": "3.2.0",
+      "lightgbm": "4.7.0",
+      "tabpfn": "2.2.1",
+      "lock_file": "requirements-v6-final.lock.txt"
+    },
+    "dataset": {
+      "path": "data/processed/clean_dataset_v6_trusted.csv",
+      "sha256": "DAB50488D8ECEE71278C2BC045B833A7B07E06F8DBB7463BF0DC54B1A9146903",
+      "rows": 3227,
+      "columns": 71,
+      "segment_counts": {
+        "room": 1262,
+        "mini_apartment_g1": 532,
+        "apartment": 619,
+        "house": 814
+      }
+    },
+    "segments": {
+      "room": {
+        "status": "READY",
+        "algorithm": "CatBoost",
+        "config_id": "cb_d5_lr05_i300_l2_12",
+        "retransformation": "segment_smearing",
+        "artifact": "models/v6_production/room_v6.pkl",
+        "artifact_sha256": "886a4fb50792e6dbe2c311ba376ce41a319a12b0a177fa40c23f96ed614cb81a",
+        "phase2_2_cv_15eval": {
+          "mae_vnd_mean": 703917.35,
+          "mae_vnd_std": 24257.43,
+          "mae_cv_pct": 3.45,
+          "medae_vnd_mean": 569174.66,
+          "rmse_vnd_mean": 915674.28,
+          "r2_mean": 0.4622,
+          "wape_pct_mean": 20.75,
+          "bias_vnd_mean": -5960.31,
+          "within_10pct_mean": 30.03,
+          "within_20pct_mean": 55.36
+        }
+      },
+      "apartment": {
+        "status": "READY_WITH_TAIL_LIMITATION",
+        "algorithm": "Ridge",
+        "config_id": "ridge_a10",
+        "retransformation": "conditional_smearing",
+        "artifact": "models/v6_production/apartment_v6_v6_final.pkl",
+        "artifact_sha256": "5765257729a6616fafb093479775833bb0385ebc42e6556a4d6178593c9c3cbc",
+        "tail_warning_threshold_vnd": 20000000,
+        "phase2_2_cv_15eval": {
+          "mae_vnd_mean": 2114722.16,
+          "mae_vnd_std": 187542.75,
+          "mae_cv_pct": 8.87,
+          "medae_vnd_mean": 1342871.75,
+          "rmse_vnd_mean": 3380563.15,
+          "r2_mean": 0.5601,
+          "wape_pct_mean": 23.88,
+          "bias_vnd_mean": -6943.69,
+          "within_10pct_mean": 30.38,
+          "within_20pct_mean": 53.45,
+          "high_price_tail_15m_mae": 5824441.19,
+          "high_price_tail_15m_underpred_pct": 84.46,
+          "high_price_tail_gt20m_mae": 9603362.5,
+          "high_price_tail_gt20m_underpred_pct": 93.05
+        }
+      },
+      "mini_apartment_g1": {
+        "status": "NOT_READY",
+        "decision": "NO_CLEAR_WINNER",
+        "artifact": null,
+        "phase2_2_cv_15eval": {
+          "best_ridge": {
+            "config_id": "phase2_ridge_baseline",
+            "mae_vnd_mean": 903110.59,
+            "wape_pct_mean": 18.21,
+            "r2_mean": 0.4522,
+            "within_20pct_mean": 65.12
+          },
+          "best_catboost": {
+            "config_id": "phase2_cb_baseline",
+            "mae_vnd_mean": 909783.63,
+            "wape_pct_mean": 18.34,
+            "r2_mean": 0.4379,
+            "within_20pct_mean": 66.86
+          }
+        }
+      },
+      "house": {
+        "status": "NOT_READY",
+        "decision": "TENTATIVE_NOT_READY_FOR_INTEGRATION",
+        "artifact": null,
+        "phase2_2_cv_15eval": {
+          "best_catboost": {
+            "config_id": "phase2_cb_baseline",
+            "retransformation": "original_expm1",
+            "mae_vnd_mean": 4487970.27,
+            "rmse_vnd_mean": 9196030.9,
+            "wape_pct_mean": 42.11,
+            "r2_mean": 0.215,
+            "bias_vnd_mean": -2010665.91,
+            "within_20pct_mean": 34.84
+          }
+        }
+      }
+    },
+    "rollback": {
+      "v5_5_preserved": true,
+      "v5_4_preserved": true,
+      "previous_apartment_artifact_preserved": true
+    }
+  },
+  "phase1_dataset_quality": {
+    "status": "PHASE_0_4_COMPLETED_PHASE_1_PASS_WITH_LIMITATIONS",
+    "exact_duplicate_rows": 0,
+    "probable_duplicate_pairs_phase2_1": 37,
+    "max_test_contamination_pct": 3.68,
+    "target_price_vnd": {
+      "min": 600000,
+      "median": 4600000,
+      "mean_approx": 6536972,
+      "p95": 15000000,
+      "p99": 35000000,
+      "max": 80000000
+    }
+  },
+  "phase2_feature_engineering_research": {
+    "status": "PASS_WITH_LIMITATIONS_RETAIN_BASELINE_FEATURE_CONTRACT",
+    "final_holdout_used": false,
+    "dev_folds": 3,
+    "baseline_catboost_mae_vnd": {
+      "room": 692810.0,
+      "mini_apartment_g1": 870546.9,
+      "apartment": 2221220.4,
+      "house": 4561138.2
+    },
+    "best_ablation_mae_vnd": {
+      "room": {"variant": "drop_geographic", "mae_vnd": 691859.2, "promoted": false},
+      "mini_apartment_g1": {"variant": "drop_furniture", "mae_vnd": 861350.4, "promoted": false},
+      "apartment": {"variant": "drop_geographic", "mae_vnd": 2187741.4, "promoted": false},
+      "house": {"variant": "drop_target_derived", "mae_vnd": 4447814.9, "promoted": false}
+    },
+    "interaction_group_added": false
+  },
+  "phase3_catboost_optimization": {
+    "status": "PASS_WITH_LIMITATIONS_RESEARCH_ONLY_NO_PROMOTION",
+    "final_holdout_used": false,
+    "dev_folds": 3,
+    "promotion": false,
+    "segments": {
+      "room": {
+        "decision": "IMPROVED_RESEARCH_ONLY",
+        "baseline": {"mae_vnd": 692810, "rmse_vnd": 918494, "wape_pct": 20.49, "bias_vnd": -136895, "mae_std": 21684},
+        "best_candidate": {"config_id": "d4_i500_l10", "mae_vnd": 686832, "rmse_vnd": 910002, "wape_pct": 20.32, "bias_vnd": -122814, "mae_std": 17711}
+      },
+      "mini_apartment_g1": {
+        "decision": "NO_SIGNIFICANT_IMPROVEMENT",
+        "baseline": {"mae_vnd": 870547, "rmse_vnd": 1354478, "wape_pct": 17.79, "bias_vnd": -163505, "mae_std": 73576},
+        "best_candidate": {"config_id": "d6_i800_l10", "mae_vnd": 865873, "rmse_vnd": 1345741, "wape_pct": 17.7, "bias_vnd": -139013, "mae_std": 85649}
+      },
+      "apartment": {
+        "decision": "NO_SIGNIFICANT_IMPROVEMENT",
+        "catboost_baseline": {"mae_vnd": 2221220, "rmse_vnd": 3752064, "wape_pct": 25.01, "bias_vnd": -583795, "mae_std": 82577},
+        "approved_ridge_reference": {"config_id": "ridge_a10", "mae_vnd_approx": 2115000, "wape_pct": 23.88, "bias_vnd": -6944}
+      },
+      "house": {
+        "decision": "NO_SIGNIFICANT_IMPROVEMENT",
+        "baseline": {"mae_vnd": 4561138, "rmse_vnd": 9229033, "wape_pct": 43.18, "bias_vnd": -2069223, "mae_std": 252083},
+        "best_candidate": {"config_id": "d5_i500_l15", "mae_vnd": 4526739, "rmse_vnd": 9170996, "wape_pct": 42.85, "bias_vnd": -2144491, "mae_std": 274483}
+      }
+    }
+  },
+  "tabpfn_v6_experiment": {
+    "source": "ml/reports/V6_TABPFN_V6_EXPERIMENT.json",
+    "status": "COMPLETED",
+    "final_holdout_used": false,
+    "dev_folds": 3,
+    "room": {
+      "catboost_mae_vnd": 692809.96,
+      "catboost_wape_pct": 20.49,
+      "tabpfn_mae_vnd": 712511.75,
+      "tabpfn_wape_pct": 21.07,
+      "tabpfn_predict_ms_per_row": 80.46,
+      "decision": "retain_approved_catboost"
+    },
+    "apartment": {
+      "ridge_mae_vnd": 2129324.98,
+      "ridge_wape_pct": 23.96,
+      "tabpfn_mae_vnd": 2187355.71,
+      "tabpfn_wape_pct": 24.62,
+      "tabpfn_predict_ms_per_row": 54.13,
+      "decision": "retain_approved_ridge"
+    }
+  },
+  "v5_5_reference": {
+    "note": "Evaluated on legacy V5 random-split datasets (clean_dataset_v5_3.csv / v5_2.csv) and V5-on-V6 80/20 split; not directly equivalent to V6 15-eval grouped CV.",
+    "v5_5_production_metadata": {
+      "room_only": {"n": 277, "mae_vnd": 648481, "r2": 0.5026, "wape_pct": 19.07, "within_20pct": 60.3},
+      "g1_mini_apartment": {"n": 140, "mae_vnd": 830833, "r2": 0.552, "wape_pct": 16.45, "within_20pct": 70.7},
+      "apt_only": {"n": 139, "mae_vnd": 1979450, "r2": 0.5258, "wape_pct": 22.02, "within_20pct": 57.6},
+      "house_only": {"n": 206, "mae_vnd": 2737902, "r2": 0.3899, "wape_pct": 31.41, "within_20pct": 42.2}
+    }
+  }
+}

@@ -9,6 +9,8 @@ node_modules/
 
 # Python virtual environment (ai_service)
 ai_service/venv/
+ai_service/.venv/
+.venv/
 ai_service/__pycache__/
 ai_service/*.pyc
 ai_service/*.pyo

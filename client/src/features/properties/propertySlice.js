@@ -51,6 +51,33 @@ export const createBuilding = createAsyncThunk(
     }
 );
 
+// Update building
+export const updateBuilding = createAsyncThunk(
+    'properties/updateBuilding',
+    async ({ id, data }, thunkAPI) => {
+        try {
+            return await propertyService.updateBuilding(id, data);
+        } catch (error) {
+            const message = (error.response && error.response.data && error.response.data.message) || error.message || error.toString();
+            return thunkAPI.rejectWithValue(message);
+        }
+    }
+);
+
+// Delete building
+export const deleteBuilding = createAsyncThunk(
+    'properties/deleteBuilding',
+    async (id, thunkAPI) => {
+        try {
+            await propertyService.deleteBuilding(id);
+            return id;
+        } catch (error) {
+            const message = (error.response && error.response.data && error.response.data.message) || error.message || error.toString();
+            return thunkAPI.rejectWithValue(message);
+        }
+    }
+);
+
 // Get Rooms by Building
 export const getRooms = createAsyncThunk(
     'properties/getRooms',
@@ -152,6 +179,23 @@ export const propertySlice = createSlice({
                 state.isLoading = false;
                 state.isSuccess = true;
                 state.buildings.push(action.payload);
+            })
+            .addCase(updateBuilding.fulfilled, (state, action) => {
+                state.isLoading = false;
+                state.isSuccess = true;
+                const updated = action.payload.building || action.payload;
+                const idx = state.buildings.findIndex(b => b.building_id === updated.building_id);
+                if (idx !== -1) {
+                    state.buildings[idx] = { ...state.buildings[idx], ...updated };
+                }
+                if (state.currentBuilding?.building_id === updated.building_id) {
+                    state.currentBuilding = { ...state.currentBuilding, ...updated };
+                }
+            })
+            .addCase(deleteBuilding.fulfilled, (state, action) => {
+                state.isLoading = false;
+                state.isSuccess = true;
+                state.buildings = state.buildings.filter(b => b.building_id !== action.payload);
             })
             .addCase(getBuilding.pending, (state) => {
                 state.isLoading = true;

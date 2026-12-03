@@ -112,7 +112,20 @@ exports.getLandlordListingsPaginated = async (req, res) => {
 
 exports.updateListing = async (req, res) => {
     try {
-        await Listing.update(req.params.id, req.body);
+        const updateData = { ...req.body };
+        delete updateData.price_type;
+        delete updateData.price_source;
+        delete updateData.label_status;
+        delete updateData.label_observed_at;
+        delete updateData.changed_by_user_id;
+        updateData.changed_by_user_id = req.user.user_id || req.user.userId;
+        if (updateData.rent_price !== undefined) {
+            updateData.price_type = 'asking';
+            updateData.price_source = 'landlord_input';
+            updateData.label_status = 'unverified';
+            updateData.label_observed_at = null;
+        }
+        await Listing.update(req.params.id, updateData);
         res.json({ message: 'Listing updated successfully' });
     } catch (error) {
         console.error(error);

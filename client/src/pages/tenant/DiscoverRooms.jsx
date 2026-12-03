@@ -317,7 +317,7 @@ const ListingCard = ({ item, saved, onToggleSave }) => {
               </span>
             )}
             <span className="inline-flex items-center rounded-full bg-white/90 px-3 py-1 text-[11px] font-semibold text-[#0c1a3a] shadow-sm backdrop-blur">
-              {item.category_name || item.type_name || item.room_type || 'Tin đăng'}
+              {item.property_type || item.category_name || item.type_name || item.room_type || 'Tin đăng'}
             </span>
           </div>
           <button

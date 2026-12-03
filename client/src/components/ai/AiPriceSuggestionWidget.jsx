@@ -68,10 +68,10 @@ export const parseRoomFeatures = (data = {}) => {
   const normText = removeDiacritics(allText);
 
   // 1. QUẬN / HUYỆN (Ưu tiên district từ CSDL nếu có)
-  let detectedDistrict = 'Cầu Giấy';
-  if (data.district && ALL_DISTRICTS.includes(data.district)) {
-    detectedDistrict = data.district;
-  } else {
+  let detectedDistrict = data.district && ALL_DISTRICTS.includes(data.district)
+    ? data.district
+    : undefined;
+  if (!detectedDistrict) {
     for (const d of ALL_DISTRICTS) {
       const dNorm = removeDiacritics(d);
       if (normText.includes(dNorm)) {
@@ -250,17 +250,21 @@ export const parseRoomFeatures = (data = {}) => {
   let area = parseFloat(data.area || data.area_m2);
   if (!area || isNaN(area) || area <= 0) {
     const areaMatch = allText.match(/(?:diện\s*tích|dt|rộng|phòng)?\s*(\d+(?:[.,]\d+)?)\s*(?:m2|m²)/i);
-    area = areaMatch ? parseFloat(areaMatch[1].replace(',', '.')) : 25;
+    area = areaMatch ? parseFloat(areaMatch[1].replace(',', '.')) : undefined;
   }
-  area = Math.max(10, Math.min(Math.round(area), 150));
+  if (area !== undefined) {
+    area = Math.max(10, Math.min(Math.round(area), 150));
+  }
 
   // 9. TẦNG
   let floor = parseInt(data.floor);
   if (!floor || isNaN(floor) || floor <= 0) {
     const floorMatch = allText.match(/(?:tầng|lầu)\s*(\d+)/i);
-    floor = floorMatch ? parseInt(floorMatch[1]) : 2;
+    floor = floorMatch ? parseInt(floorMatch[1]) : undefined;
   }
-  floor = Math.max(1, Math.min(floor, 30));
+  if (floor !== undefined) {
+    floor = Math.max(1, Math.min(floor, 30));
+  }
 
   // 10. LOẠI PHÒNG - đồng bộ với 4 loại chính thức
   let roomType = 'Phòng trọ';
@@ -295,7 +299,7 @@ export const parseRoomFeatures = (data = {}) => {
   // 11. SỐ NGƯỜI Ở TỐI ĐA
   let occupants = parseInt(data.max_occupants);
   if (!occupants || isNaN(occupants)) {
-    occupants = area < 20 ? 2 : area < 35 ? 3 : 4;
+    occupants = undefined;
   }
 
   // 12. CÁC ĐẶC TRƯNG MỞ RỘNG V5 (TỰ ĐỘNG BÓC TỪ TIÊU ĐỀ / MÔ TẢ / TIỆN ÍCH - KHÔNG BẮT NHẬP THÊM)
@@ -303,7 +307,7 @@ export const parseRoomFeatures = (data = {}) => {
     if (explicit !== undefined && explicit !== null && explicit !== '') {
       return Boolean(Number(explicit)) ? 1 : 0;
     }
-    return keywords.some(k => fullSearchStr.includes(k)) ? 1 : 0;
+    return keywords.some(k => fullSearchStr.includes(k)) ? 1 : undefined;
   };
 
   const hasFingerprint = detectBool(data.has_fingerprint, ['van tay', 'the tu', 'khoa tu', 'fingerprint']);
@@ -423,34 +427,33 @@ const AiPriceSuggestionWidget = ({
       setResult(null);
       setApplied(false);
 
-      const payload = {
+      const payload = Object.fromEntries(Object.entries({
         district: features.district,
-        area_m2: Number(features.area_m2),
+        area_m2: features.area_m2 !== undefined ? Number(features.area_m2) : undefined,
         room_type: features.room_type,
         furniture_level: features.furniture_level,
-        has_ac: Number(features.has_ac),
-        has_water_heater: Number(features.has_water_heater),
-        has_parking: Number(features.has_parking),
-        has_wifi: Number(features.has_wifi),
-        floor: Number(features.floor),
-        max_occupants: Number(features.max_occupants || 2),
-        // Extended attributes
+        has_ac: features.has_ac,
+        has_water_heater: features.has_water_heater,
+        has_parking: features.has_parking,
+        has_wifi: features.has_wifi,
+        floor: features.floor !== undefined ? Number(features.floor) : undefined,
+        max_occupants: features.max_occupants !== undefined ? Number(features.max_occupants) : undefined,
         bedrooms: features.bedrooms !== undefined ? Number(features.bedrooms) : undefined,
         bathrooms: features.bathrooms !== undefined ? Number(features.bathrooms) : undefined,
-        has_elevator: Number(features.has_elevator ? 1 : 0),
-        has_balcony: features.has_balcony !== undefined ? Number(features.has_balcony) : undefined,
-        has_private_bathroom: features.has_private_bathroom !== undefined ? Number(features.has_private_bathroom) : undefined,
+        has_elevator: features.has_elevator,
+        has_balcony: features.has_balcony,
+        has_private_bathroom: features.has_private_bathroom,
         ward: features.ward,
         total_floors: features.total_floors !== undefined ? Number(features.total_floors) : undefined,
-        has_fingerprint: Number(features.has_fingerprint ? 1 : 0),
-        has_loft: Number(features.has_loft ? 1 : 0),
-        free_hours: Number(features.free_hours ? 1 : 0),
-        has_washing_machine: Number(features.has_washing_machine ? 1 : 0),
-        has_fridge: Number(features.has_fridge ? 1 : 0),
-        alley_type: features.alley_type || 'unknown',
+        has_fingerprint: features.has_fingerprint,
+        has_loft: features.has_loft,
+        free_hours: features.free_hours,
+        has_washing_machine: features.has_washing_machine,
+        has_fridge: features.has_fridge,
+        alley_type: features.alley_type,
         title: features.title || '',
         description: features.description || '',
-      };
+      }).filter(([, value]) => value !== undefined && !Number.isNaN(value)));
 
       const res = await aiService.predictPrice(payload);
       setResult(res);

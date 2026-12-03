@@ -1,0 +1,13 @@
+numpy==2.4.6
+pandas==2.3.3
+scipy==1.17.1
+scikit-learn==1.6.1
+catboost==1.2.10
+xgboost==3.2.0
+lightgbm==4.7.0
+tabpfn==2.2.1
+torch==2.15.0
+fastapi==0.162.4
+uvicorn==0.54.0
+pydantic==2.14.3
+joblib==1.6.0

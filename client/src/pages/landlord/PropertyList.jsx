@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
-import { getMyBuildings, createBuilding, reset } from '../../features/properties/propertySlice';
+import { getMyBuildings, createBuilding, updateBuilding, deleteBuilding, reset } from '../../features/properties/propertySlice';
 import {
     Plus, House, Home, MapPin, Loader, Building2, Search, Grid3x3, List,
     X, Pencil, Trash2, Eye, Bed, Layers, Sparkles
@@ -57,50 +57,52 @@ const BuildingRow = ({ building, onEdit, onDelete, onView }) => (
         <td className="px-6 py-4">
             <div className="flex items-center gap-3">
                 <div
-                    className="w-12 h-12 rounded-lg flex items-center justify-center"
+                    className="w-12 h-12 rounded-lg flex items-center justify-center shrink-0"
                     style={{ backgroundColor: '#ebefeb' }}
                 >
                     <Building2 style={{ color: '#0f6e56', width: 20, height: 20 }} />
                 </div>
                 <div>
                     <p className="font-bold text-[#181d1a]">{building.name}</p>
-                    <p className="text-[11.5px] text-[#6f7a74] flex items-center gap-1">
-                        <MapPin style={{ width: 10, height: 10 }} />
-                        {building.address}
+                    <p className="text-[11.5px] text-[#6f7a74] flex items-center gap-1 mt-0.5">
+                        <MapPin style={{ width: 10, height: 10, shrink: 0 }} />
+                        {building.ward && building.district ? `${building.ward}, ${building.district}` : building.address}
                     </p>
                 </div>
             </div>
         </td>
-        <td className="px-6 py-4">
-            <span className="px-3 py-1 rounded-full text-[11.5px] font-semibold bg-[#e6f7f2] text-[#005440] capitalize">
-                {building.type === 'apartment' ? 'Chung cư mini' : building.type === 'house' ? 'Nhà nguyên căn' : 'Phòng trọ lẻ'}
+        <td className="px-6 py-4 whitespace-nowrap">
+            <span className="inline-block whitespace-nowrap px-3 py-1 rounded-full text-[12px] font-semibold bg-[#e6f7f2] text-[#005440]">
+                {building.type === 'apartment' ? 'Căn hộ chung cư' : building.type === 'mini_apartment' ? 'Căn hộ mini' : building.type === 'house' ? 'Nhà nguyên căn' : building.type || 'Phòng trọ'}
             </span>
         </td>
-        <td className="px-6 py-4">
+        <td className="px-6 py-4 whitespace-nowrap">
             <span className="text-[14px] font-semibold text-[#181d1a]">{building.total_floors || 1}</span>
             <span className="text-[11.5px] text-[#6f7a74] ml-1">tầng</span>
         </td>
-        <td className="px-6 py-4">
+        <td className="px-6 py-4 whitespace-nowrap">
             <div className="flex flex-col gap-1">
-                <span className="px-3 py-1 rounded-full text-[11.5px] font-semibold bg-[#e6f7f2] text-[#005440] inline-flex w-fit">
+                <span className="px-3 py-1 rounded-full text-[11.5px] font-semibold bg-[#e6f7f2] text-[#005440] inline-flex w-fit whitespace-nowrap">
                     {building.room_count || 0} phòng
                 </span>
-                <span className="text-[11px] text-[#6f7a74]">
+                <span className="text-[11px] text-[#6f7a74] whitespace-nowrap">
                     Trống: {building.available_count || 0} · Đã thuê: {building.occupied_count || 0}
                 </span>
             </div>
         </td>
-        <td className="px-6 py-4">
+        <td className="px-6 py-4 whitespace-nowrap">
             <div className="flex flex-wrap gap-2">
-                <span className="px-3 py-1 rounded-full text-[11.5px] font-semibold bg-[#dcfce7] text-[#16a34a]">
+                <span className="px-3 py-1 rounded-full text-[11.5px] font-semibold bg-[#dcfce7] text-[#16a34a] whitespace-nowrap">
                     {building.occupied_count || 0} đã thuê
                 </span>
-                <span className="px-3 py-1 rounded-full text-[11.5px] font-semibold bg-[#fffbeb] text-[#f59e0b]">
-                    {building.maintenance_count || 0} bảo trì
-                </span>
+                {Number(building.maintenance_count || 0) > 0 && (
+                    <span className="px-3 py-1 rounded-full text-[11.5px] font-semibold bg-[#fffbeb] text-[#f59e0b] whitespace-nowrap">
+                        {building.maintenance_count || 0} bảo trì
+                    </span>
+                )}
             </div>
         </td>
-        <td className="px-6 py-4 text-right">
+        <td className="px-6 py-4 text-right whitespace-nowrap">
             <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
                 <button
                     onClick={(e) => { e.stopPropagation(); onView(building); }}
@@ -138,7 +140,7 @@ const Field = ({ label, children }) => (
 
 /* ── Modal ── */
 const BuildingModal = ({
-    isOpen, onClose, onSubmit, loading,
+    isOpen, onClose, onSubmit, loading, isEditing,
     provinces, districts, wards,
     selProvince, selDistrict, selWard,
     setSelProvince, setSelDistrict, setSelWard,
@@ -171,8 +173,8 @@ const BuildingModal = ({
                     style={{ borderColor: '#bec9c3', backgroundColor: '#f7faf6' }}
                 >
                     <div>
-                        <p className="text-[11.5px] font-semibold text-[#6f7a74] uppercase tracking-wider">Mới</p>
-                        <h2 className="text-[20px] font-semibold text-[#181d1a]">Thêm Tòa nhà</h2>
+                        <p className="text-[11.5px] font-semibold text-[#6f7a74] uppercase tracking-wider">{isEditing ? 'Cập nhật' : 'Mới'}</p>
+                        <h2 className="text-[20px] font-semibold text-[#181d1a]">{isEditing ? 'Chỉnh sửa Tòa nhà' : 'Thêm Tòa nhà'}</h2>
                     </div>
                     <button onClick={onClose} className="p-2 hover:bg-[#ebefeb] rounded-lg transition-colors">
                         <X style={{ color: '#6f7a74', width: 20, height: 20 }} />
@@ -195,17 +197,29 @@ const BuildingModal = ({
 
                     {/* Address */}
                     <div className="p-4 rounded-lg space-y-3" style={{ backgroundColor: '#f7faf6' }}>
-                        <p className="text-[14px] font-semibold text-[#181d1a] flex items-center gap-2">
-                            <MapPin style={{ width: 14, height: 14, color: '#0f6e56' }} />
-                            Địa chỉ
-                        </p>
+                        <div className="flex items-center justify-between">
+                            <p className="text-[14px] font-semibold text-[#181d1a] flex items-center gap-2">
+                                <MapPin style={{ width: 14, height: 14, color: '#0f6e56' }} />
+                                Địa chỉ
+                            </p>
+                            {isEditing && (
+                                <span className="text-[11px] text-[#0f6e56] font-medium">
+                                    (Để nguyên nếu không đổi vị trí)
+                                </span>
+                            )}
+                        </div>
+                        {isEditing && form.existingAddress && (
+                            <p className="text-[12px] text-[#475569] bg-white p-2.5 rounded border border-slate-200">
+                                📍 Địa chỉ hiện tại: <span className="font-semibold text-slate-800">{form.existingAddress}</span>
+                            </p>
+                        )}
                         <div className="grid grid-cols-3 gap-3">
                             <select
                                 className={inputCls}
                                 style={selectStyle}
                                 value={selProvince}
                                 onChange={e => setSelProvince(e.target.value)}
-                                required
+                                required={!isEditing}
                             >
                                 <option value="">Tỉnh/Thành</option>
                                 {provinces.map(p => <option key={p.code} value={p.code}>{p.name}</option>)}
@@ -216,7 +230,7 @@ const BuildingModal = ({
                                 disabled={!selProvince}
                                 value={selDistrict}
                                 onChange={e => setSelDistrict(e.target.value)}
-                                required
+                                required={!isEditing && Boolean(selProvince)}
                             >
                                 <option value="">Quận/Huyện</option>
                                 {districts.map(d => <option key={d.code} value={d.code}>{d.name}</option>)}
@@ -227,7 +241,7 @@ const BuildingModal = ({
                                 disabled={!selDistrict}
                                 value={selWard}
                                 onChange={e => setSelWard(e.target.value)}
-                                required
+                                required={!isEditing && Boolean(selDistrict)}
                             >
                                 <option value="">Phường/Xã</option>
                                 {wards.map(w => <option key={w.code} value={w.code}>{w.name}</option>)}
@@ -236,10 +250,10 @@ const BuildingModal = ({
                         {locLoading && <p className="text-[11.5px] text-[#0f6e56] font-semibold">Đang tải...</p>}
                         <input
                             type="text"
-                            required
+                            required={!isEditing}
                             className={inputCls}
                             style={{ ...inputBorder, backgroundColor: '#ffffff' }}
-                            placeholder="Số nhà, tên đường..."
+                            placeholder={isEditing ? "Số nhà, tên đường mới (hoặc để trống)..." : "Số nhà, tên đường..."}
                             value={form.detailAddress}
                             onChange={e => setForm({ ...form, detailAddress: e.target.value })}
                         />
@@ -253,22 +267,23 @@ const BuildingModal = ({
                         />
                         {form.coordinates && (
                             <p className="text-[11.5px] text-[#0f6e56] font-semibold mt-1">
-                                ✓ Đã chọn: {form.coordinates.lat.toFixed(6)}, {form.coordinates.lng.toFixed(6)}
+                                ✓ Đã chọn: {form.coordinates.lat?.toFixed ? form.coordinates.lat.toFixed(6) : form.coordinates.lat}, {form.coordinates.lng?.toFixed ? form.coordinates.lng.toFixed(6) : form.coordinates.lng}
                             </p>
                         )}
                     </Field>
 
                     <div className="grid grid-cols-2 gap-4">
-                        <Field label="Loại hình">
+                        <Field label="Loại hình BĐS">
                             <select
                                 className={inputCls}
                                 style={selectStyle}
                                 value={form.type}
                                 onChange={e => setForm({ ...form, type: e.target.value })}
                             >
-                                <option value="apartment">Chung cư mini</option>
-                                <option value="house">Nhà nguyên căn</option>
-                                <option value="room">Phòng trọ lẻ</option>
+                                <option value="Phòng trọ">Phòng trọ</option>
+                                <option value="Nhà nguyên căn">Nhà nguyên căn</option>
+                                <option value="Căn hộ chung cư">Căn hộ chung cư</option>
+                                <option value="Căn hộ mini">Căn hộ mini</option>
                             </select>
                         </Field>
                         <Field label="Số tầng">
@@ -278,9 +293,25 @@ const BuildingModal = ({
                                 className={inputCls}
                                 style={inputBorder}
                                 value={form.totalFloors}
-                                onChange={e => setForm({ ...form, totalFloors: parseInt(e.target.value) })}
+                                onChange={e => setForm({ ...form, totalFloors: parseInt(e.target.value) || 1 })}
                             />
                         </Field>
+                    </div>
+
+                    {/* Checkbox Thang máy - Đồng bộ với ML và Quản lý phòng */}
+                    <div className="flex items-center gap-3 p-3.5 rounded-lg border border-slate-200 bg-[#f7faf6] hover:bg-[#ebefeb] transition-colors cursor-pointer" onClick={() => setForm({ ...form, hasElevator: !form.hasElevator })}>
+                        <input
+                            type="checkbox"
+                            id="hasElevator"
+                            checked={Boolean(form.hasElevator)}
+                            onChange={e => setForm({ ...form, hasElevator: e.target.checked })}
+                            onClick={e => e.stopPropagation()}
+                            className="w-4 h-4 text-[#0f6e56] rounded focus:ring-[#0f6e56] cursor-pointer"
+                        />
+                        <label htmlFor="hasElevator" className="text-[13.5px] font-semibold text-[#181d1a] cursor-pointer flex items-center gap-2">
+                            <span>🛗 Tòa nhà có thang máy</span>
+                            <span className="text-[11px] font-normal text-[#6f7a74]">(Các phòng tạo trong tòa sẽ tự động thừa hưởng tiện ích này)</span>
+                        </label>
                     </div>
 
                     {/* Description with AI */}
@@ -328,10 +359,12 @@ const BuildingModal = ({
                         >
                             {loading ? (
                                 <Loader style={{ width: 16, height: 16 }} className="animate-spin" />
+                            ) : isEditing ? (
+                                <Pencil style={{ width: 16, height: 16 }} />
                             ) : (
                                 <Plus style={{ width: 16, height: 16 }} />
                             )}
-                            Tạo tòa nhà
+                            {isEditing ? 'Lưu thay đổi' : 'Tạo tòa nhà'}
                         </button>
                     </div>
                 </form>
@@ -345,12 +378,13 @@ const PropertyList = () => {
     const dispatch = useDispatch();
     const { buildings, isLoading, isError, message } = useSelector(s => s.properties);
     const [showModal, setShowModal] = useState(false);
+    const [editingBuilding, setEditingBuilding] = useState(null);
     const [filter, setFilter] = useState('all');
     const [searchTerm, setSearchTerm] = useState('');
     const [viewMode, setViewMode] = useState('table');
 
     const [form, setForm] = useState({
-        name: '', type: 'apartment', totalFloors: 1, description: '', detailAddress: '', coordinates: null
+        name: '', type: 'Phòng trọ', totalFloors: 1, description: '', detailAddress: '', coordinates: null, hasElevator: false
     });
     const [provinces, setProvinces] = useState([]);
     const [districts, setDistricts] = useState([]);
@@ -390,35 +424,87 @@ const PropertyList = () => {
             .finally(() => setLocLoading(false));
     }, [selDistrict]);
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
         const pName = provinces.find(p => p.code == selProvince)?.name || '';
         const dName = districts.find(d => d.code == selDistrict)?.name || '';
         const wName = wards.find(w => w.code == selWard)?.name || '';
-        if (!pName || !dName || !wName || !form.detailAddress) {
-            toast.error('Vui lòng nhập đầy đủ địa chỉ!');
+
+        if (editingBuilding) {
+            // Update existing building
+            let updatePayload = {
+                name: form.name,
+                type: form.type,
+                totalFloors: form.totalFloors,
+                description: form.description,
+                hasElevator: Boolean(form.hasElevator),
+                coordinates: form.coordinates ? (typeof form.coordinates === 'string' ? JSON.parse(form.coordinates) : form.coordinates) : null
+            };
+
+            // If user re-selected province/district/ward
+            if (pName && dName && wName && form.detailAddress) {
+                updatePayload.district = dName;
+                updatePayload.ward = wName;
+                updatePayload.address = `${form.detailAddress}, ${wName}, ${dName}, ${pName}`;
+            } else if (form.detailAddress && form.detailAddress !== editingBuilding.address) {
+                updatePayload.address = form.detailAddress;
+            }
+
+            try {
+                await dispatch(updateBuilding({ id: editingBuilding.building_id, data: updatePayload })).unwrap();
+                toast.success('Cập nhật tòa nhà thành công!');
+                setShowModal(false);
+                setEditingBuilding(null);
+                dispatch(getMyBuildings());
+            } catch (err) {
+                toast.error('Lỗi cập nhật tòa nhà: ' + err);
+            }
             return;
         }
-        dispatch(createBuilding({
-            ...form,
-            address: `${form.detailAddress}, ${wName}, ${dName}, ${pName}`,
-            coordinates: form.coordinates ? JSON.stringify(form.coordinates) : null
-        }));
-        setShowModal(false);
-        setForm({ name: '', type: 'apartment', totalFloors: 1, description: '', detailAddress: '', coordinates: null });
-        setSelProvince(''); setSelDistrict(''); setSelWard('');
+
+        // Create new building
+        if (!pName || !dName || !wName || !form.detailAddress) {
+            toast.error('Vui lòng nhập đầy đủ địa chỉ (Tỉnh, Quận, Phường, Số nhà)!');
+            return;
+        }
+        try {
+            await dispatch(createBuilding({
+                ...form,
+                district: dName,
+                ward: wName,
+                hasElevator: Boolean(form.hasElevator),
+                address: `${form.detailAddress}, ${wName}, ${dName}, ${pName}`,
+                coordinates: form.coordinates ? JSON.stringify(form.coordinates) : null
+            })).unwrap();
+            toast.success('Tạo tòa nhà thành công!');
+            setShowModal(false);
+            setForm({ name: '', type: 'Phòng trọ', totalFloors: 1, description: '', detailAddress: '', coordinates: null, hasElevator: false });
+            setSelProvince(''); setSelDistrict(''); setSelWard('');
+            dispatch(getMyBuildings());
+        } catch (err) {
+            toast.error('Lỗi tạo tòa nhà: ' + err);
+        }
     };
 
     const handleAI = async () => {
-        if (!form.name || !form.detailAddress) { toast.error('Nhập tên và địa chỉ trước!'); return; }
+        if (!form.name || (!form.detailAddress && !form.existingAddress)) {
+            toast.error('Vui lòng nhập tên và địa chỉ trước khi dùng AI gợi ý mô tả!');
+            return;
+        }
         setAiLoading(true);
         try {
             const pName = provinces.find(p => p.code == selProvince)?.name || '';
             const dName = districts.find(d => d.code == selDistrict)?.name || '';
+            const locationStr = form.detailAddress 
+                ? `${form.detailAddress}, ${dName}, ${pName}`
+                : (form.existingAddress || form.name);
             const res = await aiService.generateDescription({
-                title: form.name, price: 0, area: 0,
-                location: `${form.detailAddress}, ${dName}, ${pName}`,
-                amenities: [form.type], type: 'Tòa nhà'
+                title: form.name,
+                price: 0,
+                area: 0,
+                location: locationStr,
+                amenities: [form.type, form.hasElevator ? 'Thang máy' : ''].filter(Boolean),
+                type: 'Tòa nhà'
             });
             if (res.description) setForm(prev => ({ ...prev, description: res.description }));
         } catch (e) {
@@ -428,12 +514,52 @@ const PropertyList = () => {
         }
     };
 
-    const handleDelete = (building) => {
-        toast.error('Chức năng xóa đang phát triển');
+    const handleDelete = async (building) => {
+        if (!window.confirm(`Bạn có chắc chắn muốn xóa tòa nhà "${building.name}" và toàn bộ phòng trong tòa?\nLưu ý: Không thể hoàn tác.`)) {
+            return;
+        }
+        try {
+            await dispatch(deleteBuilding(building.building_id)).unwrap();
+            toast.success(`Đã xóa tòa nhà "${building.name}" thành công!`);
+            dispatch(getMyBuildings());
+        } catch (err) {
+            toast.error(typeof err === 'string' ? err : 'Không thể xóa tòa nhà (vui lòng kiểm tra còn phòng có khách thuê không)');
+        }
     };
 
     const handleEdit = (building) => {
-        toast.error('Chức năng sửa đang phát triển');
+        setEditingBuilding(building);
+        setForm({
+            name: building.name || '',
+            type: building.type || 'Phòng trọ',
+            totalFloors: building.total_floors || 1,
+            description: building.description || '',
+            detailAddress: building.address || '',
+            existingAddress: building.address || '',
+            coordinates: building.coordinates || null,
+            hasElevator: Boolean(building.has_elevator)
+        });
+        setSelProvince('');
+        setSelDistrict('');
+        setSelWard('');
+        setShowModal(true);
+    };
+
+    const handleOpenCreate = () => {
+        setEditingBuilding(null);
+        setForm({
+            name: '',
+            type: 'Phòng trọ',
+            totalFloors: 1,
+            description: '',
+            detailAddress: '',
+            coordinates: null,
+            hasElevator: false
+        });
+        setSelProvince('');
+        setSelDistrict('');
+        setSelWard('');
+        setShowModal(true);
     };
 
     const handleView = (building) => {
@@ -477,7 +603,7 @@ const PropertyList = () => {
                     <h1 className="text-[24px] font-semibold text-[#181d1a] leading-8">Tòa nhà & Phòng</h1>
                 </div>
                 <button
-                    onClick={() => setShowModal(true)}
+                    onClick={handleOpenCreate}
                     className="flex items-center gap-2 px-4 py-2 rounded-lg text-white text-sm font-semibold hover:opacity-90 transition-all"
                     style={{ backgroundColor: '#0f6e56' }}
                 >
@@ -580,7 +706,7 @@ const PropertyList = () => {
                 <div
                     className="flex flex-col items-center justify-center py-20 rounded-[14px] border border-dashed cursor-pointer hover:border-[#0f6e56]/30 transition-colors"
                     style={{ borderColor: '#bec9c3' }}
-                    onClick={() => setShowModal(true)}
+                    onClick={handleOpenCreate}
                 >
                     <div
                         className="w-16 h-16 rounded-full flex items-center justify-center mb-4"
@@ -599,12 +725,12 @@ const PropertyList = () => {
                     <table className="w-full text-left">
                         <thead style={{ backgroundColor: '#f8fafc' }}>
                             <tr className="border-b" style={{ borderColor: '#bec9c3' }}>
-                                <th className="px-6 py-3 text-[11.5px] font-semibold text-[#6f7a74] uppercase tracking-wider">Tòa nhà</th>
-                                <th className="px-6 py-3 text-[11.5px] font-semibold text-[#6f7a74] uppercase tracking-wider">Loại hình</th>
-                                <th className="px-6 py-3 text-[11.5px] font-semibold text-[#6f7a74] uppercase tracking-wider">Số tầng</th>
-                                <th className="px-6 py-3 text-[11.5px] font-semibold text-[#6f7a74] uppercase tracking-wider">Phòng</th>
-                                <th className="px-6 py-3 text-[11.5px] font-semibold text-[#6f7a74] uppercase tracking-wider">Trạng thái</th>
-                                <th className="px-6 py-3 text-[11.5px] font-semibold text-[#6f7a74] uppercase tracking-wider text-right">Thao tác</th>
+                                <th className="px-6 py-3 text-[11.5px] font-semibold text-[#6f7a74] uppercase tracking-wider whitespace-nowrap">Tòa nhà</th>
+                                <th className="px-6 py-3 text-[11.5px] font-semibold text-[#6f7a74] uppercase tracking-wider whitespace-nowrap">Loại hình</th>
+                                <th className="px-6 py-3 text-[11.5px] font-semibold text-[#6f7a74] uppercase tracking-wider whitespace-nowrap">Số tầng</th>
+                                <th className="px-6 py-3 text-[11.5px] font-semibold text-[#6f7a74] uppercase tracking-wider whitespace-nowrap">Phòng</th>
+                                <th className="px-6 py-3 text-[11.5px] font-semibold text-[#6f7a74] uppercase tracking-wider whitespace-nowrap">Trạng thái</th>
+                                <th className="px-6 py-3 text-[11.5px] font-semibold text-[#6f7a74] uppercase tracking-wider text-right whitespace-nowrap">Thao tác</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y" style={{ borderColor: '#bec9c3' }}>
@@ -624,7 +750,7 @@ const PropertyList = () => {
 
             {/* FAB */}
             <button
-                onClick={() => setShowModal(true)}
+                onClick={handleOpenCreate}
                 className="fixed bottom-6 right-6 w-14 h-14 rounded-full flex items-center justify-center shadow-lg hover:scale-105 transition-transform z-50"
                 style={{ backgroundColor: '#0f6e56', color: 'white' }}
             >
@@ -634,10 +760,11 @@ const PropertyList = () => {
             {/* Modal */}
             <BuildingModal
                 isOpen={showModal}
-                onClose={() => setShowModal(false)}
+                isEditing={Boolean(editingBuilding)}
+                onClose={() => { setShowModal(false); setEditingBuilding(null); }}
                 onSubmit={handleSubmit}
                 loading={isLoading}
-                building={null}
+                building={editingBuilding}
                 provinces={provinces}
                 districts={districts}
                 wards={wards}

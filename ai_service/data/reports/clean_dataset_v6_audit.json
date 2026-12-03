@@ -1,0 +1,43 @@
+{
+  "input": "D:\\DA\\ProTech_ProjectPTIT-hieu\\ai_service\\data\\raw_crawled_v5.csv",
+  "rows_input": 4746,
+  "rows_trusted": 3227,
+  "rows_quarantine": 1519,
+  "quality_status": {
+    "trusted": 3227,
+    "quarantine": 1519
+  },
+  "quality_reason": {
+    "validated_location": 3227,
+    "district_used_as_ward": 1378,
+    "unknown_ward": 129,
+    "unknown_district": 11,
+    "synthetic_ward": 1
+  },
+  "district_source": {
+    "structured": 4735,
+    "unknown": 11
+  },
+  "ward_missing": 129,
+  "district_missing": 11,
+  "feature_missing": {
+    "is_district_missing": 11,
+    "is_ward_missing": 129,
+    "is_bedrooms_missing": 2787,
+    "is_bathrooms_missing": 3390,
+    "is_floor_missing": 2888,
+    "is_total_floors_missing": 2840,
+    "is_has_ac_missing": 1234,
+    "is_has_water_heater_missing": 1016,
+    "is_has_parking_missing": 2054,
+    "is_has_wifi_missing": 3418,
+    "is_has_elevator_missing": 2595,
+    "is_has_balcony_missing": 2476,
+    "is_has_private_bathroom_missing": 3098,
+    "is_has_fingerprint_missing": 4006,
+    "is_has_loft_missing": 2670,
+    "is_free_hours_missing": 2533,
+    "is_has_washing_machine_missing": 2331,
+    "is_has_fridge_missing": 2535
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "version": "v6_room_mini_research_1",
+  "contract_version": "v6_foundation_3",
+  "builder_lifecycle_version": "v6_builder_v3_1",
+  "research_only": true,
+  "final_validation": "BLOCKED_NOT_RUN",
+  "segments": {
+    "Phòng trọ": {
+      "profile_id": "room",
+      "status": "READY",
+      "algorithm": "CatBoost",
+      "config_id": "cb_d5_lr05_i300_l2_12",
+      "artifact": "room_v6.pkl",
+      "retransformation": "segment_smearing"
+    },
+    "Căn hộ mini": {
+      "profile_id": "mini_apartment_g1",
+      "status": "RESEARCH_READY",
+      "algorithm": "CatBoost",
+      "config_id": "cat_d6_missing_layout_research",
+      "artifact": "mini_apartment_v6_research.pkl",
+      "retransformation": "original_expm1",
+      "limitations": [
+        "Development-only evidence; no final holdout validation",
+        "Layout inferred from optional title; unknown when absent"
+      ]
+    },
+    "Căn hộ chung cư": {
+      "profile_id": "apartment",
+      "status": "NOT_IN_RESEARCH_BUNDLE",
+      "reason": "Outside current Room/Mini scope"
+    },
+    "Nhà nguyên căn": {
+      "profile_id": "house",
+      "status": "NOT_IN_RESEARCH_BUNDLE",
+      "reason": "Outside current Room/Mini scope"
+    }
+  }
+}
