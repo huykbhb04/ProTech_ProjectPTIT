@@ -68,7 +68,7 @@ class Booking {
 
     static async findById(bookingId) {
         const query = `
-            SELECT b.*, r.room_number, r.base_price as room_price, bl.name as building_name, bl.address_full as location_detail, bl.landlord_id, b.tenant_id
+            SELECT b.*, r.room_number, r.building_id, r.base_price as room_price, bl.name as building_name, bl.address_full as location_detail, bl.landlord_id, b.tenant_id
             FROM bookings b
             JOIN rooms r ON b.room_id = r.room_id
             JOIN buildings bl ON r.building_id = bl.building_id

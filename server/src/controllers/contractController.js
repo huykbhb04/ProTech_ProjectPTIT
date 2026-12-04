@@ -4,6 +4,133 @@ const Property = require('../models/propertyModel');
 const Notification = require('../models/notificationModel');
 const { getUserId, getContractForLandlord, getContractForTenant } = require('../middleware/ownershipMiddleware');
 
+const getTemplateConfig = () => require('../config/contractTemplates');
+const getTemplates = () => getTemplateConfig().CONTRACT_TEMPLATES;
+const cloneTemplate = template => getTemplateConfig().cloneTemplate(template);
+
+const parseDate = value => {
+    const date = new Date(`${value}T00:00:00`);
+    return Number.isNaN(date.getTime()) ? null : date;
+};
+
+const validateDraftPayload = ({ start_date, end_date, monthly_price, deposit_amount, contract_content, allowMissingDates = false }) => {
+    if (!allowMissingDates && (!parseDate(start_date) || !parseDate(end_date) || parseDate(end_date) <= parseDate(start_date))) {
+        return 'Ngày bắt đầu và ngày kết thúc không hợp lệ.';
+    }
+    if (!allowMissingDates && (!start_date || !end_date)) return 'Vui lòng nhập ngày bắt đầu và ngày kết thúc.';
+    if (start_date && end_date && (!parseDate(start_date) || !parseDate(end_date) || parseDate(end_date) <= parseDate(start_date))) return 'Ngày bắt đầu và ngày kết thúc không hợp lệ.';
+    if (!Number.isFinite(Number(monthly_price)) || Number(monthly_price) <= 0) return 'Giá thuê phải lớn hơn 0.';
+    if (!Number.isFinite(Number(deposit_amount)) || Number(deposit_amount) < 0) return 'Tiền cọc không hợp lệ.';
+    if (!contract_content || !Array.isArray(contract_content.sections) || !contract_content.sections.length) {
+        return 'Nội dung hợp đồng phải có ít nhất một điều khoản.';
+    }
+    if (contract_content.sections.some(section => !String(section.heading || '').trim() || !String(section.body || '').trim())) {
+        return 'Tiêu đề và nội dung điều khoản không được để trống.';
+    }
+    return null;
+};
+
+const normalizeSignature = value => {
+    if (typeof value !== 'string' || !/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(value)) return null;
+    if (value.length > 2 * 1024 * 1024) return null;
+    return value;
+};
+
+exports.getTenantDraftForBooking = async (req, res) => {
+    try {
+        const draft = await Contract.getDraftForTenantBooking(getUserId(req.user), req.query.bookingId);
+        if (!draft) return res.status(404).json({ message: 'Chủ trọ chưa gửi hợp đồng cho lịch hẹn này.' });
+        res.json(draft);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+exports.claimDraftContract = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { bookingId, start_date, end_date } = req.body;
+        if (!parseDate(start_date) || !parseDate(end_date) || parseDate(end_date) <= parseDate(start_date)) {
+            return res.status(400).json({ message: 'Vui lòng nhập ngày bắt đầu và ngày kết thúc hợp lệ.' });
+        }
+        const booking = await Booking.findById(bookingId);
+        const tenantId = getUserId(req.user);
+        if (!booking || booking.tenant_id !== tenantId || booking.status !== 'completed') {
+            return res.status(403).json({ message: 'Lịch hẹn không thuộc quyền của bạn hoặc chưa hoàn tất.' });
+        }
+        const claimed = await Contract.claimDraftForTenant(id, tenantId, bookingId, booking.landlord_id, start_date, end_date);
+        if (!claimed) return res.status(409).json({ message: 'Hợp đồng đã được người khác nhận hoặc không còn là bản nháp.' });
+        res.json({ success: true, message: 'Đã nhận hợp đồng, bạn có thể tiếp tục điền thông tin và ký.' });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+exports.getContractTemplates = async (req, res) => {
+    res.json(getTemplates().map(({ key, name, description, sections }) => ({ key, name, description, sections })));
+};
+
+exports.getLandlordCreationOptions = async (req, res) => {
+    try {
+        const options = await Contract.getLandlordCreationOptions(getUserId(req.user));
+        res.json(options);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+exports.createLandlordContract = async (req, res) => {
+    try {
+        const landlordId = getUserId(req.user);
+        const { buildingId, roomId, templateKey = null, contract_content, monthly_price, deposit_amount } = req.body;
+        const building = await Property.getBuildingById(buildingId);
+        if (!building || building.landlord_id !== landlordId) return res.status(404).json({ message: 'Không tìm thấy tòa nhà thuộc quyền quản lý.' });
+        const room = await Property.getRoomById(roomId);
+        if (!room || Number(room.building_id) !== Number(buildingId)) return res.status(400).json({ message: 'Phòng không thuộc tòa nhà đã chọn.' });
+        const template = templateKey ? getTemplates().find(item => item.key === templateKey) : null;
+        if (templateKey && !template) return res.status(400).json({ message: 'Mẫu hợp đồng không hợp lệ.' });
+        const content = contract_content || (template ? cloneTemplate(template) : null);
+        const validationError = validateDraftPayload({ monthly_price, deposit_amount, contract_content: content, allowMissingDates: true });
+        if (validationError) return res.status(400).json({ message: validationError });
+        const contractId = await Contract.createDraft({ bookingId: null, tenantId: null, roomId, buildingId, start_date: null, end_date: null, monthly_price, deposit_amount, contract_content: content, template_key: templateKey });
+        res.status(201).json({ success: true, contractId, message: 'Đã tạo bản dự thảo hợp đồng.' });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+exports.updateDraftContract = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const contract = await getContractForLandlord(id, getUserId(req.user));
+        if (!contract) return res.status(404).json({ message: 'Không tìm thấy hợp đồng thuộc quyền quản lý.' });
+        if (contract.status !== 'draft') return res.status(409).json({ message: 'Chỉ có thể chỉnh sửa hợp đồng nháp.' });
+        const payload = { ...req.body };
+        const validationError = validateDraftPayload({ ...payload, allowMissingDates: true });
+        if (validationError) return res.status(400).json({ message: validationError });
+        if (payload.template_key && !getTemplates().some(item => item.key === payload.template_key)) return res.status(400).json({ message: 'Mẫu hợp đồng không hợp lệ.' });
+        if (!await Contract.updateDraft(id, payload)) return res.status(409).json({ message: 'Hợp đồng đã thay đổi, vui lòng tải lại.' });
+        res.json({ success: true, message: 'Đã cập nhật bản dự thảo hợp đồng.' });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+const saveSignature = (role, getContract) => async (req, res) => {
+    try {
+        const contract = await getContract(req.params.id, getUserId(req.user));
+        if (!contract) return res.status(404).json({ message: 'Không tìm thấy hợp đồng.' });
+        const signature = normalizeSignature(req.body.signature);
+        if (!signature) return res.status(400).json({ message: 'Chữ ký không hợp lệ hoặc vượt quá kích thước cho phép.' });
+        if (!await Contract.saveSignature(req.params.id, role, signature)) return res.status(409).json({ message: 'Hợp đồng không còn ở trạng thái có thể lưu chữ ký.' });
+        res.json({ success: true, message: 'Đã lưu chữ ký.' });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+exports.saveTenantSignature = saveSignature('tenant', getContractForTenant);
+exports.saveLandlordSignature = saveSignature('landlord', getContractForLandlord);
+
 exports.createContractFromBooking = async (req, res) => {
     try {
         const { bookingId } = req.body;
@@ -42,20 +169,16 @@ exports.createContractFromBooking = async (req, res) => {
         const remainingDeposit = Math.max(0, totalSecurityDeposit - paidViewingDeposit);
 
         const contractData = {
-            start_date: new Date().toISOString().split('T')[0], // Default start today
-            end_date: new Date(new Date().setFullYear(new Date().getFullYear() + 1)).toISOString().split('T')[0], // 1 year default
+            start_date: new Date().toISOString().split('T')[0],
+            end_date: new Date(new Date().setFullYear(new Date().getFullYear() + 1)).toISOString().split('T')[0],
             deposit_amount: remainingDeposit,
             monthly_price: room.rent_price || room.base_price,
-            contract_content: {
-                terms: [
-                    "Bên A bàn giao phòng đúng tình trạng và thời gian đã thỏa thuận.",
-                    "Bên B thanh toán tiền phòng và các chi phí dịch vụ đúng hạn hàng tháng.",
-                    "Tiền cọc sẽ được hoàn trả sau khi kết thúc hợp đồng nếu không có hư hại tài sản.",
-                    "Các bên tuân thủ nội quy phòng trọ và quy định pháp luật."
-                ]
-            }
+            template_key: 'room-rental-vn',
+            contract_content: cloneTemplate(getTemplates()[0])
         };
 
+        const validationError = validateDraftPayload(contractData);
+        if (validationError) return res.status(400).json({ message: validationError });
         const contractId = await Contract.createFromBooking(booking, contractData);
 
         res.status(201).json({
@@ -188,7 +311,11 @@ exports.getContractDetail = async (req, res) => {
 
         const actorId = getUserId(req.user);
         if (contract.tenant_id !== actorId && contract.landlord_id !== actorId) {
-            return res.status(403).json({ message: 'Bạn không có quyền xem hợp đồng này.' });
+            if (!(req.user.role === 'tenant' && req.query.bookingId && contract.tenant_id === null)) {
+                return res.status(403).json({ message: 'Bạn không có quyền xem hợp đồng này.' });
+            }
+            const draft = await Contract.getDraftForTenantBooking(actorId, req.query.bookingId);
+            if (!draft || Number(draft.contract_id) !== Number(id)) return res.status(403).json({ message: 'Bạn không có quyền xem hợp đồng này.' });
         }
 
         res.json(contract);
@@ -207,6 +334,9 @@ exports.tenantSignContract = async (req, res) => {
 
         if (contract.status !== 'draft') {
             return res.status(400).json({ message: 'Hợp đồng không ở trạng thái có thể ký.' });
+        }
+        if (!contract.tenant_signature_data) {
+            return res.status(400).json({ message: 'Vui lòng lưu chữ ký điện tử trước khi ký hợp đồng.' });
         }
 
         // Validate CCCD and personal info are complete
@@ -245,9 +375,8 @@ exports.landlordSignContract = async (req, res) => {
         if (contract.status !== 'signed_by_tenant') {
             return res.status(400).json({ message: 'Người thuê chưa ký hợp đồng này.' });
         }
-
-        if (!contract.landlord_cccd_front_url || !contract.landlord_cccd_back_url) {
-            return res.status(400).json({ message: 'Vui lòng upload CCCD của bạn trước khi ký hợp đồng.' });
+        if (!contract.landlord_signature_data) {
+            return res.status(400).json({ message: 'Vui lòng lưu chữ ký điện tử trước khi ký hợp đồng.' });
         }
 
         await Contract.landlordSign(id);

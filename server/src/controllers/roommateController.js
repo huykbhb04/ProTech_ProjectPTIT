@@ -62,7 +62,7 @@ module.exports = {
             const validation = validateProfile(mine);
             if (validation) return res.status(400).json({ message: validation });
             const [others] = await db.execute(
-                `SELECT p.user_id, p.budget_min, p.budget_max, p.lifestyle_vector, u.full_name, u.phone_number, u.email
+                `SELECT p.user_id, p.budget_min, p.budget_max, p.lifestyle_vector, u.full_name, u.avatar_url
                  FROM roommate_profiles p JOIN users u ON p.user_id = u.user_id
                  WHERE p.user_id != ? AND p.status = 'active' AND u.role = 'tenant'`,
                 [req.user.user_id]
@@ -75,8 +75,7 @@ module.exports = {
                 if (!result) continue;
                 matches.push({
                     user_id: candidate.user_id, full_name: candidate.full_name,
-                    phone_number: typeof candidate.phone_number === 'string' ? candidate.phone_number.trim() || null : null,
-                    email: typeof candidate.email === 'string' ? candidate.email.trim() || null : null,
+                    avatar_url: candidate.avatar_url,
                     budget_min: candidate.budget_min, budget_max: candidate.budget_max,
                     match_score: result.score, match_details: result.details,
                     match_reasoning: 'Điểm tương đồng theo hồ sơ; không phải xác suất sống chung thành công.',

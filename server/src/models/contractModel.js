@@ -2,25 +2,139 @@ const db = require('../config/database');
 
 class Contract {
     static async createFromBooking(booking, contractData) {
-        const { tenant_id, room_id, landlord_id, booking_id } = booking;
-        const { start_date, end_date, deposit_amount, monthly_price, contract_content } = contractData;
+        return this.createDraft({
+            bookingId: booking.booking_id,
+            tenantId: booking.tenant_id,
+            roomId: booking.room_id,
+            buildingId: booking.building_id,
+            ...contractData,
+        });
+    }
 
+    static async createDraft(data) {
+        const {
+            bookingId = null, tenantId, roomId, buildingId, start_date, end_date,
+            deposit_amount, monthly_price, contract_content, template_key = null
+        } = data;
         const query = `
-            INSERT INTO contracts (booking_id, tenant_id, room_id, start_date, end_date, deposit_amount, monthly_price, contract_content, status)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'draft')
+            INSERT INTO contracts
+                (booking_id, tenant_id, room_id, building_id, start_date, end_date,
+                 deposit_amount, monthly_price, contract_content, template_key, status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft')
         `;
         const [result] = await db.execute(query, [
-            booking_id, tenant_id, room_id,
-            start_date, end_date, deposit_amount, monthly_price,
-            JSON.stringify(contract_content)
+            bookingId, tenantId, roomId, buildingId, start_date, end_date,
+            deposit_amount, monthly_price, JSON.stringify(contract_content), template_key
         ]);
         return result.insertId;
     }
 
+    static async getLandlordCreationOptions(landlordId) {
+        const [rows] = await db.execute(`
+            SELECT b.building_id, b.name AS building_name, b.address_full AS building_address,
+                   r.room_id, r.room_number, r.base_price, r.status AS room_status
+            FROM buildings b
+            JOIN rooms r ON r.building_id = b.building_id
+            WHERE b.landlord_id = ? AND b.archived_at IS NULL
+              AND r.status IN ('available', 'deposited')
+            ORDER BY b.name, r.room_number`,
+            [landlordId]
+        );
+        return rows;
+    }
+
+    static async getCompletedBookingForTenantRoom(tenantId, roomId, landlordId) {
+        const [rows] = await db.execute(`
+            SELECT bk.*
+            FROM bookings bk
+            JOIN rooms r ON r.room_id = bk.room_id
+            JOIN buildings b ON b.building_id = r.building_id
+            WHERE bk.tenant_id = ? AND bk.room_id = ? AND b.landlord_id = ?
+              AND bk.status = 'completed'
+            ORDER BY bk.booking_id DESC LIMIT 1`,
+            [tenantId, roomId, landlordId]
+        );
+        return rows[0] || null;
+    }
+
+    static async getDraftForTenantBooking(tenantId, bookingId) {
+        const [rows] = await db.execute(`
+            SELECT c.contract_id, c.room_id, c.building_id, c.contract_content,
+                   c.template_key, c.monthly_price, c.deposit_amount,
+                   bk.booking_id, bk.room_id AS booking_room_id
+            FROM contracts c
+            JOIN bookings bk ON bk.room_id = c.room_id
+            WHERE bk.booking_id = ? AND bk.tenant_id = ? AND bk.status = 'completed'
+              AND c.tenant_id IS NULL AND c.booking_id IS NULL AND c.status = 'draft'
+            ORDER BY c.contract_id DESC LIMIT 1`,
+            [bookingId, tenantId]
+        );
+        return rows[0] || null;
+    }
+    static async getUnassignedDraftForRoom(roomId, landlordId) {
+        const [rows] = await db.execute(`
+            SELECT c.contract_id
+            FROM contracts c
+            JOIN rooms r ON r.room_id = c.room_id
+            JOIN buildings b ON b.building_id = r.building_id
+            WHERE c.room_id = ? AND c.tenant_id IS NULL AND c.booking_id IS NULL
+              AND c.status = 'draft' AND b.landlord_id = ?
+            ORDER BY c.contract_id DESC LIMIT 1`,
+            [roomId, landlordId]
+        );
+        return rows[0] || null;
+    }
+
+    static async claimDraftForTenant(contractId, tenantId, bookingId, landlordId, startDate, endDate) {
+        const [result] = await db.execute(`
+            UPDATE contracts c
+            JOIN rooms r ON r.room_id = c.room_id
+            JOIN buildings b ON b.building_id = r.building_id
+            SET c.tenant_id = ?, c.booking_id = ?, c.start_date = ?, c.end_date = ?
+            WHERE c.contract_id = ? AND c.tenant_id IS NULL AND c.booking_id IS NULL
+              AND c.status = 'draft' AND b.landlord_id = ?`,
+            [tenantId, bookingId, startDate, endDate, contractId, landlordId]
+        );
+        return result.affectedRows > 0;
+    }
+
+
+
+    static async updateDraft(contractId, data) {
+        const fields = [];
+        const values = [];
+        const allowed = {
+            start_date: 'start_date', end_date: 'end_date', deposit_amount: 'deposit_amount',
+            monthly_price: 'monthly_price', contract_content: 'contract_content', template_key: 'template_key'
+        };
+        for (const [key, column] of Object.entries(allowed)) {
+            if (data[key] === undefined) continue;
+            fields.push(`${column} = ?`);
+            values.push(key === 'contract_content' ? JSON.stringify(data[key]) : data[key]);
+        }
+        if (!fields.length) return false;
+        values.push(contractId);
+        const [result] = await db.execute(
+            `UPDATE contracts SET ${fields.join(', ')} WHERE contract_id = ? AND status = 'draft'`,
+            values
+        );
+        return result.affectedRows > 0;
+    }
+
+    static async saveSignature(contractId, role, signatureData) {
+        const column = role === 'tenant' ? 'tenant_signature_data' : 'landlord_signature_data';
+        const [result] = await db.execute(
+            `UPDATE contracts SET ${column} = ? WHERE contract_id = ? AND status = ?`,
+            [signatureData, contractId, role === 'tenant' ? 'draft' : 'signed_by_tenant']
+        );
+        return result.affectedRows > 0;
+    }
+
     static async getById(contractId) {
         const query = `
-            SELECT c.contract_id, c.booking_id, c.tenant_id, c.room_id, c.start_date, c.end_date,
-                   c.deposit_amount, c.monthly_price, c.contract_content,
+            SELECT c.contract_id, c.booking_id, c.tenant_id, c.room_id, c.building_id, c.start_date, c.end_date,
+                   c.deposit_amount, c.monthly_price, c.contract_content, c.template_key,
+                   c.tenant_signature_data, c.landlord_signature_data,
                    c.tenant_cccd_front_url, c.tenant_cccd_back_url,
                    c.landlord_cccd_front_url, c.landlord_cccd_back_url,
                    c.tenant_full_name, c.tenant_id_number, c.tenant_dob, c.tenant_address,
@@ -37,7 +151,7 @@ class Contract {
             FROM contracts c
             JOIN rooms r ON c.room_id = r.room_id
             JOIN buildings b ON r.building_id = b.building_id
-            JOIN users ut ON c.tenant_id = ut.user_id
+            LEFT JOIN users ut ON c.tenant_id = ut.user_id
             JOIN users ul ON b.landlord_id = ul.user_id
             WHERE c.contract_id = ?
         `;
@@ -93,8 +207,9 @@ class Contract {
 
     static async getContractsByLandlord(landlordId) {
         const query = `
-            SELECT c.contract_id, c.booking_id, c.tenant_id, c.room_id, c.start_date, c.end_date,
+            SELECT c.contract_id, c.booking_id, c.tenant_id, c.room_id, c.building_id, c.start_date, c.end_date,
                    c.deposit_amount, c.monthly_price, c.tenant_signed_at, c.landlord_signed_at,
+                   c.template_key, c.tenant_signature_data, c.landlord_signature_data,
                    c.tenant_cccd_front_url, c.tenant_cccd_back_url,
                    c.landlord_cccd_front_url, c.landlord_cccd_back_url,
                    c.tenant_full_name, c.tenant_id_number, c.tenant_dob, c.tenant_address,
@@ -108,7 +223,7 @@ class Contract {
             FROM contracts c
             JOIN rooms r ON c.room_id = r.room_id
             JOIN buildings b ON r.building_id = b.building_id
-            JOIN users ut ON c.tenant_id = ut.user_id
+            LEFT JOIN users ut ON c.tenant_id = ut.user_id
             WHERE b.landlord_id = ?
             ORDER BY c.contract_id DESC
         `;

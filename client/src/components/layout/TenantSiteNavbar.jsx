@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import { Calendar, Heart, LogOut, User } from 'lucide-react';
+import { Calendar, Heart, LogOut, User, MessageCircle } from 'lucide-react';
 import { logout, reset } from '../../features/auth/authSlice';
 import { fetchSavedIds, resetSavedListings } from '../../features/savedListings/savedListingsSlice';
 import api from '../../services/api';
+import chatService from '../../services/chatService';
+import chatSocket from '../../services/chatSocket';
 
 export default function TenantSiteNavbar({ primaryColor, children }) {
   const navigate = useNavigate();
@@ -12,6 +14,7 @@ export default function TenantSiteNavbar({ primaryColor, children }) {
   const { user } = useSelector(state => state.auth);
   const { savedIds } = useSelector(state => state.savedListings);
   const [themeColor, setThemeColor] = useState(null);
+  const [unreadMessages, setUnreadMessages] = useState(0);
 
   useEffect(() => {
     if (user?.role === 'tenant' || user?.role === 'guest') {
@@ -20,7 +23,21 @@ export default function TenantSiteNavbar({ primaryColor, children }) {
   }, [dispatch, user]);
 
   useEffect(() => {
-    if (primaryColor) return;
+    if (user?.role !== 'tenant') return undefined;
+    const refreshUnread = async () => {
+      try {
+        const conversations = await chatService.listConversations();
+        setUnreadMessages(conversations.reduce((total, item) => total + Number(item.unread_count || 0), 0));
+      } catch { setUnreadMessages(0); }
+    };
+    refreshUnread();
+    chatSocket.connect();
+    const removeUnread = chatSocket.on('conversation:unread', refreshUnread);
+    const removeRead = chatSocket.on('conversation:read', refreshUnread);
+    return () => { removeUnread?.(); removeRead?.(); };
+  }, [user?.role]);
+  useEffect(() => {
+    if (primaryColor) return undefined;
     const controller = new AbortController();
     api.get('/listings/theme', { signal: controller.signal }).then(({ data }) => {
       setThemeColor(data?.primary_color);
@@ -34,6 +51,7 @@ export default function TenantSiteNavbar({ primaryColor, children }) {
     dispatch(logout());
     dispatch(reset());
     dispatch(resetSavedListings());
+    chatSocket.disconnect();
     navigate('/');
   };
 
@@ -58,6 +76,10 @@ export default function TenantSiteNavbar({ primaryColor, children }) {
                 Tin đã lưu
                 {savedIds.length > 0 && <span className="ml-1 rounded-full bg-[#ba1a1a] px-2 py-0.5 text-[11px] font-bold text-white">{savedIds.length}</span>}
               </Link>
+              {user?.role === 'tenant' && <Link to="/tenant/messages" className="hidden sm:flex items-center gap-2 rounded-[8px] border border-indigo-100 bg-indigo-50 px-4 py-2 text-[14px] font-medium text-indigo-700 transition-colors hover:bg-indigo-100">
+                <MessageCircle size={16} /> Tin nhắn
+                {unreadMessages > 0 && <span className="rounded-full bg-[#f4b740] px-1.5 py-0.5 text-[10px] font-black text-white">{unreadMessages > 99 ? '99+' : unreadMessages}</span>}
+              </Link>}
               <Link to="/tenant/bookings" className="hidden sm:flex items-center gap-2 rounded-[8px] border border-[#e2e8f0] px-4 py-2 text-[14px] font-medium text-[#191b23] transition-colors hover:border-[var(--tenant-navbar-primary)] hover:text-[var(--tenant-navbar-primary)]">
                 <Calendar size={16} className="text-[#737686]" />
                 Lịch hẹn

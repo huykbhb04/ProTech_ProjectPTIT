@@ -5,6 +5,7 @@ import {
     Upload, Image as ImageIcon, Loader, PenTool, CircleCheck, TriangleAlert,
     Eye, ZoomIn, Bell, CheckSquare
 } from 'lucide-react';
+import SignaturePad from 'react-signature-canvas';
 import contractService from '../../services/contractService';
 import HandoverForm from '../../components/HandoverForm';
 import { toast } from 'react-hot-toast';
@@ -36,6 +37,7 @@ const LandlordContractDetail = () => {
 
     // Handover Form State
     const [showHandoverForm, setShowHandoverForm] = useState(false);
+    const signaturePadRef = React.useRef(null);
 
     useEffect(() => {
         fetchContract();
@@ -45,7 +47,7 @@ const LandlordContractDetail = () => {
         try {
             const data = await contractService.getContractDetail(id);
             setContract(data);
-            setTerms(data.contract_content?.terms || []);
+            setTerms(data.contract_content?.sections || data.contract_content?.terms || []);
 
             if (data.landlord_cccd_front_url) setLandlordFrontPreview(data.landlord_cccd_front_url);
             if (data.landlord_cccd_back_url) setLandlordBackPreview(data.landlord_cccd_back_url);
@@ -59,7 +61,14 @@ const LandlordContractDetail = () => {
     const handleSaveTerms = async () => {
         try {
             setIsSavingTerms(true);
-            await contractService.updateContractTerms(id, terms);
+            await contractService.updateDraft(id, {
+                start_date: contract.start_date?.slice(0, 10),
+                end_date: contract.end_date?.slice(0, 10),
+                monthly_price: Number(contract.monthly_price),
+                deposit_amount: Number(contract.deposit_amount),
+                template_key: contract.template_key || null,
+                contract_content: { ...(contract.contract_content || {}), sections: terms.map(term => typeof term === 'string' ? { heading: 'Điều khoản', body: term } : term) }
+            });
             toast.success('Đã cập nhật điều khoản hợp đồng thành công!');
             setIsEditingTerms(false);
             await fetchContract();
@@ -71,7 +80,7 @@ const LandlordContractDetail = () => {
     };
 
     const handleAddTerm = () => {
-        setTerms([...terms, '']);
+        setTerms([...terms, { heading: '', body: '' }]);
     };
 
     const handleRemoveTerm = (index) => {
@@ -129,8 +138,17 @@ const LandlordContractDetail = () => {
             toast.error('Vui lòng xác nhận đã đọc và đồng ý với hợp đồng');
             return;
         }
+        if (!hasHandoverInfo) {
+            toast.error('Vui lòng hoàn tất thông tin bàn giao');
+            return;
+        }
+        if (signaturePadRef.current?.isEmpty()) {
+            toast.error('Vui lòng ký tên bằng chuột hoặc màn hình cảm ứng');
+            return;
+        }
         try {
             setIsSigning(true);
+            await contractService.saveLandlordSignature(id, signaturePadRef.current.toDataURL('image/png'));
             await contractService.landlordSign(id);
             toast.success('Bạn đã ký hợp đồng thành công! Hợp đồng đã được kích hoạt.');
             await fetchContract();
@@ -161,6 +179,7 @@ const LandlordContractDetail = () => {
         );
     }
 
+    const termsForDisplay = Array.isArray(terms) ? terms : [];
     const isDraft = contract.status === 'draft';
     const isSignedByTenant = contract.status === 'signed_by_tenant';
     const isActive = contract.status === 'active';
@@ -336,21 +355,24 @@ const LandlordContractDetail = () => {
                             <div className="space-y-3">
                                 {isEditingTerms ? (
                                     <>
-                                        {terms.map((term, index) => (
+                                        {termsForDisplay.map((term, index) => (
                                             <div key={index} className="flex gap-2">
-                                                <textarea
-                                                    value={term}
-                                                    onChange={(e) => handleTermChange(index, e.target.value)}
-                                                    className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
-                                                    rows="2"
-                                                    placeholder={`Điều khoản ${index + 1}`}
-                                                />
-                                                <button
-                                                    onClick={() => handleRemoveTerm(index)}
-                                                    className="px-3 py-2 bg-red-100 text-red-600 rounded-lg hover:bg-red-200"
-                                                >
-                                                    <X size={20} />
-                                                </button>
+                                                <div className="flex-1 space-y-2">
+                                                    <input
+                                                        value={typeof term === 'string' ? '' : term.heading}
+                                                        onChange={(e) => typeof term !== 'string' && handleTermChange(index, { ...term, heading: e.target.value })}
+                                                        className="w-full px-4 py-2 border border-gray-300 rounded-lg font-semibold"
+                                                        placeholder="Tiêu đề mục"
+                                                    />
+                                                    <textarea
+                                                        value={typeof term === 'string' ? term : term.body}
+                                                        onChange={(e) => handleTermChange(index, typeof term === 'string' ? e.target.value : { ...term, body: e.target.value })}
+                                                        className="w-full px-4 py-2 border border-gray-300 rounded-lg"
+                                                        rows="2"
+                                                        placeholder={`Điều khoản ${index + 1}`}
+                                                    />
+                                                </div>
+                                                <button type="button" onClick={() => handleRemoveTerm(index)} className="px-3 py-2 bg-red-100 text-red-600 rounded-lg hover:bg-red-200"><X size={20} /></button>
                                             </div>
                                         ))}
                                         <button
@@ -362,12 +384,12 @@ const LandlordContractDetail = () => {
                                         </button>
                                     </>
                                 ) : (
-                                    terms.map((term, index) => (
+                                    termsForDisplay.map((term, index) => (
                                         <div key={index} className="flex items-start gap-3 p-3 bg-gray-50 rounded-lg">
                                             <span className="flex-shrink-0 w-6 h-6 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center text-sm font-semibold">
                                                 {index + 1}
                                             </span>
-                                            <p className="text-gray-700 flex-1">{term}</p>
+                                            <div className="text-gray-700 flex-1"><p className="font-semibold">{typeof term === 'string' ? 'Điều khoản' : term.heading}</p><p className="whitespace-pre-line">{typeof term === 'string' ? term : term.body}</p></div>
                                         </div>
                                     ))
                                 )}
@@ -583,6 +605,11 @@ const LandlordContractDetail = () => {
                                 </div>
 
                                 <div className="space-y-4">
+                                    <div className="rounded-xl border-2 border-dashed border-indigo-200 bg-white p-3">
+                                        <p className="text-sm font-semibold text-gray-700 mb-2">Chữ ký chủ trọ</p>
+                                        <SignaturePad ref={signaturePadRef} canvasProps={{ className: 'w-full h-32 bg-white rounded-lg border border-gray-200' }} />
+                                        <button type="button" onClick={() => signaturePadRef.current?.clear()} className="mt-2 text-xs font-semibold text-gray-500 hover:text-red-600">Xóa và ký lại</button>
+                                    </div>
                                     <label className="flex items-start gap-3 cursor-pointer">
                                         <input
                                             type="checkbox"
