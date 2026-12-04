@@ -5,5 +5,6 @@ const { protect, landlordOnly } = require('../middleware/authMiddleware');
 
 router.post('/request', protect, landlordOnly, bannerController.createBannerRequest);
 router.get('/my-requests', protect, landlordOnly, bannerController.getMyBannerRequests);
+router.delete('/request/:id', protect, landlordOnly, bannerController.deleteBannerRequest);
 
 module.exports = router;

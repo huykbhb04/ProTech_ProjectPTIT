@@ -30,7 +30,6 @@ class Listing {
             LEFT JOIN categories c ON rl.category_id = c.category_id
             WHERE rl.status = 'active' 
               AND (rl.expires_at IS NULL OR rl.expires_at > NOW())
-              AND (rl.premium_until IS NULL OR rl.premium_until > NOW() OR rl.premium_service_id IS NULL)
             ORDER BY 
               CASE WHEN rl.premium_until IS NOT NULL AND rl.premium_until > NOW() THEN 1 ELSE 0 END DESC,
               rl.premium_service_id DESC, 

@@ -29,7 +29,7 @@ const LandlordLayout = () => {
         { path: '/landlord/contracts', label: 'Hợp đồng', icon: FileText },
         { path: '/landlord/bills', label: 'Hóa đơn', icon: Receipt },
         { path: '/landlord/wallet', label: 'Thu chi', icon: CreditCard },
-        { path: '/landlord/campaigns', label: 'Yêu cầu', icon: Megaphone },
+        { path: '/landlord/campaigns', label: 'Quảng cáo', icon: Megaphone },
         { path: '/landlord/maintenance', label: 'Bảo trì', icon: Settings },
     ];
 

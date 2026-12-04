@@ -45,16 +45,20 @@ const StatusBadge = ({ status }) => {
 };
 
 /* ── Pagination ── */
-const Pagination = ({ currentPage, totalPages, onPageChange, total }) => (
+const Pagination = ({ currentPage, totalPages, onPageChange, total, pageSize }) => {
+    const start = total === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+    const end = Math.min(currentPage * pageSize, total);
+    const pages = Array.from({ length: totalPages }, (_, index) => index + 1);
+    return (
     <div className="flex items-center justify-between px-6 py-4 border-t" style={{ borderColor: '#e2e8f0', backgroundColor: '#f8fafc' }}>
-        <span className="text-[11.5px] text-[#737686]">Hiển thị 3 trên {total} chiến dịch</span>
+        <span className="text-[11.5px] text-[#737686]">Hiển thị {start}–{end} trên {total} chiến dịch</span>
         <div className="flex items-center gap-1">
             <button onClick={() => onPageChange(currentPage - 1)} disabled={currentPage === 1}
                 className="p-2 rounded border hover:bg-[#f1f4fb] disabled:opacity-30"
                 style={{ borderColor: '#e2e8f0' }}>
                 <ChevronLeft style={{ width: 16, height: 16, color: '#737686' }} />
             </button>
-            {[1, 2, 3].map(p => (
+            {pages.map(p => (
                 <button key={p} onClick={() => onPageChange(p)}
                     className="w-8 h-8 rounded text-[11.5px] font-bold flex items-center justify-center transition-colors"
                     style={currentPage === p
@@ -71,7 +75,8 @@ const Pagination = ({ currentPage, totalPages, onPageChange, total }) => (
             </button>
         </div>
     </div>
-);
+    );
+};
 
 const AdCampaigns = () => {
     const [requests, setRequests] = useState([]);
@@ -412,7 +417,7 @@ const AdCampaigns = () => {
                         </tbody>
                     </table>
                 </div>
-                <Pagination currentPage={page} totalPages={totalPages} onPageChange={setPage} total={total} />
+                <Pagination currentPage={page} totalPages={totalPages} onPageChange={setPage} total={total} pageSize={LIMIT} />
             </div>
 
             {/* FAB */}

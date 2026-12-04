@@ -222,7 +222,7 @@ const BannerManagement = () => {
                                 <button className="flex items-center gap-2 rounded-lg border border-[#e2e8f0] bg-white px-4 py-2.5 text-[14px] font-semibold text-[#515d81] transition-colors hover:bg-[#eff4ff]">
                                     <SlidersHorizontal className="h-4 w-4" /> Lọc
                                 </button>
-                                <button className="flex items-center gap-2 rounded-lg border border-[#e2e8f0] bg-white px-4 py-2.5 text-[14px] font-semibold text-[#515d81] transition-colors hover:bg-[#eff4ff]">
+                                <button onClick={fetchRequests} className="flex items-center gap-2 rounded-lg border border-[#e2e8f0] bg-white px-4 py-2.5 text-[14px] font-semibold text-[#515d81] transition-colors hover:bg-[#eff4ff]">
                                     <RefreshCw className="h-4 w-4" /> Làm mới
                                 </button>
                             </div>
