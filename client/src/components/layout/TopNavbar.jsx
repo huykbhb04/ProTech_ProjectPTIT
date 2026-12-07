@@ -7,21 +7,33 @@ import {
     SquarePlus,
     LogOut,
     Calendar,
+    MessageCircle,
     Menu
 } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
 import { logout, reset } from '../../features/auth/authSlice';
 import { fetchSavedIds, resetSavedListings } from '../../features/savedListings/savedListingsSlice';
 import NotificationDropdown from './NotificationDropdown';
+import chatService from '../../services/chatService';
+import chatSocket from '../../services/chatSocket';
 
 const TopNavbar = ({ user, toggleSidebar }) => {
     const navigate = useNavigate();
     const dispatch = useDispatch();
     const { savedIds } = useSelector(state => state.savedListings);
+    const [unreadMessages, setUnreadMessages] = React.useState(0);
+    const refreshUnread = React.useCallback(async () => {
+        if (user?.role !== 'tenant') return setUnreadMessages(0);
+        try {
+            const conversations = await chatService.listConversations();
+            setUnreadMessages(conversations.reduce((total, item) => total + Number(item.unread_count || 0), 0));
+        } catch { setUnreadMessages(0); }
+    }, [user?.role]);
     const onLogout = () => {
         dispatch(logout());
         dispatch(reset());
         dispatch(resetSavedListings());
+        chatSocket.disconnect();
         navigate('/');
     };
 
@@ -30,6 +42,15 @@ const TopNavbar = ({ user, toggleSidebar }) => {
             dispatch(fetchSavedIds());
         }
     }, [dispatch, user]);
+
+    React.useEffect(() => {
+        if (user?.role !== 'tenant') return undefined;
+        refreshUnread();
+        chatSocket.connect();
+        const removeUnread = chatSocket.on('conversation:unread', refreshUnread);
+        const removeRead = chatSocket.on('conversation:read', refreshUnread);
+        return () => { removeUnread?.(); removeRead?.(); };
+    }, [refreshUnread, user?.role]);
 
     return (
         <header className="sticky top-0 z-[60] w-full bg-white border-b border-gray-100 shadow-sm relative navbar-dynamic">
@@ -86,6 +107,11 @@ const TopNavbar = ({ user, toggleSidebar }) => {
                         </>
                     ) : (
                         <>
+                            {user.role === 'tenant' && <Link to="/tenant/messages" className="flex items-center gap-2 rounded-full border border-indigo-100 bg-indigo-50 px-3 py-2 text-indigo-700 hover:bg-indigo-100 transition-colors">
+                                <MessageCircle size={18} />
+                                <span className="hidden sm:inline text-[13px] font-bold whitespace-nowrap">Tin nhắn</span>
+                                {unreadMessages > 0 && <span className="rounded-full bg-[#f4b740] px-1.5 py-0.5 text-[10px] font-black text-white">{unreadMessages > 99 ? '99+' : unreadMessages}</span>}
+                            </Link>}
                             <NotificationDropdown user={user} />
                             <div className="h-6 w-px bg-gray-200 mx-1"></div>
                             <div className="flex items-center gap-1.5 pl-2 border-l border-gray-100 group/user relative">

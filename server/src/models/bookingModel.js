@@ -68,7 +68,7 @@ class Booking {
 
     static async findById(bookingId) {
         const query = `
-            SELECT b.*, r.room_number, r.base_price as room_price, bl.name as building_name, bl.address_full as location_detail, bl.landlord_id, b.tenant_id
+            SELECT b.*, r.room_number, r.building_id, r.base_price as room_price, bl.name as building_name, bl.address_full as location_detail, bl.landlord_id, b.tenant_id
             FROM bookings b
             JOIN rooms r ON b.room_id = r.room_id
             JOIN buildings bl ON r.building_id = bl.building_id
@@ -93,6 +93,12 @@ class Booking {
             WHERE booking_id = ?
         `;
         const [result] = await db.execute(query, [leadPersonName, leadPersonPhone, landlordNotes, bookingId]);
+        return result.affectedRows > 0;
+    }
+
+    static async updateStatusIfCurrent(bookingId, status, currentStatus) {
+        const query = 'UPDATE bookings SET status = ? WHERE booking_id = ? AND status = ?';
+        const [result] = await db.execute(query, [status, bookingId, currentStatus]);
         return result.affectedRows > 0;
     }
 

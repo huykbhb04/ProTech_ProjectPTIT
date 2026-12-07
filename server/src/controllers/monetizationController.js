@@ -1,9 +1,9 @@
 const axios = require('axios');
 const crypto = require('crypto');
 const Monetization = require('../models/monetizationModel');
-const Listing = require('../models/listingModel');
 const db = require('../config/database');
 const WalletTopup = require('../models/walletTopupModel');
+const { getListingForLandlord } = require('../middleware/ownershipMiddleware');
 
 exports.getPackages = async (req, res) => {
     try {
@@ -237,82 +237,139 @@ exports.processPayment = async (req, res) => {
     try {
         await connection.beginTransaction();
 
-        const { listingId, paymentType, referenceId, amount, paymentMethod, durationDays = 30 } = req.body;
+        const { listingId, paymentType, referenceId, paymentMethod, durationDays = 30 } = req.body;
         const userId = req.user.user_id;
+        const parsedListingId = Number(listingId);
+        const days = Number(durationDays);
 
-        const parsedAmount = parseFloat(amount);
-        if (isNaN(parsedAmount) || parsedAmount <= 0) {
-            await connection.rollback();
-            connection.release();
-            return res.status(400).json({ message: 'Số tiền không hợp lệ' });
+        if (!Number.isInteger(parsedListingId) || parsedListingId <= 0) {
+            throw new Error('Tin đăng không hợp lệ');
+        }
+        if (paymentMethod !== 'wallet') {
+            throw new Error('Phương thức thanh toán không được hỗ trợ');
+        }
+        if (!['package', 'premium_service', 'listing_renewal'].includes(paymentType)) {
+            throw new Error('Loại thanh toán không hợp lệ');
+        }
+        if (!Number.isInteger(days) || days < 1 || days > 365) {
+            throw new Error('Thời hạn thanh toán không hợp lệ');
         }
 
-        if (paymentMethod === 'wallet') {
-            const [rows] = await connection.execute('SELECT wallet_balance FROM users WHERE user_id = ? FOR UPDATE', [userId]);
-            const currentBalance = parseFloat(rows[0]?.wallet_balance || 0);
-            if (currentBalance < parsedAmount) {
-                await connection.rollback();
-                connection.release();
-                return res.status(400).json({ message: 'Số dư trong ví không đủ để thực hiện giao dịch' });
-            }
-            await connection.execute('UPDATE users SET wallet_balance = wallet_balance - ? WHERE user_id = ?', [parsedAmount, userId]);
-        }
-
-        const transactionRef = `SIM-${Date.now()}`;
-        const [paymentResult] = await connection.execute(
-            `INSERT INTO listing_payments 
-            (user_id, listing_id, amount, payment_method, payment_type, reference_id, transaction_ref, status) 
-            VALUES (?, ?, ?, ?, ?, ?, ?, 'completed')`,
-            [userId, listingId || null, parsedAmount, paymentMethod, paymentType, referenceId || null, transactionRef]
+        const [listingRows] = await connection.execute(
+            `SELECT rl.listing_id, rl.expires_at, rl.premium_until, rl.status,
+                    r.status AS room_status
+             FROM room_listings rl
+             JOIN rooms r ON rl.room_id = r.room_id
+             JOIN buildings b ON r.building_id = b.building_id
+             WHERE rl.listing_id = ? AND b.landlord_id = ?
+             FOR UPDATE`,
+            [parsedListingId, userId]
         );
-        const paymentId = paymentResult.insertId;
+        const listing = listingRows[0];
+        if (!listing) throw new Error('Tin đăng không tồn tại hoặc không thuộc quyền quản lý của bạn');
+        if (['locked', 'hidden', 'closed'].includes(listing.status) || listing.room_status !== 'available') {
+            throw new Error('Tin đăng hiện không đủ điều kiện gia hạn hoặc nâng cấp');
+        }
+
+        let parsedReferenceId = referenceId;
+        let computedAmount;
+        let packageData;
+        let serviceData;
+
+        if (paymentType === 'package') {
+            parsedReferenceId = String(referenceId || '').replace(/^package_/, '');
+            const [packages] = await connection.execute(
+                'SELECT package_id, price, duration_days FROM listing_packages WHERE package_id = ? AND is_active = 1',
+                [parsedReferenceId]
+            );
+            packageData = packages[0];
+            if (!packageData) throw new Error('Gói tin không tồn tại hoặc đã ngừng bán');
+            computedAmount = Number(packageData.price);
+        } else if (paymentType === 'premium_service') {
+            parsedReferenceId = String(referenceId || '').replace(/^service_/, '');
+            const [services] = await connection.execute(
+                'SELECT service_id, price_per_day FROM premium_services WHERE service_id = ? AND is_active = 1',
+                [parsedReferenceId]
+            );
+            serviceData = services[0];
+            if (!serviceData) throw new Error('Dịch vụ quảng cáo không tồn tại hoặc đã ngừng bán');
+            computedAmount = Number(serviceData.price_per_day) * days;
+        } else {
+            computedAmount = 10000 * days;
+        }
+
+        if (!Number.isFinite(computedAmount) || computedAmount <= 0) {
+            throw new Error('Giá dịch vụ không hợp lệ');
+        }
+        if (req.body.amount != null && Number(req.body.amount) !== computedAmount) {
+            const error = new Error('Giá xác nhận khác giá hiện tại; chưa trừ tiền.');
+            error.statusCode = 409;
+            error.currentAmount = computedAmount;
+            throw error;
+        }
+
+        const [walletRows] = await connection.execute(
+            'SELECT wallet_balance FROM users WHERE user_id = ? FOR UPDATE',
+            [userId]
+        );
+        const currentBalance = Number(walletRows[0]?.wallet_balance || 0);
+        if (currentBalance < computedAmount) {
+            throw new Error('Số dư trong ví không đủ để thực hiện giao dịch');
+        }
+
+        await connection.execute(
+            'UPDATE users SET wallet_balance = wallet_balance - ? WHERE user_id = ?',
+            [computedAmount, userId]
+        );
+
+        const transactionRef = `SIM-${Date.now()}-${userId}`;
+        const [paymentResult] = await connection.execute(
+            `INSERT INTO listing_payments
+             (user_id, listing_id, amount, payment_method, payment_type, reference_id, transaction_ref, status)
+             VALUES (?, ?, ?, ?, ?, ?, ?, 'completed')`,
+            [userId, parsedListingId, computedAmount, paymentMethod, paymentType, parsedReferenceId || null, transactionRef]
+        );
+
+        if (paymentType === 'package') {
+            const baseDate = listing.expires_at && new Date(listing.expires_at) > new Date()
+                ? new Date(listing.expires_at) : new Date();
+            const expiresAt = new Date(baseDate);
+            expiresAt.setDate(expiresAt.getDate() + Number(packageData.duration_days));
+            await connection.execute(
+                'UPDATE room_listings SET package_id = ?, expires_at = ?, status = \'active\' WHERE listing_id = ?',
+                [packageData.package_id, expiresAt, parsedListingId]
+            );
+        } else if (paymentType === 'listing_renewal') {
+            const baseDate = listing.expires_at && new Date(listing.expires_at) > new Date()
+                ? new Date(listing.expires_at) : new Date();
+            const expiresAt = new Date(baseDate);
+            expiresAt.setDate(expiresAt.getDate() + days);
+            await connection.execute(
+                'UPDATE room_listings SET expires_at = ?, status = \'active\' WHERE listing_id = ?',
+                [expiresAt, parsedListingId]
+            );
+        } else {
+            const baseDate = listing.premium_until && new Date(listing.premium_until) > new Date()
+                ? new Date(listing.premium_until) : new Date();
+            const premiumUntil = new Date(baseDate);
+            premiumUntil.setDate(premiumUntil.getDate() + days);
+            await connection.execute(
+                'UPDATE room_listings SET premium_service_id = ?, premium_until = ? WHERE listing_id = ?',
+                [serviceData.service_id, premiumUntil, parsedListingId]
+            );
+        }
 
         await connection.commit();
-        connection.release();
-
-        try {
-            if (paymentType === 'package') {
-                const pkg = await Monetization.getPackageById(referenceId);
-                const [currentListingRows] = await db.query('SELECT expires_at FROM room_listings WHERE listing_id = ?', [listingId]);
-                let baseDate = new Date();
-                if (currentListingRows[0]?.expires_at && new Date(currentListingRows[0].expires_at) > baseDate) {
-                    baseDate = new Date(currentListingRows[0].expires_at);
-                }
-                const expiresAt = new Date(baseDate);
-                expiresAt.setDate(expiresAt.getDate() + (pkg?.duration_days || durationDays));
-                await Monetization.applyPackageToListing(listingId, referenceId, expiresAt);
-            }
-
-            if (paymentType === 'listing_renewal') {
-                const [currentListingRows] = await db.query('SELECT expires_at, status FROM room_listings WHERE listing_id = ?', [listingId]);
-                let baseDate = new Date();
-                if (currentListingRows[0]?.expires_at && new Date(currentListingRows[0].expires_at) > baseDate) {
-                    baseDate = new Date(currentListingRows[0].expires_at);
-                }
-                const expiresAt = new Date(baseDate);
-                expiresAt.setDate(expiresAt.getDate() + Number(durationDays || 30));
-                await Listing.update(listingId, {
-                    status: 'active',
-                    expires_at: expiresAt.toISOString().slice(0, 19).replace('T', ' ')
-                });
-            }
-
-            if (paymentType === 'premium_service') {
-                const premiumUntil = new Date();
-                const days = req.body.durationDays || 7;
-                premiumUntil.setDate(premiumUntil.getDate() + days);
-                await Monetization.applyPremiumServiceToListing(listingId, referenceId, premiumUntil);
-            }
-        } catch (sideEffectError) {
-            console.error('Warning: Post-payment side effect failed:', sideEffectError.message);
-        }
-
-        res.json({ message: 'Thanh toán thành công', paymentId, transactionRef });
+        res.json({ message: 'Thanh toán thành công', paymentId: paymentResult.insertId, transactionRef, amount: computedAmount });
     } catch (error) {
         await connection.rollback();
-        connection.release();
         console.error(error);
-        res.status(500).json({ message: 'Lỗi xử lý thanh toán' });
+        res.status(error.statusCode || 400).json({
+            message: error.message || 'Lỗi xử lý thanh toán',
+            ...(error.currentAmount !== undefined ? { amount: error.currentAmount } : {}),
+        });
+    } finally {
+        connection.release();
     }
 };
 
@@ -321,7 +378,8 @@ exports.getRenewalQuote = async (req, res) => {
         const { listingId } = req.params;
         const { durationDays = 30 } = req.query;
         const days = Number(durationDays || 30);
-        const listing = await Listing.getByRoomIdFromListingId ? await Listing.getByRoomIdFromListingId(listingId) : null;
+        if (!Number.isInteger(days) || days < 1 || days > 365) return res.status(400).json({ message: 'Thời hạn không hợp lệ' });
+        if (!await getListingForLandlord(listingId, req.user.user_id)) return res.status(404).json({ message: 'Không tìm thấy tin đăng' });
         const pricePerDay = 10000;
         const amount = pricePerDay * days;
         res.json({ listingId, durationDays: days, amount });

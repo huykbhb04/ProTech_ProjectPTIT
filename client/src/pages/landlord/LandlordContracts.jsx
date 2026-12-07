@@ -2,9 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
     FileText, Search, Loader, Plus, ChevronLeft, ChevronRight as ChevronRightIcon,
-    FilePen, FileSpreadsheet, ScrollText, BadgeCheck, ArrowRight
+    FilePen, FileSpreadsheet, ScrollText, BadgeCheck, ArrowRight, X, Trash2
 } from 'lucide-react';
 import contractService from '../../services/contractService';
+import { toast } from 'react-hot-toast';
 
 /* ── Stat Card ── */
 const StatCard = ({ icon: Icon, iconBg, iconColor, label, value }) => (
@@ -102,6 +103,81 @@ const FILTERS = [
     { id: 'active', label: 'Đang hoạt động' },
 ];
 
+const ContractCreateModal = ({ open, onClose, onCreated }) => {
+    const [options, setOptions] = useState([]);
+    const [templates, setTemplates] = useState([]);
+    const [buildingId, setBuildingId] = useState('');
+    const [roomId, setRoomId] = useState('');
+    const [templateKey, setTemplateKey] = useState('room-rental-vn');
+    const [content, setContent] = useState(null);
+    const [form, setForm] = useState({ monthly_price: '', deposit_amount: '' });
+    const [saving, setSaving] = useState(false);
+
+    useEffect(() => {
+        if (!open) return;
+        Promise.all([contractService.getLandlordCreationOptions(), contractService.getTemplates()])
+            .then(([optionRows, templateRows]) => {
+                setOptions(optionRows);
+                setTemplates(templateRows);
+                if (templateRows[0]) setContent(JSON.parse(JSON.stringify(templateRows[0])));
+            })
+            .catch(error => toast.error(error.response?.data?.message || 'Không thể tải dữ liệu tạo hợp đồng.'));
+    }, [open]);
+
+    const buildings = [...new Map(options.map(row => [row.building_id, row])).values()];
+    const rooms = options.filter(row => String(row.building_id) === String(buildingId) && row.room_status === 'available');
+    const selectedRoom = rooms.find(row => String(row.room_id) === String(roomId));
+
+    const chooseTemplate = key => {
+        setTemplateKey(key);
+        const selected = templates.find(template => template.key === key);
+        setContent(selected ? JSON.parse(JSON.stringify(selected)) : { key: null, name: 'Hợp đồng tùy chỉnh', sections: [{ heading: '', body: '' }] });
+    };
+
+    const updateSection = (index, field, value) => setContent(prev => ({
+        ...prev,
+        sections: prev.sections.map((section, i) => i === index ? { ...section, [field]: value } : section)
+    }));
+
+    const handleCreate = async event => {
+        event.preventDefault();
+        if (!selectedRoom || !content) return toast.error('Vui lòng chọn tòa nhà, phòng và nội dung hợp đồng.');
+        try {
+            setSaving(true);
+            const result = await contractService.createForLandlord({
+                buildingId: Number(buildingId), roomId: Number(roomId),
+                templateKey: templateKey || null, contract_content: content,
+                monthly_price: Number(form.monthly_price), deposit_amount: Number(form.deposit_amount)
+            });
+            toast.success('Đã tạo bản nháp hợp đồng.');
+            onCreated(result.contractId);
+        } catch (error) {
+            toast.error(error.response?.data?.message || 'Không thể tạo hợp đồng.');
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    if (!open) return null;
+    return (
+        <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
+            <div className="absolute inset-0 bg-black/50" onClick={onClose} />
+            <form onSubmit={handleCreate} className="relative bg-white rounded-2xl shadow-xl w-full max-w-5xl max-h-[92vh] overflow-y-auto p-6 space-y-5">
+                <div className="flex justify-between items-center"><div><p className="text-xs font-bold uppercase tracking-wider text-indigo-500">Pháp lý</p><h2 className="text-2xl font-bold text-gray-900">Tạo hợp đồng mới</h2></div><button type="button" onClick={onClose}><X /></button></div>
+                <div className="grid md:grid-cols-3 gap-3">
+                    <select required value={buildingId} onChange={e => { setBuildingId(e.target.value); setRoomId(''); }} className="border rounded-xl px-3 py-3"><option value="">Chọn tòa nhà</option>{buildings.map(row => <option key={row.building_id} value={row.building_id}>{row.building_name}</option>)}</select>
+                    <select required value={roomId} onChange={e => { setRoomId(e.target.value); const room = rooms.find(item => String(item.room_id) === e.target.value); if (room) setForm(prev => ({ ...prev, monthly_price: room.base_price, deposit_amount: room.base_price })); }} className="border rounded-xl px-3 py-3"><option value="">Chọn phòng</option>{rooms.map(row => <option key={row.room_id} value={row.room_id}>Phòng {row.room_number} · {Number(row.base_price).toLocaleString('vi-VN')}đ</option>)}</select>
+                </div>
+                <p className="text-sm text-gray-600">Ngày thuê và thời hạn sẽ do người thuê điền khi nhận và ký hợp đồng online.</p>
+                <div className="grid md:grid-cols-2 gap-3"><input required type="number" min="1" placeholder="Giá thuê/tháng" value={form.monthly_price} onChange={e => setForm({ ...form, monthly_price: e.target.value })} className="border rounded-xl px-3 py-3" /><input required type="number" min="0" placeholder="Tiền cọc" value={form.deposit_amount} onChange={e => setForm({ ...form, deposit_amount: e.target.value })} className="border rounded-xl px-3 py-3" /></div>
+                <div className="flex gap-2 flex-wrap"><button type="button" onClick={() => chooseTemplate('room-rental-vn')} className={`px-4 py-2 rounded-xl text-sm font-bold ${templateKey === 'room-rental-vn' ? 'bg-indigo-600 text-white' : 'bg-indigo-50 text-indigo-700'}`}>Dùng mẫu đề xuất</button><button type="button" onClick={() => chooseTemplate(null)} className={`px-4 py-2 rounded-xl text-sm font-bold ${!templateKey ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-700'}`}>Tạo mới hoàn toàn</button></div>
+                <div className="rounded-xl border bg-gray-50 p-4 space-y-3"><div className="flex justify-between items-center"><h3 className="font-bold">Nội dung hợp đồng (có thể chỉnh sửa)</h3><button type="button" onClick={() => setContent(prev => ({ ...prev, sections: [...prev.sections, { heading: '', body: '' }] }))} className="text-indigo-600 text-sm font-bold">+ Thêm mục</button></div>{content?.sections?.map((section, index) => <div key={index} className="bg-white border rounded-xl p-3 space-y-2"><div className="flex gap-2"><input value={section.heading} onChange={e => updateSection(index, 'heading', e.target.value)} placeholder="Tiêu đề mục" className="flex-1 border rounded-lg px-3 py-2 font-bold" /><button type="button" onClick={() => setContent(prev => ({ ...prev, sections: prev.sections.filter((_, i) => i !== index) }))} className="text-red-500"><Trash2 size={17} /></button></div><textarea value={section.body} onChange={e => updateSection(index, 'body', e.target.value)} rows="3" placeholder="Nội dung mục" className="w-full border rounded-lg px-3 py-2" /></div>)}</div>
+                <div className="flex justify-end gap-3"><button type="button" onClick={onClose} className="px-5 py-3 rounded-xl border font-bold">Hủy</button><button disabled={saving} className="px-5 py-3 rounded-xl bg-indigo-600 text-white font-bold disabled:opacity-50">{saving ? 'Đang tạo...' : 'Tạo bản nháp'}</button></div>
+            </form>
+        </div>
+    );
+};
+
 const LandlordContracts = () => {
     const navigate = useNavigate();
     const [contracts, setContracts] = useState([]);
@@ -109,6 +185,7 @@ const LandlordContracts = () => {
     const [filter, setFilter] = useState('all');
     const [search, setSearch] = useState('');
     const [currentPage, setCurrentPage] = useState(1);
+    const [showCreate, setShowCreate] = useState(false);
     const LIMIT = 10;
 
     useEffect(() => {
@@ -174,6 +251,7 @@ const LandlordContracts = () => {
                         Nạp tiền
                     </button>
                     <button
+                        onClick={() => setShowCreate(true)}
                         className="px-4 py-2 rounded-lg text-white text-sm font-semibold hover:opacity-90 transition-all"
                         style={{ backgroundColor: '#004ac6' }}
                     >
@@ -353,6 +431,11 @@ const LandlordContracts = () => {
                     onPageChange={setCurrentPage}
                 />
             </div>
+            <ContractCreateModal
+                open={showCreate}
+                onClose={() => setShowCreate(false)}
+                onCreated={contractId => { setShowCreate(false); navigate(`/landlord/contracts/${contractId}`); }}
+            />
         </div>
     );
 };

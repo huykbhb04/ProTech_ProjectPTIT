@@ -41,6 +41,7 @@ const MyBookings = () => {
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedBooking, setSelectedBooking] = useState(null);
+  const [availableContract, setAvailableContract] = useState(null);
   const [filter, setFilter] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -64,16 +65,15 @@ const MyBookings = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleCreateContract = async (bookingId) => {
-    try {
-      const result = await contractService.createFromBooking(bookingId);
-      if (result?.success) {
-        navigate(`/tenant/contract/${result.contractId}`);
-      }
-    } catch (error) {
-      toast.error(error.response?.data?.message || 'Có lỗi xảy ra khi khởi tạo hợp đồng.');
+  useEffect(() => {
+    if (!selectedBooking || selectedBooking.status !== 'completed') {
+      setAvailableContract(null);
+      return;
     }
-  };
+    contractService.getTenantDraftForBooking(selectedBooking.booking_id)
+      .then(setAvailableContract)
+      .catch(() => setAvailableContract(null));
+  }, [selectedBooking]);
 
   const handleCancelBooking = async (bookingId) => {
     if (!window.confirm('Bạn có chắc chắn muốn hủy lịch hẹn này?')) return;
@@ -295,7 +295,7 @@ const MyBookings = () => {
                     </div>
                   </div>
 
-                  {selectedBooking.status === 'confirmed' ? (
+                  {selectedBooking.status === 'confirmed' || selectedBooking.status === 'completed' ? (
                     <div className="space-y-4">
                       <div className="flex items-center gap-2 text-[14px] font-bold uppercase tracking-widest text-green-700">
                         <CircleCheck size={18} /> Lịch hẹn đã sẵn sàng
@@ -326,12 +326,14 @@ const MyBookings = () => {
                         <Phone size={18} /> Gọi điện ngay
                       </a>
 
-                      <button
-                        onClick={() => handleCreateContract(selectedBooking.booking_id)}
-                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#004ac6] px-4 py-3 text-[14px] font-bold text-white transition-colors hover:bg-[#2563eb]"
-                      >
-                        <FileText size={18} /> Ký hợp đồng online
-                      </button>
+                      {selectedBooking.status === 'completed' && availableContract && (
+                        <button
+                          onClick={() => navigate(`/tenant/contract/${availableContract.contract_id}?bookingId=${selectedBooking.booking_id}`)}
+                          className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#004ac6] px-4 py-3 text-[14px] font-bold text-white transition-colors hover:bg-[#2563eb]"
+                        >
+                          <FileText size={18} /> Xem và ký hợp đồng online
+                        </button>
+                      )}
 
                       <button
                         onClick={() => handleCancelBooking(selectedBooking.booking_id)}

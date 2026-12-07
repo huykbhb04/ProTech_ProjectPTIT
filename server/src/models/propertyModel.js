@@ -30,6 +30,7 @@ class Property {
                 b.type,
                 b.description,
                 b.total_floors,
+                b.archived_at,
                 b.coordinates,
                 COUNT(r.room_id) as room_count,
                 SUM(CASE WHEN r.status = 'available' THEN 1 ELSE 0 END) as available_count,
@@ -38,8 +39,8 @@ class Property {
                 SUM(CASE WHEN r.status = 'maintenance' THEN 1 ELSE 0 END) as maintenance_count
             FROM buildings b
             LEFT JOIN rooms r ON b.building_id = r.building_id
-            WHERE b.landlord_id = ?
-            GROUP BY b.building_id, b.landlord_id, b.name, b.address_full, b.type, b.description, b.total_floors, b.coordinates
+            WHERE b.landlord_id = ? AND b.archived_at IS NULL
+            GROUP BY b.building_id, b.landlord_id, b.name, b.address_full, b.type, b.description, b.total_floors, b.archived_at, b.coordinates
             ORDER BY b.building_id DESC
         `;
         const [rows] = await db.execute(query, [landlordId]);
@@ -64,6 +65,7 @@ class Property {
                 b.type,
                 b.description,
                 b.total_floors,
+                b.archived_at,
                 b.coordinates,
                 COUNT(r.room_id) as room_count,
                 SUM(CASE WHEN r.status = 'available' THEN 1 ELSE 0 END) as available_count,
@@ -72,8 +74,8 @@ class Property {
                 SUM(CASE WHEN r.status = 'maintenance' THEN 1 ELSE 0 END) as maintenance_count
             FROM buildings b
             LEFT JOIN rooms r ON b.building_id = r.building_id
-            WHERE b.building_id = ?
-            GROUP BY b.building_id, b.landlord_id, b.name, b.address_full, b.type, b.description, b.total_floors, b.coordinates
+            WHERE b.building_id = ? AND b.archived_at IS NULL
+            GROUP BY b.building_id, b.landlord_id, b.name, b.address_full, b.type, b.description, b.total_floors, b.archived_at, b.coordinates
         `;
         const [rows] = await db.execute(query, [id]);
         if (rows.length === 0) return null;
@@ -122,6 +124,68 @@ class Property {
         const query = 'SELECT * FROM rooms WHERE room_id = ?';
         const [rows] = await db.execute(query, [id]);
         return rows[0];
+    }
+
+    static async updateBuilding(buildingId, data) {
+        const fields = [];
+        const values = [];
+        const mapping = {
+            name: 'name', address: 'address_full', type: 'type', description: 'description',
+            totalFloors: 'total_floors', coordinates: 'coordinates'
+        };
+        for (const [key, column] of Object.entries(mapping)) {
+            if (data[key] === undefined) continue;
+            fields.push(`${column} = ?`);
+            values.push(key === 'coordinates' && data[key] ? JSON.stringify(data[key]) : data[key] || null);
+        }
+        if (!fields.length) return false;
+        values.push(buildingId);
+        const [result] = await db.execute(`UPDATE buildings SET ${fields.join(', ')} WHERE building_id = ? AND archived_at IS NULL`, values);
+        return result.affectedRows > 0;
+    }
+
+    static async archiveBuilding(buildingId) {
+        const [result] = await db.execute(
+            'UPDATE buildings SET archived_at = NOW() WHERE building_id = ? AND archived_at IS NULL', [buildingId]
+        );
+        return result.affectedRows > 0;
+    }
+
+    static async getBuildingDependencies(buildingId) {
+        const [rows] = await db.execute(`
+            SELECT COUNT(DISTINCT r.room_id) AS roomCount,
+                   COUNT(DISTINCT CASE WHEN c.status IN ('draft','signed_by_tenant','active') THEN c.contract_id END) AS activeContracts,
+                   COUNT(DISTINCT CASE WHEN bk.status IN ('pending','confirmed') THEN bk.booking_id END) AS activeBookings,
+                   COUNT(DISTINCT CASE WHEN bl.status IN ('pending','confirmed','pending_approval','overdue') THEN bl.bill_id END) AS openBills
+            FROM buildings b LEFT JOIN rooms r ON r.building_id = b.building_id
+            LEFT JOIN contracts c ON c.room_id = r.room_id
+            LEFT JOIN bookings bk ON bk.room_id = r.room_id
+            LEFT JOIN bills bl ON bl.room_id = r.room_id
+            WHERE b.building_id = ?`, [buildingId]);
+        const row = rows[0] || {};
+        return Object.fromEntries(Object.entries(row).map(([key, value]) => [key, Number(value || 0)]));
+    }
+
+    static async roomNumberExists(buildingId, roomNumber, excludeRoomId = null) {
+        let query = 'SELECT room_id FROM rooms WHERE building_id = ? AND room_number = ?';
+        const params = [buildingId, roomNumber];
+        if (excludeRoomId) { query += ' AND room_id <> ?'; params.push(excludeRoomId); }
+        query += ' LIMIT 1';
+        const [rows] = await db.execute(query, params);
+        return rows.length > 0;
+    }
+
+    static async getRoomDependencies(roomId) {
+        const [rows] = await db.execute(`
+            SELECT COUNT(DISTINCT CASE WHEN c.status IN ('draft','signed_by_tenant','active') THEN c.contract_id END) AS activeContracts,
+                   COUNT(DISTINCT CASE WHEN bk.status IN ('pending','confirmed') THEN bk.booking_id END) AS activeBookings,
+                   COUNT(DISTINCT CASE WHEN bl.status IN ('pending','confirmed','pending_approval','overdue') THEN bl.bill_id END) AS openBills,
+                   COUNT(DISTINCT rl.listing_id) AS listingHistory
+            FROM rooms r LEFT JOIN contracts c ON c.room_id = r.room_id
+            LEFT JOIN bookings bk ON bk.room_id = r.room_id LEFT JOIN bills bl ON bl.room_id = r.room_id
+            LEFT JOIN room_listings rl ON rl.room_id = r.room_id WHERE r.room_id = ?`, [roomId]);
+        const row = rows[0] || {};
+        return Object.fromEntries(Object.entries(row).map(([key, value]) => [key, Number(value || 0)]));
     }
 
     // --- Room Operations ---

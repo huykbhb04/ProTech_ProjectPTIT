@@ -116,53 +116,113 @@ exports.updateBannerStatus = async (req, res) => {
     try {
         await connection.beginTransaction();
         const { id } = req.params;
-        const { status, display_style, priority } = req.body; // 'active' or 'rejected'
+        const { status, display_style, priority } = req.body;
+        const allowedStatuses = new Set(['pending', 'active', 'rejected', 'expired', 'cancelled']);
+        if (!allowedStatuses.has(status)) throw new Error('Trạng thái quảng cáo không hợp lệ');
 
-        console.log(`📢 updateBannerStatus called - ID: ${id}, Status: ${status}, Style: ${display_style}, Priority: ${priority}`);
-
-        const [requests] = await connection.query('SELECT * FROM banner_requests WHERE request_id = ? FOR UPDATE', [id]);
+        const [requests] = await connection.query(
+            'SELECT * FROM banner_requests WHERE request_id = ? FOR UPDATE',
+            [id]
+        );
         const bannerReq = requests[0];
-        
         if (!bannerReq) throw new Error('Không tìm thấy banner');
 
-        let endDate = bannerReq.end_date;
-        if (status === 'active' && bannerReq.status === 'pending') {
-            endDate = new Date();
-            endDate.setDate(endDate.getDate() + bannerReq.duration_days);
+        const validTransitions = {
+            pending: new Set(['pending', 'active', 'rejected']),
+            active: new Set(['active', 'pending', 'expired']),
+            rejected: new Set(['rejected']),
+            expired: new Set(['expired']),
+        };
+        if (!validTransitions[bannerReq.status]?.has(status)) {
+            throw new Error(`Không thể chuyển quảng cáo từ ${bannerReq.status} sang ${status}`);
         }
 
-        // Apply Refund if moving from pending -> rejected
+        if (bannerReq.status === 'rejected' && status === 'active') {
+            throw new Error('Không thể kích hoạt lại yêu cầu đã bị từ chối');
+        }
+
+        let endDate = bannerReq.end_date;
+        if (status === 'active' && bannerReq.status !== 'active') {
+            const currentEndDate = endDate && new Date(endDate) > new Date() ? new Date(endDate) : new Date();
+            currentEndDate.setDate(currentEndDate.getDate() + (endDate && new Date(endDate) > new Date() ? 0 : bannerReq.duration_days));
+            endDate = currentEndDate;
+        }
+
         if (status === 'rejected' && bannerReq.status === 'pending') {
-            await connection.query('UPDATE users SET wallet_balance = wallet_balance + ? WHERE user_id = ?', [bannerReq.fee_paid, bannerReq.landlord_id]);
+            await connection.query(
+                'UPDATE users SET wallet_balance = wallet_balance + ? WHERE user_id = ?',
+                [bannerReq.fee_paid, bannerReq.landlord_id]
+            );
+            await connection.query(
+                `UPDATE listing_payments SET status = 'refunded'
+                 WHERE listing_id = ? AND user_id = ? AND payment_type = 'banner_ad'
+                   AND amount = ? AND status = 'completed'
+                 ORDER BY payment_id DESC LIMIT 1`,
+                [bannerReq.listing_id, bannerReq.landlord_id, bannerReq.fee_paid]
+            );
         }
 
         await connection.query(
-            `UPDATE banner_requests 
-             SET status = ?, end_date = ?, display_style = ?, priority = ? 
-             WHERE request_id = ?`, 
+            `UPDATE banner_requests
+             SET status = ?, end_date = ?, display_style = ?, priority = ?
+             WHERE request_id = ?`,
             [status, endDate, display_style || bannerReq.display_style || 'default', priority !== undefined ? priority : bannerReq.priority, id]
         );
 
         await connection.commit();
-        console.log(`✅ Banner ${id} updated to status: ${status}`);
         res.json({ message: 'Cập nhật trạng thái Banner thành công!' });
     } catch (e) {
         await connection.rollback();
-        console.error('❌ Error updating banner:', e);
-        res.status(500).json({ message: e.message });
+        console.error('Error updating banner:', e);
+        res.status(400).json({ message: e.message });
     } finally {
         connection.release();
     }
 };
 
 exports.deleteBannerRequest = async (req, res) => {
+    const connection = await db.getConnection();
     try {
+        await connection.beginTransaction();
         const { id } = req.params;
-        await db.query('DELETE FROM banner_requests WHERE request_id = ?', [id]);
-        res.json({ message: 'Xóa yêu cầu quảng cáo thành công' });
+        const [requests] = await connection.query(
+            'SELECT * FROM banner_requests WHERE request_id = ? FOR UPDATE',
+            [id]
+        );
+        const bannerReq = requests[0];
+        if (!bannerReq) throw new Error('Không tìm thấy yêu cầu quảng cáo');
+        if (bannerReq.status === 'active') {
+            throw new Error('Không thể xóa chiến dịch đang chạy; hãy tạm dừng trước');
+        }
+
+        if (bannerReq.status === 'pending') {
+            await connection.query(
+                'UPDATE users SET wallet_balance = wallet_balance + ? WHERE user_id = ?',
+                [bannerReq.fee_paid, bannerReq.landlord_id]
+            );
+            await connection.query(
+                `UPDATE listing_payments SET status = 'refunded'
+                 WHERE listing_id = ? AND user_id = ? AND payment_type = 'banner_ad'
+                   AND amount = ? AND status = 'completed'
+                 ORDER BY payment_id DESC LIMIT 1`,
+                [bannerReq.listing_id, bannerReq.landlord_id, bannerReq.fee_paid]
+            );
+        }
+
+        await connection.query(
+            `UPDATE banner_requests
+             SET status = 'cancelled', end_date = COALESCE(end_date, NOW())
+             WHERE request_id = ?`,
+            [id]
+        );
+        await connection.commit();
+        res.json({ message: 'Hủy yêu cầu quảng cáo thành công' });
     } catch (e) {
+        await connection.rollback();
         console.error(e);
-        res.status(500).json({ message: e.message });
+        res.status(400).json({ message: e.message });
+    } finally {
+        connection.release();
     }
 };
 
@@ -296,32 +356,38 @@ exports.updateSystemConfig = async (req, res) => {
 // --- BANNER PUBLIC ---
 exports.getActiveBanners = async (req, res) => {
     try {
-        // Log for debugging
-        console.log('📢 getActiveBanners called - Querying banners with status active');
-        
-        // Sử dụng LEFT JOIN để đảm bảo lấy được thông tin banner dù thông tin Listing có trục trặc nhẹ
-        // Thêm kiểm tra date chính xác hơn và sắp xếp theo độ ưu tiên (priority)
-        const [rows] = await db.query(`
-            SELECT br.*, 
-                   rl.title as listing_title, 
-                   rl.room_id, 
-                   r.room_number, 
-                   b.name as building_name, 
-                   b.address_full
-            FROM banner_requests br
+        await db.query(`
+            UPDATE banner_requests br
             LEFT JOIN room_listings rl ON br.listing_id = rl.listing_id
-            LEFT JOIN rooms r ON rl.room_id = r.room_id
-            LEFT JOIN buildings b ON r.building_id = b.building_id
-            WHERE br.status = 'active' 
-              AND (br.end_date IS NULL OR br.end_date >= CURDATE())
+            SET br.status = 'expired'
+            WHERE br.status = 'active'
+              AND (br.end_date IS NULL OR br.end_date <= NOW()
+                   OR rl.status <> 'active'
+                   OR (rl.expires_at IS NOT NULL AND rl.expires_at <= NOW()))
+        `);
+
+        const [rows] = await db.query(`
+            SELECT br.*, rl.title as listing_title, rl.room_id,
+                   r.room_number, b.name as building_name, b.address_full,
+                   COALESCE(br.views, 0) as views
+            FROM banner_requests br
+            JOIN room_listings rl ON br.listing_id = rl.listing_id
+            JOIN rooms r ON rl.room_id = r.room_id
+            JOIN buildings b ON r.building_id = b.building_id
+            WHERE br.status = 'active'
+              AND br.end_date > NOW()
+              AND rl.status = 'active'
+              AND (rl.expires_at IS NULL OR rl.expires_at > NOW())
             ORDER BY br.priority DESC, br.created_at DESC
         `);
-        
-        console.log(`📢 Found ${rows.length} active banners`);
+
         if (rows.length > 0) {
-            console.log('Banner types:', rows.map(r => r.type));
+            await db.query(
+                `UPDATE banner_requests SET views = COALESCE(views, 0) + 1 WHERE request_id IN (?)`,
+                [rows.map((row) => row.request_id)]
+            );
+            rows.forEach((row) => { row.views = Number(row.views || 0) + 1; });
         }
-        
         res.json(rows);
     } catch (e) {
         console.error('Error in getActiveBanners:', e);

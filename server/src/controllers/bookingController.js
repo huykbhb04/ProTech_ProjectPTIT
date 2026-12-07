@@ -2,6 +2,7 @@ const Booking = require('../models/bookingModel');
 const Notification = require('../models/notificationModel');
 const Property = require('../models/propertyModel');
 const db = require('../config/database');
+const { getUserId } = require('../middleware/ownershipMiddleware');
 
 const parseConfirmLog = (value) => {
     if (!value) return null;
@@ -15,8 +16,16 @@ const parseConfirmLog = (value) => {
 exports.createBooking = async (req, res) => {
     try {
         const { roomId, bookingDate, bookingTime } = req.body;
-        const tenantId = req.user.user_id;
-
+        const tenantId = getUserId(req.user);
+        const room = await Property.getRoomById(roomId);
+        if (!room) return res.status(404).json({ message: 'Không tìm thấy phòng.' });
+        if (room.status !== 'available') {
+            return res.status(400).json({ message: 'Phòng hiện không còn sẵn sàng để đặt lịch.' });
+        }
+        const listing = await require('../models/listingModel').getByRoomId(roomId);
+        if (!listing || listing.status !== 'active' || (listing.expires_at && new Date(listing.expires_at) <= new Date())) {
+            return res.status(400).json({ message: 'Tin đăng phòng không còn hoạt động.' });
+        }
         if (!bookingDate || !bookingTime) {
             return res.status(400).json({ message: 'Vui lòng chọn đầy đủ ngày và giờ đặt lịch.' });
         }
@@ -40,6 +49,11 @@ exports.createBooking = async (req, res) => {
             });
         }
 
+        // Prevent duplicate active booking for the same room.
+        if (await Booking.hasExistingBooking(tenantId, roomId)) {
+            return res.status(400).json({ message: 'Bạn đã có lịch hẹn đang chờ hoặc đã xác nhận cho phòng này.' });
+        }
+
         // 2. No deposits for bookings anymore
         const depositAmount = 0;
         const commissionRate = 0;
@@ -57,17 +71,14 @@ exports.createBooking = async (req, res) => {
         });
 
         // 3. Notify landlord
-        const room = await Property.getRoomById(roomId);
-        if (room) {
-            const building = await Property.getBuildingById(room.building_id);
-            if (building) {
+        const building = await Property.getBuildingById(room.building_id);
+        if (building) {
                 await Notification.create(
                     building.landlord_id,
                     'Yêu cầu đặt lịch xem phòng mới',
                     `Người thuê ${req.user.full_name} đã đặt lịch xem phòng ${room.room_number} tại ${building.name} vào ngày ${bookingDate} lúc ${bookingTime}.`,
                     'booking'
                 );
-            }
         }
 
         res.status(201).json({
@@ -135,9 +146,13 @@ exports.confirmBooking = async (req, res) => {
             return res.status(404).json({ message: 'Không tìm thấy thông tin đặt lịch.' });
         }
 
-        if (booking.landlord_id !== req.user.user_id) {
+        if (booking.landlord_id !== getUserId(req.user)) {
             connection.release();
             return res.status(403).json({ message: 'Bạn không có quyền xác nhận lịch hẹn này.' });
+        }
+        if (booking.status !== 'pending') {
+            connection.release();
+            return res.status(400).json({ message: 'Chỉ lịch hẹn đang chờ mới có thể xác nhận.' });
         }
 
         const confirmLog = JSON.stringify({
@@ -186,6 +201,30 @@ exports.confirmBooking = async (req, res) => {
     }
 };
 
+exports.completeBooking = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const landlordId = getUserId(req.user);
+        const booking = await Booking.findById(id);
+        if (!booking || booking.landlord_id !== landlordId) {
+            return res.status(404).json({ message: 'Không tìm thấy lịch hẹn thuộc quyền quản lý của bạn.' });
+        }
+        if (booking.status !== 'confirmed') {
+            return res.status(400).json({ message: 'Chỉ lịch hẹn đã xác nhận mới có thể hoàn thành.' });
+        }
+        const scheduledAt = new Date(`${booking.booking_date}T${String(booking.booking_time).slice(0, 8)}`);
+        if (!Number.isNaN(scheduledAt.getTime()) && scheduledAt > new Date()) {
+            return res.status(400).json({ message: 'Chưa đến thời gian xem phòng.' });
+        }
+        if (!await Booking.updateStatusIfCurrent(id, 'completed', 'confirmed')) {
+            return res.status(409).json({ message: 'Trạng thái lịch hẹn đã thay đổi. Vui lòng tải lại.' });
+        }
+        res.json({ success: true, message: 'Đã đánh dấu lịch hẹn hoàn thành.' });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
 exports.rejectBooking = async (req, res) => {
     const connection = await db.getConnection();
     try {
@@ -193,9 +232,13 @@ exports.rejectBooking = async (req, res) => {
         const { reason } = req.body;
         const booking = await Booking.findById(id);
 
-        if (!booking || booking.landlord_id !== req.user.user_id) {
+        if (!booking || booking.landlord_id !== getUserId(req.user)) {
             connection.release();
             return res.status(403).json({ message: 'Không có quyền thực hiện.' });
+        }
+        if (booking.status !== 'pending') {
+            connection.release();
+            return res.status(400).json({ message: 'Chỉ lịch hẹn đang chờ mới có thể từ chối.' });
         }
 
         const rejectLog = JSON.stringify({

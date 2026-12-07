@@ -4,6 +4,8 @@ import {
     Plus, ChevronLeft, ChevronRight, Building2, Loader, CalendarDays, CalendarClock, FilePen
 } from 'lucide-react';
 import bookingService from '../../services/bookingService';
+import contractService from '../../services/contractService';
+import { toast } from 'react-hot-toast';
 
 const StatCard = ({ label, value, color, trend }) => (
     <div className="bg-white rounded-xl border p-4" style={{ borderColor: '#e2e8f0' }}>
@@ -41,7 +43,15 @@ const LogPreview = ({ log }) => {
     return <pre className="whitespace-pre-wrap rounded-lg bg-[#faf8ff] p-3 text-[12px] text-[#434655]">{String(log)}</pre>;
 };
 
-const BookingCard = ({ booking, onConfirm, onReject, onViewLog }) => {
+const formatBookingDate = (booking) => {
+    const raw = booking.booking_date || booking.scheduled_date;
+    if (!raw) return 'Chưa xác định';
+    return new Date(raw).toLocaleDateString('vi-VN');
+};
+
+const formatBookingTime = (booking) => booking.booking_time || booking.scheduled_time || 'N/A';
+
+const BookingCard = ({ booking, onConfirm, onReject, onViewLog, onComplete, onCreateContract }) => {
     const isPending = booking.status === 'pending';
     const confirmLog = booking.confirm_log ? (() => { try { return JSON.parse(booking.confirm_log); } catch { return booking.confirm_log; } })() : null;
 
@@ -62,8 +72,8 @@ const BookingCard = ({ booking, onConfirm, onReject, onViewLog }) => {
                     <span className="font-semibold">{booking.building_name} - Phòng {booking.room_number}</span>
                 </div>
                 <div className="flex items-center gap-4 text-[#737686] text-[14px]">
-                    <span className="flex items-center gap-1"><CalendarDays style={{ width: 16, height: 16 }} />{booking.scheduled_date ? new Date(booking.scheduled_date).toLocaleDateString('vi-VN') : 'Chưa xác định'}</span>
-                    <span className="flex items-center gap-1"><CalendarClock style={{ width: 16, height: 16 }} />{booking.scheduled_time || 'N/A'}</span>
+                    <span className="flex items-center gap-1"><CalendarDays style={{ width: 16, height: 16 }} />{formatBookingDate(booking)}</span>
+                    <span className="flex items-center gap-1"><CalendarClock style={{ width: 16, height: 16 }} />{formatBookingTime(booking)}</span>
                 </div>
             </div>
             <div className="flex items-center justify-center w-1/4">
@@ -78,8 +88,10 @@ const BookingCard = ({ booking, onConfirm, onReject, onViewLog }) => {
                         <button onClick={() => onConfirm(booking)} className="px-4 py-2 rounded-lg text-[14px] font-semibold text-white hover:opacity-90 transition-all" style={{ backgroundColor: '#004ac6' }}>Xác nhận</button>
                         <button onClick={() => onReject(booking.booking_id)} className="px-4 py-2 rounded-lg text-[14px] font-semibold border hover:bg-[#fee2e2] transition-all" style={{ borderColor: '#dc2626', color: '#dc2626' }}>Từ chối</button>
                     </>
+                ) : booking.status === 'confirmed' ? (
+                    <button onClick={() => onComplete(booking.booking_id)} className="px-4 py-2 rounded-lg text-[14px] font-semibold text-white hover:opacity-90" style={{ backgroundColor: '#004ac6' }}>Đã xem phòng</button>
                 ) : booking.status === 'completed' ? (
-                    <button className="flex items-center gap-1 px-4 py-2 rounded-lg text-[14px] font-semibold border hover:border-[#004ac6] hover:text-[#004ac6] transition-all" style={{ borderColor: '#e2e8f0', color: '#434655' }}><FilePen style={{ width: 16, height: 16 }} />Tạo hợp đồng</button>
+                    <button onClick={() => onCreateContract(booking)} className="flex items-center gap-1 px-4 py-2 rounded-lg text-[14px] font-semibold border hover:border-[#004ac6] hover:text-[#004ac6] transition-all" style={{ borderColor: '#e2e8f0', color: '#434655' }}><FilePen style={{ width: 16, height: 16 }} />Tạo hợp đồng</button>
                 ) : (
                     <button className="px-4 py-2 rounded-lg text-[14px] font-semibold border hover:border-[#004ac6] hover:text-[#004ac6] transition-all" style={{ borderColor: '#e2e8f0', color: '#434655' }}>Chi tiết</button>
                 )}
@@ -178,6 +190,26 @@ const BookingManagement = () => {
         }
     };
 
+    const handleComplete = async (id) => {
+        try {
+            await bookingService.completeBooking(id);
+            toast.success('Đã đánh dấu hoàn thành lịch xem phòng');
+            await fetchBookings();
+        } catch (error) {
+            toast.error(error.response?.data?.message || 'Không thể hoàn thành lịch hẹn');
+        }
+    };
+
+    const handleCreateContract = async (booking) => {
+        try {
+            const result = await contractService.createFromBooking(booking.booking_id);
+            toast.success(result.message || 'Đã tạo hợp đồng');
+            window.location.href = `/landlord/contracts/${result.contractId}`;
+        } catch (error) {
+            toast.error(error.response?.data?.message || 'Không thể tạo hợp đồng');
+        }
+    };
+
     const filtered = bookings.filter(b => {
         const matchesSearch = b.tenant_name?.toLowerCase().includes(searchTerm.toLowerCase()) || b.building_name?.toLowerCase().includes(searchTerm.toLowerCase()) || b.room_number?.toString().includes(searchTerm);
         const matchesStatus = statusFilter === 'all' || b.status === statusFilter;
@@ -193,16 +225,16 @@ const BookingManagement = () => {
                 <div className="flex items-center gap-3"><button className="flex items-center gap-2 px-4 py-2 rounded-lg text-[14px] font-semibold text-white hover:opacity-90 transition-all" style={{ backgroundColor: '#004ac6' }}><Plus style={{ width: 16, height: 16 }} />Thêm tòa nhà</button></div>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-                <StatCard label="Tổng số lịch hẹn" value={stats.total} color="#0c1a3a" trend="+12% tháng này" />
-                <StatCard label="Đang chờ duyệt" value={stats.pending} color="#b45309" trend="Cần xử lý ngay" />
-                <StatCard label="Đã xác nhận" value={stats.confirmed} color="#004ac6" trend="Thành công cao" />
+                <StatCard label="Tổng số lịch hẹn" value={stats.total} color="#0c1a3a" />
+                <StatCard label="Đang chờ duyệt" value={stats.pending} color="#b45309" trend={stats.pending ? 'Cần xử lý' : 'Đã xử lý hết'} />
+                <StatCard label="Đã xác nhận" value={stats.confirmed} color="#004ac6" />
             </div>
             <div className="p-4 rounded-xl flex flex-wrap items-center justify-between gap-4 mb-6" style={{ backgroundColor: '#f3f5fc', border: '1px solid #e2e8f0' }}>
                 <div className="relative flex-grow max-w-md"><Search style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', width: 20, height: 20, color: '#737686' }} /><input type="text" placeholder="Tìm kiếm khách hàng..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="w-full pl-10 pr-4 py-2 rounded-lg border text-[14px] focus:outline-none focus:border-[#004ac6]" style={{ borderColor: '#e2e8f0', backgroundColor: 'white' }} /></div>
                 <div className="flex items-center gap-2"><select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="px-4 py-2 rounded-lg border text-[14px] focus:outline-none focus:border-[#004ac6]" style={{ borderColor: '#e2e8f0', backgroundColor: 'white' }}><option value="all">Tất cả trạng thái</option><option value="pending">Đang chờ</option><option value="confirmed">Đã xác nhận</option><option value="rejected">Từ chối</option><option value="completed">Đã hoàn thành</option></select><button className="flex items-center gap-1 px-4 py-2 rounded-lg text-[14px] font-semibold border hover:bg-[#f1f4fb] transition-colors" style={{ borderColor: '#e2e8f0', color: '#434655' }}><ListFilter style={{ width: 16, height: 16 }} />Lọc nâng cao</button><button className="flex items-center gap-1 px-4 py-2 rounded-lg text-[14px] font-semibold border hover:bg-[#f1f4fb] transition-colors" style={{ borderColor: '#e2e8f0', color: '#434655' }}><Plus style={{ width: 16, height: 16 }} />Xuất file</button></div>
             </div>
             <div className="flex flex-col gap-4 mb-6">
-                {loading ? <div className="flex justify-center py-20"><Loader style={{ width: 24, height: 24, color: '#e2e8f0' }} className="animate-spin" /></div> : filtered.length === 0 ? <div className="bg-white rounded-xl border p-16 text-center" style={{ borderColor: '#e2e8f0' }}><Calendar style={{ width: 48, height: 48, color: '#e2e8f0', margin: '0 auto' }} /><p className="text-[14px] font-semibold text-[#737686] mt-4">Không có lịch hẹn nào</p></div> : filtered.map(booking => <BookingCard key={booking.booking_id} booking={booking} onConfirm={setConfirmModal} onReject={handleReject} onViewLog={setLogModal} />)}
+                {loading ? <div className="flex justify-center py-20"><Loader style={{ width: 24, height: 24, color: '#e2e8f0' }} className="animate-spin" /></div> : filtered.length === 0 ? <div className="bg-white rounded-xl border p-16 text-center" style={{ borderColor: '#e2e8f0' }}><Calendar style={{ width: 48, height: 48, color: '#e2e8f0', margin: '0 auto' }} /><p className="text-[14px] font-semibold text-[#737686] mt-4">Không có lịch hẹn nào</p></div> : filtered.map(booking => <BookingCard key={booking.booking_id} booking={booking} onConfirm={setConfirmModal} onReject={handleReject} onViewLog={setLogModal} onComplete={handleComplete} onCreateContract={handleCreateContract} />)}
             </div>
             <div className="flex items-center justify-between border-t pt-6" style={{ borderColor: '#e2e8f0' }}><span className="text-[14px] text-[#737686]">Hiển thị {filtered.length}/{stats.total} kết quả</span><div className="flex items-center gap-1"><button className="w-10 h-10 rounded-lg border flex items-center justify-center hover:bg-[#f1f4fb] transition-colors" style={{ borderColor: '#e2e8f0' }}><ChevronLeft style={{ width: 16, height: 16, color: '#737686' }} /></button><button className="w-10 h-10 rounded-lg text-[14px] font-bold flex items-center justify-center transition-colors" style={{ backgroundColor: '#004ac6', color: 'white' }}>1</button><button className="w-10 h-10 rounded-lg border flex items-center justify-center hover:bg-[#f1f4fb] transition-colors" style={{ borderColor: '#e2e8f0' }}><ChevronRight style={{ width: 16, height: 16, color: '#737686' }} /></button></div></div>
             <button className="fixed bottom-6 right-6 w-14 h-14 rounded-full flex items-center justify-center shadow-lg hover:scale-105 transition-transform z-50" style={{ backgroundColor: '#004ac6', color: 'white' }}><Plus style={{ width: 28, height: 28 }} /></button>

@@ -14,6 +14,18 @@ const VNPAY_RETURN_URL = process.env.VNPAY_RETURN_URL || 'http://localhost:5000/
 const VNPAY_IPN_URL = process.env.VNPAY_IPN_URL || 'http://localhost:5000/api/wallet-topups/vnpay-ipn';
 const TOPUP_EXPIRE_MINUTES = Number(process.env.WALLET_TOPUP_EXPIRE_MINUTES || 30);
 const TOPUP_MATCH_WINDOW_MINUTES = Number(process.env.WALLET_TOPUP_MATCH_WINDOW_MINUTES || 1440);
+const WALLET_WEBHOOK_SECRET = process.env.WALLET_WEBHOOK_SECRET || '';
+
+const isValidWebhookSignature = (req) => {
+    if (!WALLET_WEBHOOK_SECRET) return false;
+    const provided = req.get('x-wallet-signature') || req.get('x-webhook-signature') || '';
+    if (!provided) return false;
+    if (!Buffer.isBuffer(req.rawBody)) return false;
+    const expected = crypto.createHmac('sha256', WALLET_WEBHOOK_SECRET).update(req.rawBody).digest('hex');
+    const providedBuffer = Buffer.from(String(provided).trim().toLowerCase(), 'utf8');
+    const expectedBuffer = Buffer.from(expected, 'utf8');
+    return providedBuffer.length === expectedBuffer.length && crypto.timingSafeEqual(providedBuffer, expectedBuffer);
+};
 
 const buildReferenceCode = (userId) => {
     const suffix = crypto.randomBytes(3).toString('hex').toUpperCase();
@@ -134,11 +146,31 @@ const applyTopupMatch = async ({ topupId, bankRef, description }) => {
     const connection = await db.getConnection();
     try {
         await connection.beginTransaction();
-        const [lockRows] = await connection.execute('SELECT topup_id, status, user_id, amount FROM wallet_topups WHERE topup_id = ? FOR UPDATE', [topupId]);
+        const [lockRows] = await connection.execute(
+            `SELECT topup_id, status, user_id, amount, created_at
+             FROM wallet_topups
+             WHERE topup_id = ? FOR UPDATE`,
+            [topupId]
+        );
         const topup = lockRows[0];
-        if (!topup || topup.status === 'credited') {
+        if (!topup || !['pending', 'matched'].includes(topup.status) || !bankRef) {
             await connection.rollback();
             return false;
+        }
+        if (new Date(topup.created_at).getTime() < Date.now() - TOPUP_MATCH_WINDOW_MINUTES * 60 * 1000) {
+            await connection.execute('UPDATE wallet_topups SET status = \'expired\' WHERE topup_id = ?', [topup.topup_id]);
+            await connection.commit();
+            return false;
+        }
+        if (bankRef) {
+            const [usedRefs] = await connection.execute(
+                'SELECT topup_id FROM wallet_topups WHERE matched_bank_ref = ? AND topup_id <> ? LIMIT 1 FOR UPDATE',
+                [String(bankRef), topup.topup_id]
+            );
+            if (usedRefs.length) {
+                await connection.rollback();
+                return false;
+            }
         }
 
         await connection.execute('UPDATE users SET wallet_balance = wallet_balance + ? WHERE user_id = ?', [topup.amount, topup.user_id]);
@@ -167,6 +199,9 @@ const extractDescription = (tx) => String(tx.description || tx.transferContent |
 
 exports.receiveTopupWebhook = async (req, res) => {
     try {
+        if (!isValidWebhookSignature(req)) {
+            return res.status(401).json({ message: 'Webhook signature không hợp lệ' });
+        }
         const payload = req.body || {};
         const transactions = Array.isArray(payload.transactions)
             ? payload.transactions
@@ -182,11 +217,12 @@ exports.receiveTopupWebhook = async (req, res) => {
             const amount = Number(tx.amount || tx.tranAmount || 0);
             const bankRef = tx.id || tx.transactionId || tx.ref || tx.reference || '';
 
-            if (!description || !amount) continue;
+            if (!description || !bankRef || !Number.isFinite(amount) || amount <= 0) continue;
 
             const [candidates] = await db.execute(
                 `SELECT * FROM wallet_topups
                  WHERE status IN ('pending', 'matched')
+                   AND payment_method = 'vietqr'
                    AND amount = ?
                    AND created_at >= (NOW() - INTERVAL ? MINUTE)
                  ORDER BY created_at DESC`,
@@ -236,10 +272,11 @@ exports.pollWalletTopups = async (req, res) => {
                     ? response.data
                     : [];
 
+            if (topup.payment_method !== 'vietqr') continue;
             const hit = transactions.find((tx) => {
                 const desc = extractDescription(tx).toUpperCase();
                 const amount = Number(tx.amount || tx.tranAmount || 0);
-                return desc.includes(topup.reference_code.toUpperCase()) && amount === Number(topup.amount);
+                return Boolean(tx.id || tx.transactionId || tx.ref) && desc.includes(topup.reference_code.toUpperCase()) && amount === Number(topup.amount);
             });
 
             if (!hit) continue;
@@ -268,8 +305,10 @@ exports.debugWalletTopupReconciliation = async (req, res) => {
         const [recentTopups] = await db.execute(
             `SELECT topup_id, user_id, amount, reference_code, status, created_at, matched_bank_ref, matched_description
              FROM wallet_topups
+             WHERE user_id = ?
              ORDER BY created_at DESC
-             LIMIT 20`
+             LIMIT 20`,
+            [req.user.user_id]
         );
 
         let match = null;
@@ -307,6 +346,7 @@ exports.debugWalletTopupReconciliation = async (req, res) => {
 // ─── VNPAY Handlers ──────────────────────────────────────────────────────────
 
 const verifyVnpaySign = (query) => {
+    if (!VNPAY_HASH_SECRET) return false;
     const secureHash = query.vnp_SecureHash;
     const signData = { ...query };
     delete signData.vnp_SecureHash;
@@ -339,7 +379,7 @@ exports.vnpayReturn = async (req, res) => {
             // Try to credit the topup immediately
             try {
                 const topup = await WalletTopup.findByReference(txnRef);
-                if (topup && topup.status !== 'credited') {
+                if (topup && topup.payment_method === 'vnpay' && Number(topup.amount) === amount && transactionNo && topup.status !== 'credited') {
                     await applyTopupMatch({
                         topupId: topup.topup_id,
                         bankRef: transactionNo,
@@ -382,7 +422,7 @@ exports.vnpayIpn = async (req, res) => {
         const transactionNo = query.vnp_TransactionNo || '';
 
         const topup = await WalletTopup.findByReference(txnRef);
-        if (!topup) {
+        if (!topup || topup.payment_method !== 'vnpay') {
             return res.json({ RspCode: '01', Message: 'Order not found' });
         }
         if (Number(topup.amount) !== vnpAmount) {
@@ -393,12 +433,15 @@ exports.vnpayIpn = async (req, res) => {
         }
 
         if (responseCode === '00') {
-            await applyTopupMatch({
+            if (!transactionNo) return res.json({ RspCode: '04', Message: 'Missing transaction reference' });
+            const applied = await applyTopupMatch({
                 topupId: topup.topup_id,
                 bankRef: transactionNo,
                 description: `VNPAY IPN ${txnRef}`,
             });
-            return res.json({ RspCode: '00', Message: 'Confirm success' });
+            return res.json(applied
+                ? { RspCode: '00', Message: 'Confirm success' }
+                : { RspCode: '02', Message: 'Order not eligible for credit' });
         }
 
         // Payment failed — mark expired
@@ -408,4 +451,4 @@ exports.vnpayIpn = async (req, res) => {
         console.error('[vnpayIpn]', error);
         return res.json({ RspCode: '99', Message: 'Unknown error' });
     }
-};
+};

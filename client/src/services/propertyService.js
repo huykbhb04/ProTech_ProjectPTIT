@@ -14,6 +14,14 @@ const propertyService = {
         const response = await api.get(`/properties/buildings/${id}`);
         return response.data;
     },
+    updateBuilding: async (id, buildingData) => {
+        const response = await api.put(`/properties/buildings/${id}`, buildingData);
+        return response.data;
+    },
+    archiveBuilding: async (id) => {
+        const response = await api.delete(`/properties/buildings/${id}`);
+        return response.data;
+    },
 
     // Room APIs
     createRoom: async (roomData) => {

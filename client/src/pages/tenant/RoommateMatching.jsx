@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Users, MapPin, Clock3, Info, Search, LoaderCircle, CalendarDays, ArrowLeft, Phone, Mail } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Users, MapPin, Clock3, Info, Search, LoaderCircle, CalendarDays, ArrowLeft, MessageCircle } from 'lucide-react';
 import TenantSiteNavbar from '../../components/layout/TenantSiteNavbar';
 import RoommateAreaPicker from '../../components/RoommateAreaPicker';
 import api from '../../services/api';
+import chatService from '../../services/chatService';
 import './RoommateMatching.css';
 
 const navigation = [
@@ -23,19 +24,12 @@ const searchStatuses = [
   { id: 'matched', label: 'Đã tìm được bạn', description: 'Đã ngừng tìm bạn. Hồ sơ được giữ lại để bạn có thể tìm lại khi cần.' },
 ];
 
-function MatchContact({ match }) {
-  const phone = typeof match.phone_number === 'string' ? match.phone_number.trim() : '';
-  const email = typeof match.email === 'string' ? match.email.trim() : '';
-  return <section className="rm-contact" aria-label={`Thông tin liên hệ của ${match.full_name || 'người phù hợp'}`}>
-    <h4>Thông tin liên hệ</h4>
-    <div className="rm-contact-rows">
-      <div><Phone size={16} aria-hidden="true" /><span className="rm-contact-label">Số điện thoại</span>
-        <span className={phone ? 'rm-contact-value' : 'rm-contact-missing'}>{phone || 'Chưa cập nhật'}</span>
-      </div>
-      <div><Mail size={16} aria-hidden="true" /><span className="rm-contact-label">Email</span>
-        <span className={email ? 'rm-contact-value' : 'rm-contact-missing'}>{email || 'Chưa cập nhật'}</span>
-      </div>
-    </div>
+function MatchContact({ match, onMessage, sending }) {
+  return <section className="rm-contact" aria-label={`Trao đổi riêng với ${match.full_name || 'người phù hợp'}`}>
+    <p className="rm-contact-private">Không hiển thị số điện thoại hoặc email. Hãy trao đổi riêng trong PropTech.</p>
+    <button type="button" className="rm-message-button" onClick={() => onMessage(match.user_id)} disabled={sending}>
+      <MessageCircle size={16} /> {sending ? 'Đang mở…' : 'Nhắn tin riêng'}
+    </button>
   </section>;
 }
 
@@ -61,6 +55,7 @@ function TimeRange({ title, prefix, values, onChange }) {
 }
 
 export default function RoommateMatching() {
+  const navigate = useNavigate();
   const [values, setValues] = useState(defaults);
   const [budget, setBudget] = useState({ min: 2000000, max: 3000000 });
   const [loadingProfile, setLoadingProfile] = useState(true);
@@ -71,6 +66,7 @@ export default function RoommateMatching() {
   const [statusUpdating, setStatusUpdating] = useState(false);
   const [profileLoadFailed, setProfileLoadFailed] = useState(false);
   const [statusNotice, setStatusNotice] = useState('');
+  const [messageTarget, setMessageTarget] = useState(null);
   const isSearchActive = profileStatus === 'active';
   const currentStatus = searchStatuses.find(item => item.id === profileStatus);
   const change = (key, value) => setValues(previous => ({ ...previous, [key]: value }));
@@ -107,6 +103,15 @@ export default function RoommateMatching() {
     } finally { setStatusUpdating(false); }
   };
 
+  const openMessage = async userId => {
+    if (messageTarget) return;
+    setMessageTarget(userId);
+    try {
+      const { conversationId } = await chatService.createDirect(userId);
+      navigate('/tenant/messages', { state: { conversationId } });
+    } catch (err) { setError(err.response?.data?.message || 'Không mở được cuộc trò chuyện.'); }
+    finally { setMessageTarget(null); }
+  };
   const submit = async event => {
     event.preventDefault();
     if (profileLoadFailed || statusUpdating || submitting) return;
@@ -170,7 +175,7 @@ export default function RoommateMatching() {
             <p className="rm-match-budget">{new Intl.NumberFormat('vi-VN').format(match.budget_min)} – {new Intl.NumberFormat('vi-VN').format(match.budget_max)} đ/người/tháng</p>
             <div className="rm-scores">{Object.entries(match.match_details || {}).map(([key, score]) => labels[key] && <div key={key}><span>{labels[key]}</span><meter min="0" max="100" value={score} /><b>{Math.round(score)}</b></div>)}</div>
             <p className="rm-match-reason">{match.match_reasoning}</p>
-            <MatchContact match={match} />
+            <MatchContact match={match} onMessage={openMessage} sending={messageTarget === match.user_id} />
           </article>)}</div>
         </section> :
         <form className="rm-grid" onSubmit={submit}>

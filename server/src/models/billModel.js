@@ -395,7 +395,7 @@ class Bill {
             SET status = 'confirmed',
                 confirmed_at = NOW(),
                 confirmed_by = ?
-            WHERE bill_id = ?
+            WHERE bill_id = ? AND status IN ('pending', 'overdue')
         `;
 
         const [result] = await db.execute(query, [landlordId, billId]);
@@ -418,7 +418,7 @@ class Bill {
                 payment_proof_url = ?,
                 payment_note = ?,
                 transaction_ref = ?
-            WHERE bill_id = ?
+            WHERE bill_id = ? AND status IN ('confirmed', 'overdue')
         `;
 
         const [result] = await db.execute(query, [
@@ -444,7 +444,7 @@ class Bill {
                 payment_proof_url = ?,
                 payment_note = ?,
                 transaction_ref = ?
-            WHERE bill_id = ?
+            WHERE bill_id = ? AND status IN ('confirmed', 'overdue')
         `;
 
         const [result] = await db.execute(query, [
@@ -460,7 +460,7 @@ class Bill {
             SET status = 'paid',
                 paid_at = NOW(),
                 confirmed_by = ?
-            WHERE bill_id = ?
+            WHERE bill_id = ? AND status = 'pending_approval'
         `;
 
         const [result] = await db.execute(query, [landlordId, billId]);

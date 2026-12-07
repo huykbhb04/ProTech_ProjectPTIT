@@ -5,6 +5,39 @@ const contractService = {
         const response = await api.post('/contracts/create', { bookingId });
         return response.data;
     },
+    getTemplates: async () => {
+        const response = await api.get('/contracts/templates');
+        return response.data;
+    },
+    getLandlordCreationOptions: async () => {
+        const response = await api.get('/contracts/landlord/options');
+        return response.data;
+    },
+    createForLandlord: async (payload) => {
+        const response = await api.post('/contracts/landlord/create', payload);
+        return response.data;
+    },
+    updateDraft: async (contractId, payload) => {
+        const response = await api.put(`/contracts/${contractId}/draft`, payload);
+        return response.data;
+    },
+    saveTenantSignature: async (contractId, signature) => {
+        const response = await api.put(`/contracts/${contractId}/tenant-signature`, { signature });
+        return response.data;
+    },
+    saveLandlordSignature: async (contractId, signature) => {
+        const response = await api.put(`/contracts/${contractId}/landlord-signature`, { signature });
+        return response.data;
+    },
+
+    getTenantDraftForBooking: async (bookingId) => {
+        const response = await api.get(`/contracts/tenant/draft?bookingId=${bookingId}`);
+        return response.data;
+    },
+    claimDraft: async (contractId, payload) => {
+        const response = await api.put(`/contracts/${contractId}/claim`, payload);
+        return response.data;
+    },
     getContractDetail: async (id) => {
         const response = await api.get(`/contracts/${id}`);
         return response.data;
