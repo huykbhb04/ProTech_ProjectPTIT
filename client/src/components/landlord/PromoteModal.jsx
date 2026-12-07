@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useSelector } from 'react-redux';
 import api from '../../services/api';
+import propertyService from '../../services/propertyService';
 import { X, CircleAlert, Megaphone, Image as ImageIcon, Loader, Check } from 'lucide-react';
 import { BackButton } from '../ui/Common';
 import { toast } from 'react-hot-toast';
@@ -209,7 +210,6 @@ const PromoteModal = ({ isOpen, onClose, listing }) => {
                                         setUploadProgress(true);
                                         try {
                                             const uploadedUrls = [];
-                                            const { default: propertyService } = await import('../../services/propertyService');
                                             for (let file of files) {
                                             if (file.size > 5 * 1024 * 1024) {
                                                 toast.error(`Ảnh ${file.name} vượt quá dung lượng 5MB.`);

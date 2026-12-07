@@ -1,0 +1,85 @@
+{
+  "record_version": "v6_promotion_record_1",
+  "recorded_at": "2026-12-01",
+  "approval_status": "VERIFIED_PARTIAL_V6_RUNTIME_NOT_FULL_FOUR_SEGMENT_PRODUCTION",
+  "production_tier": "v6_production",
+  "manifest_path": "models/v6_production/v6_manifest.json",
+  "manifest_sha256": "c2adf56c69a8db03cacc29278cb567863585d5efe62c70346c38b1f494c87458",
+  "contract": {
+    "version": "v6_foundation_3",
+    "builder_lifecycle_version": "v6_builder_v3_1",
+    "profiles": {
+      "room": "8219de73491fac8c9e9154d54e6777d50d3645387f2c5200e8b8fda0db5db9dc",
+      "mini_apartment_g1": "690d148afaf29d2849173581f45ad7b12c0bc608d9c401ba6aebfc53f88249ff",
+      "apartment": "f2f84262d98dfcc6e9eb620649bd38bf4ed77b7c943e2a4f949139339664ea5b",
+      "house": "c8a6997aeec1fbab34395e24829d7c4162472c1aa0eff9a77183e332204a0a83"
+    }
+  },
+  "dataset": {
+    "path": "data/processed/clean_dataset_v6_trusted.csv",
+    "sha256": "dab50488d8ecee71278c2bc045b833a7b07e06f8dbb7463bf0dc54b1a9146903",
+    "rows": 3227,
+    "source_run_id": "run_20261127_05"
+  },
+  "environment": {
+    "python": "3.11.9",
+    "numpy": "2.4.6",
+    "pandas": "2.3.3",
+    "scipy": "1.17.1",
+    "scikit_learn": "1.6.1",
+    "catboost": "1.2.10",
+    "xgboost": "3.2.0",
+    "lightgbm": "4.7.0",
+    "tabpfn": "2.2.1",
+    "torch": "2.15.0+cpu",
+    "fastapi": "0.162.4",
+    "uvicorn": "0.54.0",
+    "pydantic": "2.14.3",
+    "joblib": "1.6.0",
+    "lock_file": "requirements-v6-final.lock.txt"
+  },
+  "code_revision": "1c80e64a94e0c3fa740f404f9cf3af939a20eb6c",
+  "segments": {
+    "Phòng trọ": {
+      "profile_id": "room",
+      "status": "READY",
+      "algorithm": "CatBoost",
+      "config_id": "cb_d5_lr05_i300_l2_12",
+      "artifact": "models/v6_production/room_v6.pkl",
+      "artifact_sha256": "886a4fb50792e6dbe2c311ba376ce41a319a12b0a177fa40c23f96ed614cb81a",
+      "metadata": "models/v6_production/room_v6.meta.json",
+      "training_provenance": "ml/reports/v6_phase2_2/run_20261127_05/V6_PHASE2_2_FINAL_REPORT.md"
+    },
+    "Căn hộ chung cư": {
+      "profile_id": "apartment",
+      "status": "READY_WITH_TAIL_LIMITATION",
+      "algorithm": "Ridge",
+      "config_id": "ridge_a10",
+      "artifact": "models/v6_production/apartment_v6_v6_final.pkl",
+      "artifact_sha256": "5765257729a6616fafb093479775833bb0385ebc42e6556a4d6178593c9c3cbc",
+      "metadata": "models/v6_production/apartment_v6_v6_final.meta.json",
+      "tail_warning_threshold_vnd": 20000000,
+      "training_provenance": "ml/evaluation/rebuild_v6_ridge.py"
+    },
+    "Căn hộ mini": {
+      "profile_id": "mini_apartment_g1",
+      "status": "NOT_READY",
+      "reason": "NO_CLEAR_WINNER",
+      "artifact": null,
+      "approval_status": "NOT_PROMOTED"
+    },
+    "Nhà nguyên căn": {
+      "profile_id": "house",
+      "status": "NOT_READY",
+      "reason": "TENTATIVE_NOT_READY_FOR_INTEGRATION",
+      "artifact": null,
+      "approval_status": "NOT_PROMOTED"
+    }
+  },
+  "rollback": {
+    "v5_5_preserved": true,
+    "v5_4_preserved": true,
+    "previous_apartment_artifact": "models/v6_production/apartment_v6.pkl",
+    "previous_apartment_artifact_preserved": true
+  }
+}

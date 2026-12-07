@@ -25,7 +25,19 @@ const aiService = {
     chat: async (chatData) => {
         const response = await api.post('/ai/chat', chatData);
         return response.data;
-    }
+    },
+
+    /**
+     * Gợi ý giá thuê bằng Smart PropTech V6 ML.
+     */
+    predictPrice: async (roomFeatures) => {
+        const response = await api.post('/ai/predict-price', roomFeatures);
+        return response.data;
+    },
+    getPriceModelStatus: async () => {
+        const response = await api.get('/ai/price-model-status');
+        return response.data;
+    },
 };
 
 export default aiService;

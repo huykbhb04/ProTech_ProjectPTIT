@@ -1,0 +1,213 @@
+{
+  "seeds": [
+    42,
+    2025,
+    2026,
+    7777,
+    20261126
+  ],
+  "inner_folds": 3,
+  "algorithms_evaluated": [
+    "CatBoost",
+    "LightGBM",
+    "RandomForest",
+    "Ridge"
+  ],
+  "algorithms_unavailable": {
+    "XGBoost": "Not installed in Python 3.14.10 environment (skipped, not fabricated)"
+  },
+  "segments": {
+    "room": {
+      "ranking_by_15fold_mean_mae": [
+        {
+          "algorithm": "CatBoost",
+          "mae_mean": 704859.4912,
+          "mae_std": 22200.8726,
+          "mae_cv_pct": 3.15,
+          "r2_mean": 0.4468,
+          "bias_mean": -137082.7949,
+          "wape_mean": 20.7734
+        },
+        {
+          "algorithm": "Ridge",
+          "mae_mean": 714059.0607,
+          "mae_std": 32604.7364,
+          "mae_cv_pct": 4.57,
+          "r2_mean": 0.2913,
+          "bias_mean": -92214.399,
+          "wape_mean": 21.0451
+        },
+        {
+          "algorithm": "LightGBM",
+          "mae_mean": 720869.3893,
+          "mae_std": 30238.9722,
+          "mae_cv_pct": 4.19,
+          "r2_mean": 0.4159,
+          "bias_mean": -120287.5234,
+          "wape_mean": 21.2443
+        },
+        {
+          "algorithm": "RandomForest",
+          "mae_mean": 723274.1702,
+          "mae_std": 28103.9919,
+          "mae_cv_pct": 3.89,
+          "r2_mean": 0.4167,
+          "bias_mean": -149330.9891,
+          "wape_mean": 21.3148
+        }
+      ],
+      "top1_vs_top2_mae_gap_pct": 1.31,
+      "seed_winners": {
+        "42": "CatBoost",
+        "2025": "Ridge",
+        "2026": "LightGBM",
+        "7777": "CatBoost",
+        "20261126": "CatBoost"
+      }
+    },
+    "mini_apartment_g1": {
+      "ranking_by_15fold_mean_mae": [
+        {
+          "algorithm": "Ridge",
+          "mae_mean": 903110.5923,
+          "mae_std": 61066.0785,
+          "mae_cv_pct": 6.76,
+          "r2_mean": 0.4522,
+          "bias_mean": -158140.6274,
+          "wape_mean": 18.2137
+        },
+        {
+          "algorithm": "CatBoost",
+          "mae_mean": 909783.6319,
+          "mae_std": 74648.4911,
+          "mae_cv_pct": 8.21,
+          "r2_mean": 0.4379,
+          "bias_mean": -189589.2542,
+          "wape_mean": 18.3405
+        },
+        {
+          "algorithm": "RandomForest",
+          "mae_mean": 921527.4459,
+          "mae_std": 72556.7389,
+          "mae_cv_pct": 7.87,
+          "r2_mean": 0.4345,
+          "bias_mean": -154854.4128,
+          "wape_mean": 18.5802
+        },
+        {
+          "algorithm": "LightGBM",
+          "mae_mean": 931968.104,
+          "mae_std": 75257.4638,
+          "mae_cv_pct": 8.08,
+          "r2_mean": 0.4191,
+          "bias_mean": -172893.5135,
+          "wape_mean": 18.7904
+        }
+      ],
+      "top1_vs_top2_mae_gap_pct": 0.74,
+      "seed_winners": {
+        "42": "CatBoost",
+        "2025": "Ridge",
+        "2026": "Ridge",
+        "7777": "Ridge",
+        "20261126": "CatBoost"
+      }
+    },
+    "apartment": {
+      "ranking_by_15fold_mean_mae": [
+        {
+          "algorithm": "Ridge",
+          "mae_mean": 2083735.2774,
+          "mae_std": 194671.5552,
+          "mae_cv_pct": 9.34,
+          "r2_mean": 0.552,
+          "bias_mean": -476193.8691,
+          "wape_mean": 23.5185
+        },
+        {
+          "algorithm": "CatBoost",
+          "mae_mean": 2172416.6148,
+          "mae_std": 191343.2464,
+          "mae_cv_pct": 8.81,
+          "r2_mean": 0.5096,
+          "bias_mean": -553779.402,
+          "wape_mean": 24.514
+        },
+        {
+          "algorithm": "LightGBM",
+          "mae_mean": 2216195.586,
+          "mae_std": 195152.8437,
+          "mae_cv_pct": 8.81,
+          "r2_mean": 0.4942,
+          "bias_mean": -440870.7774,
+          "wape_mean": 25.0173
+        },
+        {
+          "algorithm": "RandomForest",
+          "mae_mean": 2263084.4039,
+          "mae_std": 181223.6201,
+          "mae_cv_pct": 8.01,
+          "r2_mean": 0.4747,
+          "bias_mean": -449586.5952,
+          "wape_mean": 25.5476
+        }
+      ],
+      "top1_vs_top2_mae_gap_pct": 4.26,
+      "seed_winners": {
+        "42": "Ridge",
+        "2025": "Ridge",
+        "2026": "Ridge",
+        "7777": "Ridge",
+        "20261126": "Ridge"
+      }
+    },
+    "house": {
+      "ranking_by_15fold_mean_mae": [
+        {
+          "algorithm": "CatBoost",
+          "mae_mean": 4487970.2717,
+          "mae_std": 360068.0322,
+          "mae_cv_pct": 8.02,
+          "r2_mean": 0.215,
+          "bias_mean": -2010665.9069,
+          "wape_mean": 42.1132
+        },
+        {
+          "algorithm": "RandomForest",
+          "mae_mean": 4622616.8783,
+          "mae_std": 353134.4222,
+          "mae_cv_pct": 7.64,
+          "r2_mean": 0.1782,
+          "bias_mean": -2085954.1614,
+          "wape_mean": 43.3804
+        },
+        {
+          "algorithm": "LightGBM",
+          "mae_mean": 4668124.9358,
+          "mae_std": 279493.267,
+          "mae_cv_pct": 5.99,
+          "r2_mean": 0.2109,
+          "bias_mean": -1758554.3737,
+          "wape_mean": 43.8357
+        },
+        {
+          "algorithm": "Ridge",
+          "mae_mean": 9840821.7419,
+          "mae_std": 17014632.6379,
+          "mae_cv_pct": 172.9,
+          "r2_mean": -628.7242,
+          "bias_mean": 3515005.9612,
+          "wape_mean": 93.3959
+        }
+      ],
+      "top1_vs_top2_mae_gap_pct": 3.0,
+      "seed_winners": {
+        "42": "CatBoost",
+        "2025": "CatBoost",
+        "2026": "CatBoost",
+        "7777": "CatBoost",
+        "20261126": "CatBoost"
+      }
+    }
+  }
+}

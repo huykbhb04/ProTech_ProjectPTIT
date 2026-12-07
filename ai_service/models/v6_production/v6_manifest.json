@@ -1,0 +1,46 @@
+{
+  "version": "v6",
+  "contract_version": "v6_foundation_3",
+  "builder_lifecycle_version": "v6_builder_v3_1",
+  "source_run_id": "run_20261127_05",
+  "segments": {
+    "Phòng trọ": {
+      "profile_id": "room",
+      "status": "READY",
+      "algorithm": "CatBoost",
+      "config_id": "cb_d5_lr05_i300_l2_12",
+      "retransformation": "segment_smearing",
+      "artifact": "room_v6.pkl",
+      "metadata": "room_v6.meta.json",
+      "cv_mae_vnd": 703917,
+      "cv_wape_pct": 20.75,
+      "cv_r2": 0.4622,
+      "cv_bias_vnd": -5960
+    },
+    "Căn hộ chung cư": {
+      "profile_id": "apartment",
+      "status": "READY_WITH_TAIL_LIMITATION",
+      "algorithm": "Ridge",
+      "config_id": "ridge_a10",
+      "retransformation": "conditional_smearing",
+      "artifact": "apartment_v6_v6_final.pkl",
+      "metadata": "apartment_v6_v6_final.meta.json",
+      "cv_mae_vnd": 2114722,
+      "cv_wape_pct": 23.88,
+      "cv_r2": 0.5601,
+      "cv_bias_vnd": -6944,
+      "tail_warning_threshold_vnd": 20000000,
+      "tail_warning_message": "Căn hộ chung cư cao cấp (>20 triệu/tháng) có thể bị ước tính thấp hơn thực tế do số lượng mẫu cao cấp còn hạn chế."
+    },
+    "Căn hộ mini": {
+      "profile_id": "mini_apartment_g1",
+      "status": "NOT_READY",
+      "reason": "Phân khúc Căn hộ mini đang trong quá trình kiểm định (chưa có mô hình vượt trội rõ ràng giữa Ridge và CatBoost ở Phase 2.2)."
+    },
+    "Nhà nguyên căn": {
+      "profile_id": "house",
+      "status": "NOT_READY",
+      "reason": "Phân khúc Nhà nguyên căn tạm thời chưa khả dụng do mô hình chưa đạt ngưỡng tin cậy sản xuất (thiếu dữ liệu mặt tiền, số tầng và hiện trạng nhà)."
+    }
+  }
+}

@@ -1,0 +1,141 @@
+{
+  "run_id": "run_20261127_05",
+  "builder_lifecycle_version": "v6_builder_v3_1",
+  "contract_version": "v6_foundation_3",
+  "xgboost_supplementary_status": "UNAVAILABLE (Python 3.11.9 not installed on host; not fabricated)",
+  "segments": {
+    "room": {
+      "decision": "SELECTED_RESEARCH_CANDIDATE",
+      "integration_readiness": true,
+      "algorithm": "CatBoost",
+      "config_id": "cb_d5_lr05_i300_l2_12",
+      "retransformation": "segment_smearing",
+      "mae_vnd_mean": 703917.35,
+      "wape_pct_mean": 20.75,
+      "r2_mean": 0.4622,
+      "bias_vnd_mean": -5960.31,
+      "mae_cv_pct": 3.45,
+      "rationale": "Slightly improves MAE over Phase 2 baseline (703,351 original / 703,917 with segment_smearing vs 704,859), cuts mean bias by 95.7% (-139.6k -> -6.0k), and improves R2 (0.4468 -> 0.4622) and RMSE.",
+      "artifact": {
+        "profile_id": "room",
+        "contract_version": "v6_foundation_3",
+        "builder_lifecycle_version": "v6_builder_v3_1",
+        "feature_fingerprint": "8219de73491fac8c9e9154d54e6777d50d3645387f2c5200e8b8fda0db5db9dc",
+        "algorithm": "CatBoost",
+        "config_id": "cb_d5_lr05_i300_l2_12",
+        "training_configuration": {
+          "depth": 5,
+          "iterations": 300,
+          "l2_leaf_reg": 12,
+          "learning_rate": 0.05
+        },
+        "target_transformation": "log1p",
+        "retransformation_policy": {
+          "mode": "segment_smearing",
+          "segment_smearing_factor": 1.037609
+        },
+        "selection_status": "SELECTED_RESEARCH_CANDIDATE",
+        "research_only": true,
+        "dev_rows": 1009,
+        "artifact_path": "models/candidates/v6_phase2_2/run_20261127_05/room_catboost_v6_phase2_2.pkl"
+      }
+    },
+    "mini_apartment_g1": {
+      "decision": "NO_CLEAR_WINNER",
+      "integration_readiness": false,
+      "best_ridge": {
+        "config_id": "phase2_ridge_baseline",
+        "mae_vnd_mean": 903110.59,
+        "wape_pct_mean": 18.21,
+        "r2_mean": 0.4522
+      },
+      "best_catboost": {
+        "config_id": "phase2_cb_baseline",
+        "mae_vnd_mean": 909783.63,
+        "wape_pct_mean": 18.34,
+        "r2_mean": 0.4379
+      },
+      "rationale": "Gap between Ridge (903.1k) and CatBoost (909.8k) remains 0.74% with overlapping fold variance; tuning did not separate them and XGBoost multi-seed could not run without Python 3.11.9.",
+      "artifact": null
+    },
+    "apartment": {
+      "decision": "SELECTED_WITH_TAIL_LIMITATION",
+      "integration_readiness": true,
+      "integration_conditions": "Must display high-price (>=20M VND) confidence warning; Ridge alpha=10 + conditional_smearing reduces 12-20M and >=15M bias but >20M remains severely underpredicted.",
+      "algorithm": "Ridge",
+      "config_id": "ridge_a10",
+      "retransformation": "conditional_smearing",
+      "mae_vnd_mean": 2114722.16,
+      "wape_pct_mean": 23.88,
+      "r2_mean": 0.5601,
+      "bias_vnd_mean": -6943.69,
+      "high_price_tail_15m_mae": 5824441.19,
+      "high_price_tail_15m_underpred_pct": 84.46,
+      "rationale": "Ridge alpha=10 improves MAE vs alpha=30 (2,074,692 vs 2,083,735). Conditional smearing cuts overall bias to -6,944 VND and reduces >=15M tail MAE from 6.41M to 5.82M (underpred 89.4% -> 84.5%), though >20M tail still has 93.0% underpred.",
+      "artifact": {
+        "profile_id": "apartment",
+        "contract_version": "v6_foundation_3",
+        "builder_lifecycle_version": "v6_builder_v3_1",
+        "feature_fingerprint": "f2f84262d98dfcc6e9eb620649bd38bf4ed77b7c943e2a4f949139339664ea5b",
+        "algorithm": "Ridge",
+        "config_id": "ridge_a10",
+        "training_configuration": {
+          "alpha": 10.0
+        },
+        "target_transformation": "log1p",
+        "retransformation_policy": {
+          "mode": "conditional_smearing",
+          "segment_smearing_factor": 1.0501,
+          "quantile_edges_log1p": [
+            15.688363,
+            16.049183
+          ],
+          "bin_factors": {
+            "0": 1.052249,
+            "1": 1.01864,
+            "2": 1.079412
+          }
+        },
+        "selection_status": "SELECTED_WITH_TAIL_LIMITATION",
+        "research_only": true,
+        "dev_rows": 495,
+        "artifact_path": "models/candidates/v6_phase2_2/run_20261127_05/apartment_ridge_v6_phase2_2.pkl"
+      }
+    },
+    "house": {
+      "decision": "TENTATIVE_NOT_READY_FOR_INTEGRATION",
+      "integration_readiness": false,
+      "algorithm": "CatBoost",
+      "config_id": "phase2_cb_baseline",
+      "retransformation": "original_expm1",
+      "mae_vnd_mean": 4487970.27,
+      "wape_pct_mean": 42.11,
+      "r2_mean": 0.215,
+      "bias_vnd_mean": -2010665.91,
+      "rationale": "Ridge excluded due to catastrophic instability (CV=172.9%). CatBoost tuning did not beat Phase 2 baseline MAE. Segment smearing reduces bias (-2.01M -> -217k) but worsens MAE (+4.3%) and pushes overprediction to 65.5%. Missing physical features (frontage, floors, renovation) limit R2 to ~0.22.",
+      "artifact": {
+        "profile_id": "house",
+        "contract_version": "v6_foundation_3",
+        "builder_lifecycle_version": "v6_builder_v3_1",
+        "feature_fingerprint": "c8a6997aeec1fbab34395e24829d7c4162472c1aa0eff9a77183e332204a0a83",
+        "algorithm": "CatBoost",
+        "config_id": "phase2_cb_baseline",
+        "training_configuration": {
+          "depth": 6,
+          "iterations": 220,
+          "l2_leaf_reg": 6,
+          "learning_rate": 0.05
+        },
+        "target_transformation": "log1p",
+        "retransformation_policy": {
+          "mode": "original_expm1",
+          "segment_smearing_factor": 1.19386
+        },
+        "selection_status": "TENTATIVE_NOT_READY_FOR_INTEGRATION",
+        "research_only": true,
+        "dev_rows": 651,
+        "artifact_path": "models/candidates/v6_phase2_2/run_20261127_05/house_catboost_v6_phase2_2.pkl"
+      }
+    }
+  }
+}

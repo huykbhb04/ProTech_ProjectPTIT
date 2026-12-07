@@ -5,6 +5,8 @@ import { getBuilding, getRooms, createRoom, updateRoom, deleteRoom, getRoomDetai
 import propertyService from '../../services/propertyService';
 import listingService from '../../services/listingService';
 import aiService from '../../services/aiService';
+import AiPriceSuggestionWidget from '../../components/ai/AiPriceSuggestionWidget';
+import { extractFromDescription } from '../../utils/descriptionExtractor';
 import {
     Building2,
     MapPin,
@@ -169,20 +171,21 @@ const AIAmenityVerifier = ({ amenityId, onVerified }) => {
 };
 
 
-const RoomListingTab = ({ room }) => {
+const RoomListingTab = ({ room, building }) => {
+    const navigate = useNavigate();
     const [listing, setListing] = useState(null);
     const [loading, setLoading] = useState(true);
     const [isEditing, setIsEditing] = useState(false);
     const [isGeneratingAI, setIsGeneratingAI] = useState(false);
     const [formData, setFormData] = useState({
-        title: `Phòng ${room.room_number} tại ${room.building_name || 'Tòa nhà'}`,
+        title: `Phòng ${room.room_number} tại ${building?.name || room.building_name || 'Tòa nhà'}`,
         description: room.description || '',
-        rent_price: room.base_price,
-        deposit_amount: room.base_price,
-        electricity_price: room.electricity_price || 0,
-        water_price: room.water_price || 0,
-        service_price: room.service_price || 0,
-        amenities: typeof room.amenities === 'string' ? JSON.parse(room.amenities) : (room.amenities || {})
+        rent_price: Number(room.base_price || 0),
+        deposit_amount: Number(room.base_price || 0),
+        electricity_price: Number(room.electricity_price || 3500),
+        water_price: Number(room.water_price || 30000),
+        service_price: Number(room.service_price || 0),
+        amenities: typeof room.amenities === 'string' ? JSON.parse(room.amenities || '{}') : (room.amenities || {})
     });
 
     useEffect(() => {
@@ -194,12 +197,12 @@ const RoomListingTab = ({ room }) => {
                     setFormData({
                         title: data.title,
                         description: data.description,
-                        rent_price: data.rent_price,
-                        deposit_amount: data.deposit_amount,
-                        electricity_price: data.electricity_price || 0,
-                        water_price: data.water_price || 0,
-                        service_price: data.service_price || 0,
-                        amenities: typeof data.amenities === 'string' ? JSON.parse(data.amenities) : (data.amenities || {})
+                        rent_price: Number(data.rent_price || room.base_price || 0),
+                        deposit_amount: Number(data.deposit_amount || room.base_price || 0),
+                        electricity_price: Number(data.electricity_price || room.electricity_price || 3500),
+                        water_price: Number(data.water_price || room.water_price || 30000),
+                        service_price: Number(data.service_price || room.service_price || 0),
+                        amenities: typeof data.amenities === 'string' ? JSON.parse(data.amenities || '{}') : (data.amenities || {})
                     });
                 }
             } catch (err) {
@@ -287,12 +290,20 @@ const RoomListingTab = ({ room }) => {
                     <Globe size={48} className="text-gray-300 mb-4" />
                     <h3 className="text-lg font-bold text-gray-800">Phòng này chưa được đăng tin</h3>
                     <p className="text-sm text-gray-500 max-w-xs mt-2 mb-6">Đăng tin để người dùng có thể tìm thấy và thuê phòng này trên ứng dụng.</p>
-                    <button
-                        onClick={() => setIsEditing(true)}
-                        className="bg-indigo-600 text-white px-6 py-3 rounded-xl font-bold text-sm shadow-lg hover:bg-indigo-700 transition"
-                    >
-                        Tạo tin đăng ngay
-                    </button>
+                    <div className="flex flex-wrap gap-3 justify-center">
+                        <button
+                            onClick={() => setIsEditing(true)}
+                            className="bg-indigo-600 text-white px-6 py-3 rounded-xl font-bold text-sm shadow-lg hover:bg-indigo-700 transition"
+                        >
+                            Tạo tin đăng tại đây
+                        </button>
+                        <button
+                            onClick={() => navigate(`/landlord/listings/create/${room.room_id}`)}
+                            className="bg-emerald-600 text-white px-6 py-3 rounded-xl font-bold text-sm shadow-lg hover:bg-emerald-700 transition flex items-center gap-2"
+                        >
+                            <Plus size={16} /> Mở trang đăng tin đầy đủ
+                        </button>
+                    </div>
                 </div>
             ) : isEditing ? (
                 <form onSubmit={handleSubmit} className="bg-white p-6 rounded-2xl border shadow-sm space-y-4">
@@ -336,6 +347,51 @@ const RoomListingTab = ({ room }) => {
                             )}
                         </div>
                     </div>
+
+                    {/* Widget Gợi ý giá thuê thông minh từ dữ liệu phòng trên web */}
+                    <AiPriceSuggestionWidget
+                        initialData={{
+                            address_full: building?.address_full || building?.address || room.address_full || room.address,
+                            address: building?.address_full || building?.address || room.address_full || room.address,
+                            district: building?.district || room.district,
+                            ward: building?.ward || room.ward,
+                            area: room.area,
+                            area_m2: room.area,
+                            floor: room.floor,
+                            bedrooms: room.bedrooms,
+                            bathrooms: room.bathrooms,
+                            max_occupants: room.max_occupants,
+                            has_ac: room.has_ac,
+                            has_water_heater: room.has_water_heater,
+                            has_parking: room.has_parking,
+                            has_wifi: room.has_wifi,
+                            has_balcony: room.has_balcony,
+                            has_private_bathroom: room.has_private_bathroom,
+                            has_elevator: building?.has_elevator || room.has_elevator,
+                            has_fingerprint: room.has_fingerprint,
+                            has_loft: room.has_loft,
+                            free_hours: room.free_hours,
+                            has_washing_machine: room.has_washing_machine,
+                            has_fridge: room.has_fridge,
+                            alley_type: room.alley_type,
+                            amenities: formData.amenities || room.amenities,
+                            room_type: building?.type || room.building_type || room.type || 'Phòng trọ',
+                            building_type: building?.type || room.building_type || room.type,
+                            building_name: building?.name || room.building_name,
+                            room_number: room.room_number,
+                            title: formData.title,
+                            description: formData.description || room.description,
+                        }}
+                        currentPrice={formData.rent_price}
+                        onApplyPrice={(suggestedPrice) => {
+                            setFormData(prev => ({
+                                ...prev,
+                                rent_price: suggestedPrice,
+                                deposit_amount: prev.deposit_amount === prev.rent_price ? suggestedPrice : prev.deposit_amount
+                            }));
+                        }}
+                    />
+
                     <div className="grid grid-cols-2 gap-4">
                         <div>
                             <label className="block text-xs font-black text-gray-400 uppercase tracking-widest mb-2">Giá thuê (VNĐ)</label>
@@ -496,7 +552,7 @@ const RoomListingTab = ({ room }) => {
     );
 };
 
-const RoomCard = ({ room, onClick }) => {
+const RoomCard = ({ room, onClick, onPostListing }) => {
     const statusColors = {
         'available': 'bg-green-100 text-green-700 border-green-200',
         'occupied': 'bg-red-100 text-red-700 border-red-200',
@@ -505,63 +561,151 @@ const RoomCard = ({ room, onClick }) => {
     };
 
     return (
-        <div onClick={onClick} className="glass p-4 rounded-xl card-hover relative border border-white/50 cursor-pointer">
-            <div className="flex justify-between items-start mb-2">
-                <div className="bg-indigo-100 text-indigo-700 font-bold px-2 py-1 rounded text-sm">
-                    P.{room.room_number}
+        <div onClick={onClick} className="glass p-4 rounded-xl card-hover relative border border-white/50 cursor-pointer flex flex-col justify-between">
+            <div>
+                <div className="flex justify-between items-start mb-2">
+                    <div className="bg-indigo-100 text-indigo-700 font-bold px-2 py-1 rounded text-sm">
+                        P.{room.room_number}
+                    </div>
+                    <div className={`text-xs font-semibold px-2 py-1 rounded-full border ${statusColors[room.status] || 'bg-gray-100'}`}>
+                        {room.status === 'available' ? 'Trống' :
+                            room.status === 'occupied' ? 'Đã thuê' : room.status}
+                    </div>
                 </div>
-                <div className={`text-xs font-semibold px-2 py-1 rounded-full border ${statusColors[room.status] || 'bg-gray-100'}`}>
-                    {room.status === 'available' ? 'Trống' :
-                        room.status === 'occupied' ? 'Đã thuê' : room.status}
+
+                <div className="space-y-1 text-sm text-gray-600 mb-2">
+                    <p>Tầng: {room.floor}</p>
+                    <p>Diện tích: {room.area}m²</p>
+                    <p className="font-bold text-indigo-600">
+                        {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(room.base_price)}
+                    </p>
                 </div>
             </div>
 
-            <div className="space-y-1 text-sm text-gray-600 mb-3">
-                <p>Tầng: {room.floor}</p>
-                <p>Diện tích: {room.area}m²</p>
-                <p className="font-bold text-indigo-600">
-                    {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(room.base_price)}
-                </p>
-            </div>
+            {room.status === 'available' && onPostListing && (
+                <button
+                    type="button"
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        onPostListing(room);
+                    }}
+                    className="w-full mt-2 py-1.5 px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 shadow-sm transition-all active:scale-95"
+                    title="Đăng tin cho phòng này"
+                >
+                    <Plus size={13} /> Đăng tin phòng
+                </button>
+            )}
         </div>
     );
-}
+};
 
 const RoomDetailModal = ({ room, onClose, onUpdate }) => {
+    const navigate = useNavigate();
     const dispatch = useDispatch();
-    const { currentRoomDetails } = useSelector((state) => state.properties);
+    const { currentRoomDetails, currentBuilding } = useSelector((state) => state.properties);
     const [activeTab, setActiveTab] = useState('overview'); // overview, tenant, assets, images
 
     useEffect(() => {
         dispatch(getRoomDetails(room.room_id));
     }, [dispatch, room.room_id]);
 
-    const [images, setImages] = useState(() => {
+    const parsedRoomAmenities = (() => {
+        try {
+            if (typeof room.amenities === 'string') return JSON.parse(room.amenities);
+            if (typeof room.amenities === 'object' && room.amenities !== null) return room.amenities;
+        } catch (e) {}
+        return {};
+    })();
+
+    const parsedRoomImages = (() => {
         try {
             if (Array.isArray(room.images)) return room.images;
             if (typeof room.images === 'string') return JSON.parse(room.images);
-            return [];
-        } catch (e) {
-            console.error("Error parsing images:", e);
-            return [];
-        }
-    });
+        } catch (e) {}
+        return [];
+    })();
+
+    const [images, setImages] = useState(parsedRoomImages);
     const [newImageUrl, setNewImageUrl] = useState('');
     const [isUploading, setIsUploading] = useState(false);
     const [showUrlInput, setShowUrlInput] = useState(false);
     const [isEditing, setIsEditing] = useState(false);
     const [editForm, setEditForm] = useState({
-        roomNumber: room.room_number,
-        floor: room.floor,
-        area: room.area,
-        basePrice: room.base_price,
+        roomNumber: room.room_number || '',
+        floor: room.floor || 1,
+        area: room.area || 20,
+        basePrice: room.base_price || 0,
         electricityPrice: room.electricity_price || 0,
         waterPrice: room.water_price || 0,
         servicePrice: room.service_price || 0,
         description: room.description || '',
-        images: Array.isArray(room.images) ? room.images : (typeof room.images === 'string' ? JSON.parse(room.images) : []),
-        amenities: typeof room.amenities === 'string' ? JSON.parse(room.amenities) : (room.amenities || {})
+        images: parsedRoomImages,
+        amenities: parsedRoomAmenities,
+        has_ac: room.has_ac !== undefined && room.has_ac !== null ? (room.has_ac ? 1 : 0) : (parsedRoomAmenities?.air_conditioner ? 1 : 0),
+        has_water_heater: room.has_water_heater !== undefined && room.has_water_heater !== null ? (room.has_water_heater ? 1 : 0) : (parsedRoomAmenities?.water_heater ? 1 : 0),
+        has_parking: room.has_parking !== undefined && room.has_parking !== null ? (room.has_parking ? 1 : 0) : (parsedRoomAmenities?.parking ? 1 : 0),
+        has_wifi: room.has_wifi !== undefined && room.has_wifi !== null ? (room.has_wifi ? 1 : 0) : (parsedRoomAmenities?.wifi ? 1 : 0),
+        has_balcony: room.has_balcony !== undefined && room.has_balcony !== null ? (room.has_balcony ? 1 : 0) : 0,
+        has_private_bathroom: room.has_private_bathroom !== undefined && room.has_private_bathroom !== null ? (room.has_private_bathroom ? 1 : 0) : 0,
+        has_elevator: room.has_elevator !== undefined && room.has_elevator !== null ? (room.has_elevator ? 1 : 0) : (currentBuilding?.has_elevator ? 1 : 0),
+        has_fingerprint: room.has_fingerprint ? 1 : 0,
+        has_loft: room.has_loft ? 1 : 0,
+        free_hours: room.free_hours ? 1 : 0,
+        has_washing_machine: room.has_washing_machine ? 1 : (parsedRoomAmenities?.washing_machine ? 1 : 0),
+        has_fridge: room.has_fridge ? 1 : (parsedRoomAmenities?.fridge ? 1 : 0),
+        alley_type: room.alley_type || 'unknown',
+        bedrooms: room.bedrooms ?? '',
+        bathrooms: room.bathrooms ?? '',
+        max_occupants: room.max_occupants ?? '',
+        furniture_level: room.furniture_level || 'Nội thất cơ bản'
     });
+
+    useEffect(() => {
+        if (currentRoomDetails && currentRoomDetails.room_id === room.room_id && !isEditing) {
+            const curAmenities = (() => {
+                try {
+                    if (typeof currentRoomDetails.amenities === 'string') return JSON.parse(currentRoomDetails.amenities);
+                    if (typeof currentRoomDetails.amenities === 'object' && currentRoomDetails.amenities !== null) return currentRoomDetails.amenities;
+                } catch (e) {}
+                return {};
+            })();
+            const curImages = (() => {
+                try {
+                    if (Array.isArray(currentRoomDetails.images)) return currentRoomDetails.images;
+                    if (typeof currentRoomDetails.images === 'string') return JSON.parse(currentRoomDetails.images);
+                } catch (e) {}
+                return [];
+            })();
+
+            setEditForm(prev => ({
+                ...prev,
+                roomNumber: currentRoomDetails.room_number ?? prev.roomNumber,
+                floor: currentRoomDetails.floor ?? prev.floor,
+                area: currentRoomDetails.area ?? prev.area,
+                basePrice: currentRoomDetails.base_price ?? prev.basePrice,
+                electricityPrice: currentRoomDetails.electricity_price ?? prev.electricityPrice,
+                waterPrice: currentRoomDetails.water_price ?? prev.waterPrice,
+                servicePrice: currentRoomDetails.service_price ?? prev.servicePrice,
+                description: currentRoomDetails.description ?? prev.description,
+                images: curImages.length ? curImages : prev.images,
+                amenities: Object.keys(curAmenities).length ? curAmenities : prev.amenities,
+                has_ac: currentRoomDetails.has_ac !== undefined && currentRoomDetails.has_ac !== null ? (currentRoomDetails.has_ac ? 1 : 0) : prev.has_ac,
+                has_water_heater: currentRoomDetails.has_water_heater !== undefined && currentRoomDetails.has_water_heater !== null ? (currentRoomDetails.has_water_heater ? 1 : 0) : prev.has_water_heater,
+                has_parking: currentRoomDetails.has_parking !== undefined && currentRoomDetails.has_parking !== null ? (currentRoomDetails.has_parking ? 1 : 0) : prev.has_parking,
+                has_wifi: currentRoomDetails.has_wifi !== undefined && currentRoomDetails.has_wifi !== null ? (currentRoomDetails.has_wifi ? 1 : 0) : prev.has_wifi,
+                has_balcony: currentRoomDetails.has_balcony !== undefined && currentRoomDetails.has_balcony !== null ? (currentRoomDetails.has_balcony ? 1 : 0) : prev.has_balcony,
+                has_private_bathroom: currentRoomDetails.has_private_bathroom !== undefined && currentRoomDetails.has_private_bathroom !== null ? (currentRoomDetails.has_private_bathroom ? 1 : 0) : prev.has_private_bathroom,
+                has_elevator: currentRoomDetails.has_elevator !== undefined && currentRoomDetails.has_elevator !== null ? (currentRoomDetails.has_elevator ? 1 : 0) : (currentBuilding?.has_elevator ? 1 : prev.has_elevator),
+                bedrooms: currentRoomDetails.bedrooms ?? prev.bedrooms,
+                bathrooms: currentRoomDetails.bathrooms ?? prev.bathrooms,
+                max_occupants: currentRoomDetails.max_occupants ?? prev.max_occupants,
+                furniture_level: currentRoomDetails.furniture_level || prev.furniture_level
+            }));
+            if (curImages.length) {
+                setImages(curImages);
+            }
+        }
+    }, [currentRoomDetails, room.room_id, isEditing]);
 
     const handleSaveEdit = async () => {
         if (editForm.electricityPrice <= 0) {
@@ -709,6 +853,14 @@ const RoomDetailModal = ({ room, onClose, onUpdate }) => {
                                 <FileText size={16} /> Chỉnh sửa
                             </button>
                         )}
+                        {room.status === 'available' && !isEditing && (
+                            <button
+                                onClick={() => navigate(`/landlord/listings/create/${room.room_id}`)}
+                                className="flex items-center gap-1.5 px-4 py-2.5 bg-emerald-600 text-white rounded-2xl text-xs font-black uppercase tracking-widest hover:bg-emerald-700 transition-all shadow-md shadow-emerald-100 active:scale-95"
+                            >
+                                <Plus size={16} /> Đăng tin phòng
+                            </button>
+                        )}
                         {room.status !== 'occupied' && !isEditing && (
                             <button
                                 onClick={handleDeleteRoom}
@@ -749,6 +901,49 @@ const RoomDetailModal = ({ room, onClose, onUpdate }) => {
                             <div className="grid md:grid-cols-2 gap-6">
                                 <div className="bg-white p-6 rounded-xl border shadow-sm">
                                     <h3 className="font-bold text-gray-800 mb-4 flex items-center"><Building2 size={18} className="mr-2 text-indigo-600" /> Thông tin phòng</h3>
+                                    {isEditing && (
+                                        <div className="mb-4">
+                                            <AiPriceSuggestionWidget
+                                                initialData={{
+                                                    address_full: currentRoomDetails?.address_full || currentBuilding?.address_full || room.address_full || room.address || currentBuilding?.address,
+                                                    address: currentRoomDetails?.address_full || currentBuilding?.address_full || room.address_full || room.address || currentBuilding?.address,
+                                                    district: currentBuilding?.district || currentRoomDetails?.district || room.district || 'Cầu Giấy',
+                                                    ward: currentBuilding?.ward || currentRoomDetails?.ward || room.ward,
+                                                    room_type: currentBuilding?.type || currentRoomDetails?.building_type || currentRoomDetails?.type || room.building_type || room.type || 'Phòng trọ',
+                                                    area: editForm.area,
+                                                    area_m2: editForm.area,
+                                                    floor: editForm.floor,
+                                                    bedrooms: editForm.bedrooms,
+                                                    bathrooms: editForm.bathrooms,
+                                                    max_occupants: editForm.max_occupants,
+                                                    furniture_level: editForm.furniture_level,
+                                                    has_ac: editForm.has_ac,
+                                                    has_water_heater: editForm.has_water_heater,
+                                                    has_parking: editForm.has_parking,
+                                                    has_wifi: editForm.has_wifi,
+                                                    has_balcony: editForm.has_balcony,
+                                                    has_private_bathroom: editForm.has_private_bathroom,
+                                                    has_elevator: editForm.has_elevator !== undefined ? editForm.has_elevator : currentBuilding?.has_elevator,
+                                                    has_fingerprint: editForm.has_fingerprint,
+                                                    has_loft: editForm.has_loft,
+                                                    free_hours: editForm.free_hours,
+                                                    has_washing_machine: editForm.has_washing_machine,
+                                                    has_fridge: editForm.has_fridge,
+                                                    alley_type: editForm.alley_type,
+                                                    amenities: editForm.amenities,
+                                                    title: room.room_number ? `Phòng ${room.room_number}` : '',
+                                                    description: editForm.description || room.description,
+                                                }}
+                                                currentPrice={editForm.basePrice}
+                                                onApplyPrice={(suggestedPrice) => {
+                                                    setEditForm(prev => ({ ...prev, basePrice: suggestedPrice }));
+                                                }}
+                                                onFeaturesChange={(key, val) => {
+                                                    setEditForm(prev => ({ ...prev, [key]: val }));
+                                                }}
+                                            />
+                                        </div>
+                                    )}
                                     <div className="space-y-3 text-sm">
                                         <div className="flex justify-between py-2 border-b border-gray-100">
                                             <span className="text-gray-500">Giá thuê niêm yết</span>
@@ -842,6 +1037,176 @@ const RoomDetailModal = ({ room, onClose, onUpdate }) => {
                                             ) : (
                                                 <span className="font-medium">{new Intl.NumberFormat('vi-VN').format(room.service_price || 0)} đ/tháng</span>
                                             )}
+                                        </div>
+
+                                        {/* Đặc điểm nổi bật của phòng */}
+                                        <div className="pt-3 border-t border-gray-100">
+                                            <label className="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-2">Đặc điểm nổi bật của phòng</label>
+                                            <div className="flex flex-wrap gap-1.5 text-xs">
+                                                <button
+                                                    type="button"
+                                                    disabled={!isEditing}
+                                                    onClick={() => isEditing && setEditForm(prev => ({ ...prev, has_ac: prev.has_ac ? 0 : 1 }))}
+                                                    className={`px-2.5 py-1 rounded-lg font-bold border transition flex items-center gap-1 ${
+                                                        (isEditing ? editForm.has_ac : room.has_ac)
+                                                            ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                                                            : 'bg-white text-slate-500 border-slate-200'
+                                                    } ${!isEditing ? 'cursor-default' : 'hover:border-blue-400'}`}
+                                                >
+                                                    ❄️ Có điều hòa
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    disabled={!isEditing}
+                                                    onClick={() => isEditing && setEditForm(prev => ({ ...prev, has_private_bathroom: prev.has_private_bathroom ? 0 : 1 }))}
+                                                    className={`px-2.5 py-1 rounded-lg font-bold border transition flex items-center gap-1 ${
+                                                        (isEditing ? editForm.has_private_bathroom : room.has_private_bathroom)
+                                                            ? 'bg-cyan-600 text-white border-cyan-600 shadow-xs'
+                                                            : 'bg-white text-slate-500 border-slate-200'
+                                                    } ${!isEditing ? 'cursor-default' : 'hover:border-cyan-400'}`}
+                                                >
+                                                    🚿 WC riêng
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    disabled={!isEditing}
+                                                    onClick={() => isEditing && setEditForm(prev => ({ ...prev, has_balcony: prev.has_balcony ? 0 : 1 }))}
+                                                    className={`px-2.5 py-1 rounded-lg font-bold border transition flex items-center gap-1 ${
+                                                        (isEditing ? editForm.has_balcony : room.has_balcony)
+                                                            ? 'bg-teal-600 text-white border-teal-600 shadow-xs'
+                                                            : 'bg-white text-slate-500 border-slate-200'
+                                                    } ${!isEditing ? 'cursor-default' : 'hover:border-teal-400'}`}
+                                                >
+                                                    🌿 Ban công
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    disabled={!isEditing}
+                                                    onClick={() => isEditing && setEditForm(prev => ({ ...prev, has_water_heater: prev.has_water_heater ? 0 : 1 }))}
+                                                    className={`px-2.5 py-1 rounded-lg font-bold border transition flex items-center gap-1 ${
+                                                        (isEditing ? editForm.has_water_heater : room.has_water_heater)
+                                                            ? 'bg-amber-600 text-white border-amber-600 shadow-xs'
+                                                            : 'bg-white text-slate-500 border-slate-200'
+                                                    } ${!isEditing ? 'cursor-default' : 'hover:border-amber-400'}`}
+                                                >
+                                                    🔥 Nóng lạnh
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    disabled={!isEditing}
+                                                    onClick={() => isEditing && setEditForm(prev => ({ ...prev, has_parking: prev.has_parking ? 0 : 1 }))}
+                                                    className={`px-2.5 py-1 rounded-lg font-bold border transition flex items-center gap-1 ${
+                                                        (isEditing ? editForm.has_parking : room.has_parking)
+                                                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                                                            : 'bg-white text-slate-500 border-slate-200'
+                                                    } ${!isEditing ? 'cursor-default' : 'hover:border-emerald-400'}`}
+                                                >
+                                                    🛵 Chỗ để xe
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    disabled={!isEditing}
+                                                    onClick={() => isEditing && setEditForm(prev => ({ ...prev, has_wifi: prev.has_wifi ? 0 : 1 }))}
+                                                    className={`px-2.5 py-1 rounded-lg font-bold border transition flex items-center gap-1 ${
+                                                        (isEditing ? editForm.has_wifi : room.has_wifi)
+                                                            ? 'bg-purple-600 text-white border-purple-600 shadow-xs'
+                                                            : 'bg-white text-slate-500 border-slate-200'
+                                                    } ${!isEditing ? 'cursor-default' : 'hover:border-purple-400'}`}
+                                                >
+                                                    📶 Wifi
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    disabled={!isEditing}
+                                                    onClick={() => isEditing && setEditForm(prev => ({ ...prev, has_elevator: prev.has_elevator ? 0 : 1 }))}
+                                                    className={`px-2.5 py-1 rounded-lg font-bold border transition flex items-center gap-1 ${
+                                                        (isEditing ? (editForm.has_elevator !== undefined ? editForm.has_elevator : currentBuilding?.has_elevator) : (room.has_elevator ?? currentBuilding?.has_elevator))
+                                                            ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                                                            : 'bg-white text-slate-500 border-slate-200'
+                                                    } ${!isEditing ? 'cursor-default' : 'hover:border-indigo-400'}`}
+                                                >
+                                                    🛗 Thang máy
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    disabled={!isEditing}
+                                                    onClick={() => isEditing && setEditForm(prev => ({ ...prev, has_fingerprint: prev.has_fingerprint ? 0 : 1 }))}
+                                                    className={`px-2.5 py-1 rounded-lg font-bold border transition flex items-center gap-1 ${
+                                                        (isEditing ? editForm.has_fingerprint : room.has_fingerprint)
+                                                            ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
+                                                            : 'bg-white text-slate-500 border-slate-200'
+                                                    } ${!isEditing ? 'cursor-default' : 'hover:border-rose-400'}`}
+                                                >
+                                                    🔐 Khóa vân tay
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    disabled={!isEditing}
+                                                    onClick={() => isEditing && setEditForm(prev => ({ ...prev, has_loft: prev.has_loft ? 0 : 1 }))}
+                                                    className={`px-2.5 py-1 rounded-lg font-bold border transition flex items-center gap-1 ${
+                                                        (isEditing ? editForm.has_loft : room.has_loft)
+                                                            ? 'bg-orange-600 text-white border-orange-600 shadow-xs'
+                                                            : 'bg-white text-slate-500 border-slate-200'
+                                                    } ${!isEditing ? 'cursor-default' : 'hover:border-orange-400'}`}
+                                                >
+                                                    🪜 Gác xép
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    disabled={!isEditing}
+                                                    onClick={() => isEditing && setEditForm(prev => ({ ...prev, free_hours: prev.free_hours ? 0 : 1 }))}
+                                                    className={`px-2.5 py-1 rounded-lg font-bold border transition flex items-center gap-1 ${
+                                                        (isEditing ? editForm.free_hours : room.free_hours)
+                                                            ? 'bg-sky-600 text-white border-sky-600 shadow-xs'
+                                                            : 'bg-white text-slate-500 border-slate-200'
+                                                    } ${!isEditing ? 'cursor-default' : 'hover:border-sky-400'}`}
+                                                >
+                                                    🕒 Giờ tự do
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    disabled={!isEditing}
+                                                    onClick={() => isEditing && setEditForm(prev => ({ ...prev, has_washing_machine: prev.has_washing_machine ? 0 : 1 }))}
+                                                    className={`px-2.5 py-1 rounded-lg font-bold border transition flex items-center gap-1 ${
+                                                        (isEditing ? editForm.has_washing_machine : room.has_washing_machine)
+                                                            ? 'bg-teal-700 text-white border-teal-700 shadow-xs'
+                                                            : 'bg-white text-slate-500 border-slate-200'
+                                                    } ${!isEditing ? 'cursor-default' : 'hover:border-teal-500'}`}
+                                                >
+                                                    🧺 Máy giặt
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    disabled={!isEditing}
+                                                    onClick={() => isEditing && setEditForm(prev => ({ ...prev, has_fridge: prev.has_fridge ? 0 : 1 }))}
+                                                    className={`px-2.5 py-1 rounded-lg font-bold border transition flex items-center gap-1 ${
+                                                        (isEditing ? editForm.has_fridge : room.has_fridge)
+                                                            ? 'bg-slate-700 text-white border-slate-700 shadow-xs'
+                                                            : 'bg-white text-slate-500 border-slate-200'
+                                                    } ${!isEditing ? 'cursor-default' : 'hover:border-slate-500'}`}
+                                                >
+                                                    🧊 Tủ lạnh
+                                                </button>
+                                            </div>
+                                            <div className="mt-3 flex items-center justify-between text-xs">
+                                                <span className="text-gray-500 font-medium">Vị trí ngõ / đường</span>
+                                                {isEditing ? (
+                                                    <select
+                                                        value={editForm.alley_type || 'unknown'}
+                                                        onChange={(e) => setEditForm(prev => ({ ...prev, alley_type: e.target.value }))}
+                                                        className="border border-indigo-200 rounded px-2 py-1 text-xs font-medium bg-white outline-none"
+                                                    >
+                                                        <option value="unknown">Chưa rõ</option>
+                                                        <option value="mat_pho">Mặt phố / Mặt đường</option>
+                                                        <option value="ngo_o_to">Ngõ ô tô</option>
+                                                        <option value="ngo_xe_may">Ngõ xe máy</option>
+                                                    </select>
+                                                ) : (
+                                                    <span className="font-medium text-gray-700">
+                                                        {({ mat_pho: 'Mặt phố / Mặt đường', ngo_o_to: 'Ngõ ô tô', ngo_xe_may: 'Ngõ xe máy', unknown: 'Chưa rõ' })[room.alley_type || 'unknown']}
+                                                    </span>
+                                                )}
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -1014,7 +1379,7 @@ const RoomDetailModal = ({ room, onClose, onUpdate }) => {
                     )}
 
                     {activeTab === 'listing' && (
-                        <RoomListingTab room={room} />
+                        <RoomListingTab room={details} building={currentBuilding} />
                     )}
 
                     {activeTab === 'tenant' && details.contract && (
@@ -1335,10 +1700,23 @@ const BuildingDetail = () => {
         waterPrice: 15000,     // Mặc định 15k
         servicePrice: 100000,   // Mặc định 100k
         description: '',
+        bedrooms: '',
+        bathrooms: '',
+        max_occupants: '',
+        furniture_level: 'Nội thất cơ bản',
+        has_ac: 0,
+        has_water_heater: 0,
+        has_parking: 0,
+        has_wifi: 0,
+        has_balcony: 0,
+        has_private_bathroom: 0,
         selectedAmenities: [], // IDs of selected amenities
         amenities: {}, // Structured details
         images: []
     });
+
+    const [extractedDescData, setExtractedDescData] = useState({});
+    const [showMoreRoomSpecs, setShowMoreRoomSpecs] = useState(false);
 
     const toggleAmenitySelection = (id) => {
         setNewRoom(prev => {
@@ -1433,7 +1811,15 @@ const BuildingDetail = () => {
             await dispatch(createRoom({ ...newRoom, buildingId: id }));
             dispatch(getRooms(id));
             setShowAddRoom(false);
-            setNewRoom({ roomNumber: '', floor: 1, area: 20, basePrice: 3000000, electricityPrice: 3500, waterPrice: 15000, servicePrice: 100000, description: '', selectedAmenities: [], amenities: {}, images: [] });
+            setNewRoom({
+                roomNumber: '', floor: 1, area: 20, basePrice: 3000000,
+                electricityPrice: 3500, waterPrice: 15000, servicePrice: 100000,
+                description: '', bedrooms: '', bathrooms: '', max_occupants: '',
+                furniture_level: 'Nội thất cơ bản', has_ac: 0, has_water_heater: 0,
+                has_parking: 0, has_wifi: 0, has_balcony: 0, has_private_bathroom: 0,
+                selectedAmenities: [], amenities: {}, images: []
+            });
+            setExtractedDescData({});
         } catch (err) {
             alert('Lỗi tạo phòng');
         } finally {
@@ -1461,9 +1847,29 @@ const BuildingDetail = () => {
                         <Building2 size={32} />
                     </div>
                     <div>
-                        <h1 className="text-3xl font-bold text-gray-900">{currentBuilding.name}</h1>
-                        <p className="text-gray-500 flex items-center mt-1">
-                            <MapPin size={16} className="mr-1" /> {currentBuilding.address}
+                        <div className="flex flex-wrap items-center gap-2">
+                            <h1 className="text-2xl md:text-3xl font-bold text-gray-900">{currentBuilding.name}</h1>
+                            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                {currentBuilding.type || 'Phòng trọ'}
+                            </span>
+                            {Boolean(currentBuilding.has_elevator) ? (
+                                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                    🛗 Có thang máy
+                                </span>
+                            ) : (
+                                <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200">
+                                    🚶 Thang bộ
+                                </span>
+                            )}
+                            <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">
+                                🏢 {currentBuilding.total_floors || 1} tầng
+                            </span>
+                        </div>
+                        <p className="text-gray-500 flex items-center mt-1.5 text-sm">
+                            <MapPin size={16} className="mr-1 text-emerald-600 shrink-0" />
+                            {currentBuilding.ward && currentBuilding.district 
+                                ? <><span className="font-semibold text-slate-700 mr-1">{currentBuilding.ward}, {currentBuilding.district}</span> · <span>{currentBuilding.address}</span></>
+                                : currentBuilding.address}
                         </p>
                     </div>
                 </div>
@@ -1514,7 +1920,12 @@ const BuildingDetail = () => {
             {rooms.length > 0 ? (
                 <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
                     {rooms.map(room => (
-                        <RoomCard key={room.room_id} room={room} onClick={() => setSelectedRoom(room)} />
+                        <RoomCard
+                            key={room.room_id}
+                            room={room}
+                            onClick={() => setSelectedRoom(room)}
+                            onPostListing={(r) => navigate(`/landlord/listings/create/${r.room_id}`)}
+                        />
                     ))}
                 </div>
             ) : (
@@ -1580,6 +1991,243 @@ const BuildingDetail = () => {
                                     </div>
                                 </div>
                             </div>
+
+                            {/* Thông tin cấu trúc thích ứng theo loại hình BĐS */}
+                            <div className="rounded-2xl border border-slate-200/80 bg-slate-50/50 p-5 space-y-4">
+                                <div className="flex items-center justify-between">
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-xs font-black uppercase tracking-wider text-slate-700">
+                                            Đặc trưng phòng · {currentBuilding?.type || 'Phòng trọ'}
+                                        </span>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowMoreRoomSpecs(!showMoreRoomSpecs)}
+                                        className="text-xs font-bold text-indigo-600 hover:text-indigo-700 flex items-center gap-1"
+                                    >
+                                        {showMoreRoomSpecs ? 'Thu gọn' : 'Thêm thông số chi tiết'}
+                                    </button>
+                                </div>
+
+                                <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                                    {/* Mức độ nội thất */}
+                                    <div>
+                                        <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5">Mức nội thất</label>
+                                        <select
+                                            value={newRoom.furniture_level}
+                                            onChange={(e) => setNewRoom({ ...newRoom, furniture_level: e.target.value })}
+                                            className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-indigo-500 outline-none"
+                                        >
+                                            <option value="Không nội thất">Không nội thất (phòng trống)</option>
+                                            <option value="Nội thất cơ bản">Nội thất cơ bản</option>
+                                            <option value="Nội thất đầy đủ">Nội thất đầy đủ (Full đồ)</option>
+                                        </select>
+                                    </div>
+
+                                    {/* Các trường theo loại BĐS */}
+                                    {(currentBuilding?.type === 'Nhà nguyên căn' || currentBuilding?.type === 'Căn hộ chung cư' || currentBuilding?.type === 'Căn hộ mini' || showMoreRoomSpecs) && (
+                                        <div>
+                                            <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5">Số phòng ngủ</label>
+                                            <input
+                                                type="number" min="0" max="10" placeholder="1"
+                                                className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-indigo-500 outline-none"
+                                                value={newRoom.bedrooms}
+                                                onChange={(e) => setNewRoom({ ...newRoom, bedrooms: e.target.value })}
+                                            />
+                                        </div>
+                                    )}
+
+                                    {(currentBuilding?.type === 'Nhà nguyên căn' || currentBuilding?.type === 'Căn hộ chung cư' || showMoreRoomSpecs) && (
+                                        <div>
+                                            <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5">Số phòng tắm/WC</label>
+                                            <input
+                                                type="number" min="1" max="10" placeholder="1"
+                                                className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-indigo-500 outline-none"
+                                                value={newRoom.bathrooms}
+                                                onChange={(e) => setNewRoom({ ...newRoom, bathrooms: e.target.value })}
+                                            />
+                                        </div>
+                                    )}
+
+                                    {(currentBuilding?.type === 'Phòng trọ' || currentBuilding?.type === 'Căn hộ mini' || showMoreRoomSpecs) && (
+                                        <div>
+                                            <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5">Sức chứa tối đa</label>
+                                            <input
+                                                type="number" min="1" max="10" placeholder="2"
+                                                className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-indigo-500 outline-none"
+                                                value={newRoom.max_occupants}
+                                                onChange={(e) => setNewRoom({ ...newRoom, max_occupants: e.target.value })}
+                                            />
+                                        </div>
+                                    )}
+                                </div>
+
+                                {/* Tiện nghi cấu trúc nhanh (Toggle Badges) */}
+                                <div className="pt-2 border-t border-slate-200/60">
+                                    <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">Đặc điểm nổi bật của phòng</label>
+                                    <div className="flex flex-wrap gap-2 text-xs">
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                const nextVal = newRoom.has_ac ? 0 : 1;
+                                                setNewRoom(prev => {
+                                                    const nextAmenities = nextVal 
+                                                        ? [...new Set([...prev.selectedAmenities, 'air_conditioner'])]
+                                                        : prev.selectedAmenities.filter(id => id !== 'air_conditioner');
+                                                    return { ...prev, has_ac: nextVal, selectedAmenities: nextAmenities };
+                                                });
+                                            }}
+                                            className={`px-3 py-1.5 rounded-xl font-bold border transition ${newRoom.has_ac ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-300'}`}
+                                        >
+                                            ❄️ Có điều hòa
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setNewRoom(prev => ({ ...prev, has_private_bathroom: prev.has_private_bathroom ? 0 : 1 }))}
+                                            className={`px-3 py-1.5 rounded-xl font-bold border transition ${newRoom.has_private_bathroom ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-300'}`}
+                                        >
+                                            🚿 WC riêng khép kín
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setNewRoom(prev => ({ ...prev, has_balcony: prev.has_balcony ? 0 : 1 }))}
+                                            className={`px-3 py-1.5 rounded-xl font-bold border transition ${newRoom.has_balcony ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-300'}`}
+                                        >
+                                            🌿 Có ban công / Lô gia
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setNewRoom(prev => ({ ...prev, has_water_heater: prev.has_water_heater ? 0 : 1 }))}
+                                            className={`px-3 py-1.5 rounded-xl font-bold border transition ${newRoom.has_water_heater ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-300'}`}
+                                        >
+                                            🔥 Bình nóng lạnh
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setNewRoom(prev => ({ ...prev, has_parking: prev.has_parking ? 0 : 1 }))}
+                                            className={`px-3 py-1.5 rounded-xl font-bold border transition ${newRoom.has_parking ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-300'}`}
+                                        >
+                                            🛵 Chỗ để xe
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setNewRoom(prev => ({ ...prev, has_wifi: prev.has_wifi ? 0 : 1 }))}
+                                            className={`px-3 py-1.5 rounded-xl font-bold border transition ${newRoom.has_wifi ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-300'}`}
+                                        >
+                                            📶 Wifi Internet
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Mô tả chi tiết & Trích xuất tự động */}
+                            <div>
+                                <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">Mô tả phòng (Tùy chọn)</label>
+                                <textarea
+                                    rows={3}
+                                    placeholder="Ví dụ: Phòng tầng 3 rộng 25m2 full nội thất, có điều hòa, nóng lạnh, ban công thoáng, WC riêng..."
+                                    className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-3 text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition"
+                                    value={newRoom.description}
+                                    onChange={(e) => {
+                                        const desc = e.target.value;
+                                        setNewRoom(prev => ({ ...prev, description: desc }));
+                                        if (desc.trim().length > 10) {
+                                            const extracted = extractFromDescription(desc, newRoom);
+                                            setExtractedDescData(extracted);
+                                        } else {
+                                            setExtractedDescData({});
+                                        }
+                                    }}
+                                />
+
+                                {/* Giao diện xem lại và xác nhận trích xuất từ description */}
+                                {Object.keys(extractedDescData).length > 0 && (
+                                    <div className="mt-2 p-3 bg-indigo-50/70 border border-indigo-100 rounded-2xl">
+                                        <div className="flex items-center justify-between mb-2">
+                                            <span className="text-xs font-bold text-indigo-900 flex items-center gap-1.5">
+                                                <Sparkles size={13} className="text-indigo-600" />
+                                                AI phát hiện từ mô tả:
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    const updates = {};
+                                                    if (extractedDescData.area_m2 && !newRoom.area) updates.area = extractedDescData.area_m2.value;
+                                                    if (extractedDescData.floor && !newRoom.floor) updates.floor = extractedDescData.floor.value;
+                                                    if (extractedDescData.bedrooms && !newRoom.bedrooms) updates.bedrooms = extractedDescData.bedrooms.value;
+                                                    if (extractedDescData.bathrooms && !newRoom.bathrooms) updates.bathrooms = extractedDescData.bathrooms.value;
+                                                    if (extractedDescData.max_occupants && !newRoom.max_occupants) updates.max_occupants = extractedDescData.max_occupants.value;
+                                                    if (extractedDescData.furniture_level) updates.furniture_level = extractedDescData.furniture_level.value;
+                                                    if (extractedDescData.has_ac !== undefined) updates.has_ac = extractedDescData.has_ac.value;
+                                                    if (extractedDescData.has_water_heater !== undefined) updates.has_water_heater = extractedDescData.has_water_heater.value;
+                                                    if (extractedDescData.has_parking !== undefined) updates.has_parking = extractedDescData.has_parking.value;
+                                                    if (extractedDescData.has_wifi !== undefined) updates.has_wifi = extractedDescData.has_wifi.value;
+                                                    if (extractedDescData.has_balcony !== undefined) updates.has_balcony = extractedDescData.has_balcony.value;
+                                                    if (extractedDescData.has_private_bathroom !== undefined) updates.has_private_bathroom = extractedDescData.has_private_bathroom.value;
+
+                                                    setNewRoom(prev => ({ ...prev, ...updates }));
+                                                    setExtractedDescData({});
+                                                }}
+                                                className="text-[11px] font-bold text-indigo-700 bg-white px-2.5 py-1 rounded-lg border border-indigo-200 shadow-xs hover:bg-indigo-600 hover:text-white transition"
+                                            >
+                                                Áp dụng vào form
+                                            </button>
+                                        </div>
+                                        <div className="flex flex-wrap gap-1.5">
+                                            {Object.entries(extractedDescData).map(([key, item]) => (
+                                                <span key={key} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white text-[11px] font-medium text-slate-700 border border-indigo-100">
+                                                    ✓ {item.label}: <strong>{item.display}</strong>
+                                                </span>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Widget Gợi ý giá thuê thông minh từ dữ liệu phòng đang nhập */}
+                            <AiPriceSuggestionWidget
+                                initialData={{
+                                    address_full: currentBuilding?.address_full || currentBuilding?.address,
+                                    address: currentBuilding?.address_full || currentBuilding?.address,
+                                    district: currentBuilding?.district,
+                                    ward: currentBuilding?.ward,
+                                    area: newRoom.area,
+                                    area_m2: newRoom.area,
+                                    floor: newRoom.floor,
+                                    bedrooms: newRoom.bedrooms,
+                                    bathrooms: newRoom.bathrooms,
+                                    max_occupants: newRoom.max_occupants,
+                                    furniture_level: newRoom.furniture_level,
+                                    has_ac: newRoom.has_ac || (newRoom.selectedAmenities.includes('air_conditioner') ? 1 : 0),
+                                    has_water_heater: newRoom.has_water_heater,
+                                    has_parking: newRoom.has_parking,
+                                    has_wifi: newRoom.has_wifi,
+                                    has_balcony: newRoom.has_balcony,
+                                    has_private_bathroom: newRoom.has_private_bathroom,
+                                    has_elevator: newRoom.has_elevator !== undefined ? newRoom.has_elevator : currentBuilding?.has_elevator,
+                                    total_floors: currentBuilding?.total_floors,
+                                    amenities: newRoom.selectedAmenities,
+                                    type: currentBuilding?.type,
+                                    room_type: currentBuilding?.type || 'Phòng trọ',
+                                    title: newRoom.roomNumber ? `Phòng ${newRoom.roomNumber}` : '',
+                                    description: newRoom.description,
+                                }}
+                                currentPrice={newRoom.basePrice}
+                                onApplyPrice={(suggestedPrice) => {
+                                    setNewRoom(prev => ({ ...prev, basePrice: suggestedPrice }));
+                                }}
+                                onFeaturesChange={(key, val) => {
+                                    setNewRoom(prev => {
+                                        const updates = { [key]: val };
+                                        if (key === 'has_ac') {
+                                            updates.selectedAmenities = val === 1
+                                                ? [...new Set([...prev.selectedAmenities, 'air_conditioner'])]
+                                                : prev.selectedAmenities.filter(id => id !== 'air_conditioner');
+                                        }
+                                        return { ...prev, ...updates };
+                                    });
+                                }}
+                            />
 
                             <div>
                                 <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2 text-indigo-600">Giá thuê VNĐ / Tháng</label>

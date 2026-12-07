@@ -93,6 +93,9 @@ ReactDOM.createRoot(document.getElementById('root')).render(
               <Route path="properties" element={<PropertyList />} />
               <Route path="properties/:id" element={<BuildingDetail />} />
               <Route path="listings" element={<Listings />} />
+              <Route path="listings/create/:roomId" element={<EditListing />} />
+              <Route path="listings/edit/:roomId" element={<EditListing />} />
+              <Route path="listings/room/:roomId" element={<EditListing />} />
               <Route path="properties/:buildingId/rooms/:roomId/edit-listing" element={<EditListing />} />
               <Route path="bookings" element={<BookingManagement />} />
               <Route path="notifications" element={<Notifications />} />

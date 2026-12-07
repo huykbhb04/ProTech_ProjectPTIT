@@ -193,3 +193,132 @@ LƯU Ý BẮT BUỘC:
     }
 };
 
+// ============================================================
+// GỢI Ý GIÁ THUÊ PHÒNG BẰNG ML (SMART PROPTECH V6)
+// Proxy request tới FastAPI price_api service (port 8001)
+// ============================================================
+const axios = require('axios');
+
+const getPriceApiUrl = () => process.env.PRICE_API_URL || 'http://localhost:8001';
+
+exports.getPriceModelStatus = async (req, res) => {
+    const PRICE_API_URL = getPriceApiUrl();
+    try {
+        const response = await axios.get(`${PRICE_API_URL}/model-status`, { timeout: 5000 });
+        return res.json(response.data);
+    } catch (error) {
+        console.error('[PredictPriceStatus] Error:', error.message);
+        return res.status(503).json({
+            success: false,
+            ready: false,
+            error_code: 'AI_SERVICE_UNAVAILABLE',
+            message: 'Dịch vụ AI định giá hiện không khả dụng.'
+        });
+    }
+};
+
+exports.predictPrice = async (req, res) => {
+    const PRICE_API_URL = getPriceApiUrl();
+    try {
+        const { district, area_m2, room_type } = req.body || {};
+        if (!district || !String(district).trim()) {
+            return res.status(422).json({
+                success: false,
+                error_code: 'VALIDATION_ERROR',
+                message: 'Vui lòng chọn Quận/Huyện tại Hà Nội.'
+            });
+        }
+        if (!room_type || !String(room_type).trim()) {
+            return res.status(422).json({
+                success: false,
+                error_code: 'VALIDATION_ERROR',
+                message: 'Vui lòng chọn loại bất động sản.'
+            });
+        }
+        const areaNum = Number(area_m2);
+        if (!Number.isFinite(areaNum) || areaNum <= 5 || areaNum >= 200) {
+            return res.status(422).json({
+                success: false,
+                error_code: 'VALIDATION_ERROR',
+                message: 'Diện tích phải là số lớn hơn 5 m² và nhỏ hơn 200 m².'
+            });
+        }
+
+        console.log('[PredictPrice] Forwarding to V6 AI API:', `${PRICE_API_URL}/predict-price`, {
+            district,
+            room_type,
+            area_m2: areaNum,
+            ward: req.body?.ward || null,
+        });
+
+        const response = await axios.post(
+            `${PRICE_API_URL}/predict-price`,
+            req.body,
+            { timeout: 30000 }
+        );
+
+        console.log('[PredictPrice] V6 Response:', {
+            predicted_price_vnd: response.data?.predicted_price_vnd,
+            model_version: response.data?.model_info?.model_version,
+            algorithm: response.data?.model_info?.algorithm,
+        });
+        return res.json(response.data);
+
+    } catch (error) {
+        // Phân khúc NOT_READY hoặc unsupported từ V6 AI API
+        if (error.response?.status === 503 && error.response?.data?.error_code === 'SEGMENT_NOT_READY') {
+            console.log('[PredictPrice] Segment NOT_READY:', error.response.data?.segment);
+            return res.status(503).json(error.response.data);
+        }
+
+        // Xử lý lỗi validation từ FastAPI (422)
+        if (error.response?.status === 422) {
+            return res.status(422).json({
+                success: false,
+                error_code: 'VALIDATION_ERROR',
+                message: 'Dữ liệu đầu vào không hợp lệ',
+                detail: error.response.data?.detail || 'Validation error'
+            });
+        }
+
+        // Xử lý lỗi model chưa load (503)
+        if (error.response?.status === 503) {
+            return res.status(503).json({
+                success: false,
+                available: false,
+                error_code: 'MODEL_UNAVAILABLE',
+                message: 'Mô hình AI chưa sẵn sàng. Vui lòng thử lại sau.',
+                detail: error.response.data?.detail
+            });
+        }
+
+        // Timeout
+        if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
+            console.error('[PredictPrice] AI service timeout:', error.message);
+            return res.status(504).json({
+                success: false,
+                available: false,
+                error_code: 'AI_SERVICE_TIMEOUT',
+                message: 'Dịch vụ AI phản hồi quá thời gian quy định. Vui lòng thử lại.'
+            });
+        }
+
+        // Service offline: KHÔNG trả về giá ước tính giả lập
+        if (error.code === 'ECONNREFUSED' || !error.response) {
+            console.error('[PredictPrice] Python ML service offline:', error.message);
+            return res.status(503).json({
+                success: false,
+                available: false,
+                error_code: 'AI_SERVICE_UNAVAILABLE',
+                message: 'Dịch vụ AI định giá hiện đang ngoại tuyến. Bạn vẫn có thể tự nhập giá và lưu tin đăng.'
+            });
+        }
+
+        console.error('[PredictPrice] Error:', error.message);
+        return res.status(error.response?.status || 500).json({
+            success: false,
+            error_code: 'AI_PREDICTION_ERROR',
+            message: error.response?.data?.detail || ('Lỗi khi gợi ý giá: ' + error.message)
+        });
+    }
+};

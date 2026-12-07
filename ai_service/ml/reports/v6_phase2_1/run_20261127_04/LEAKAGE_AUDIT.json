@@ -1,0 +1,80 @@
+{
+  "status": "PASS",
+  "blocking_leakage_detected": false,
+  "target_derived_features_audited": [
+    "te_type_district",
+    "te_type_dist_ward",
+    "oof_ppm_dist",
+    "oof_ppm_ward",
+    "prior_price_dist",
+    "prior_price_ward"
+  ],
+  "lifecycle_checks": {
+    "1_outer_train_test_split": {
+      "status": "PASS",
+      "evidence": "GroupShuffleSplit(test_size=0.20, random_state=20261126) on build_group_keys(segment); explicit overlap check raises RuntimeError if non-empty.",
+      "outer_disjointness_verified": {
+        "room": {
+          "dev_groups": 1009,
+          "test_groups": 253,
+          "overlap_count": 0,
+          "disjoint": true
+        },
+        "mini_apartment_g1": {
+          "dev_groups": 425,
+          "test_groups": 107,
+          "overlap_count": 0,
+          "disjoint": true
+        },
+        "apartment": {
+          "dev_groups": 495,
+          "test_groups": 124,
+          "overlap_count": 0,
+          "disjoint": true
+        },
+        "house": {
+          "dev_groups": 651,
+          "test_groups": 163,
+          "overlap_count": 0,
+          "disjoint": true
+        }
+      }
+    },
+    "2_inner_grouped_cv": {
+      "status": "PASS",
+      "evidence": "GroupKFold(n_splits=3) on dev_raw using dev_groups_full; explicit overlap check in build_feature_cache (line 277)."
+    },
+    "3_training_fold": {
+      "status": "PASS",
+      "evidence": "V6FeatureBuilder.fit_transform_oof(train_raw, train_target, train_groups) runs internal 5-fold GroupKFold on train_raw only; each fold fits _fit_map on train_idx only and maps valid_idx."
+    },
+    "4_validation_fold": {
+      "status": "PASS",
+      "evidence": "builder.transform(valid_raw) uses self.stat_map fitted only on train_raw. Verified invariant under valid_raw['price_vnd'] mutation.",
+      "canary_valid_target_mutation_invariant": true
+    },
+    "5_final_candidate_fitting": {
+      "status": "PASS",
+      "evidence": "final_builder.fit_transform_oof(dev_raw, y_dev, dev_groups_full) fits only on dev_raw; final_builder.transform(test_raw) maps test_raw from dev_raw stat_map; sklearn SimpleImputer/StandardScaler are inside Pipeline and fit on dev_batch.frame only."
+    },
+    "6_serialization_and_inference": {
+      "status": "PASS",
+      "evidence": "Candidate .pkl stores builder_state = final_builder.state_dict() (stat_map from dev_raw). Restoring via load_state_dict() and calling transform() without price_vnd reproduces exact target-derived features.",
+      "inference_roundtrip_without_target_exact": true
+    }
+  },
+  "non_blocking_code_observations": [
+    {
+      "file": "ml/features/v6_builder.py",
+      "function": "V6FeatureBuilder.fit_full",
+      "lines": "252-253",
+      "note": "fit_full uses raw frame['ward'] whereas fit_transform_oof (line 218) and transform (line 282) use deterministic['ward_verified']. Phase 2 does NOT call fit_full (it uses fit_transform_oof), so Phase 2 is unaffected."
+    },
+    {
+      "file": "ml/features/v6_builder.py",
+      "function": "V6FeatureBuilder.fit_transform_oof / transform",
+      "lines": "220-230, 285-288",
+      "note": "prior_price_dist and prior_price_ward use the exact same log1p(price/area) stat map as oof_ppm_dist and oof_ppm_ward without multiplying by area_m2. Redundant feature pair in v6_foundation_3, not target leakage."
+    }
+  ]
+}

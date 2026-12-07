@@ -1,0 +1,20 @@
+{
+  "input": "D:\\DA\\ProTech_ProjectPTIT-hieu\\ai_service\\data\\clean_dataset_v6_quarantine.csv",
+  "output": "D:\\DA\\ProTech_ProjectPTIT-hieu\\ai_service\\data\\recrawl_verification_v6.jsonl",
+  "limits_per_host": 8,
+  "delay_seconds": 2.5,
+  "counts": {
+    "selected": 8,
+    "fetched": 8,
+    "blocked": 0,
+    "unavailable": 0,
+    "rate_limited": 0,
+    "recovered_district": 0,
+    "recovered_ward": 0,
+    "recovered_floor": 1,
+    "recovered_total_floors": 0,
+    "confirmed_amenities": 0
+  },
+  "blocked_hosts": [],
+  "note": "Only explicit evidence is returned; this file does not update the training set."
+}
