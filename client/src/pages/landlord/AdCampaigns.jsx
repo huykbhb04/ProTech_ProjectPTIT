@@ -10,6 +10,10 @@ const LIMIT = 10;
 
 /* ── Helpers ── */
 const formatVND = (n) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(n || 0);
+const formatDateTime = (value) => value
+    ? new Date(value).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })
+    : 'Chưa xác định';
+const getCampaignStatus = (campaign) => campaign.current_status || campaign.status;
 
 /* ── Stat Card ── */
 const StatCard = ({ label, value, subtitle, trend }) => (
@@ -34,7 +38,8 @@ const StatusBadge = ({ status }) => {
         active: { label: 'Đang chạy', bg: 'rgba(0, 74, 198, 0.1)', color: '#003b9e' },
         pending: { label: 'Đang duyệt', bg: 'rgba(234, 179, 8, 0.1)', color: '#a16207' },
         rejected: { label: 'Từ chối', bg: '#fee2e2', color: '#dc2626' },
-        expired: { label: 'Hết hạn', bg: '#f3f4f6', color: '#737686' }
+        expired: { label: 'Hết hạn', bg: '#f3f4f6', color: '#737686' },
+        cancelled: { label: 'Đã hủy', bg: '#f3f4f6', color: '#737686' }
     };
     const s = statusMap[status] || { label: status, bg: '#f3f4f6', color: '#737686' };
     return (
@@ -252,13 +257,13 @@ const AdCampaigns = () => {
     };
 
     const handleDelete = async (campaign) => {
-        if (!confirm(`Bạn có chắc muốn xóa chiến dịch này?`)) return;
+        if (!confirm(`Bạn có chắc muốn hủy chiến dịch này?`)) return;
         try {
             await api.delete(`/landlord/banners/request/${campaign.request_id}`);
-            alert('Xóa chiến dịch thành công!');
+            alert('Hủy chiến dịch thành công!');
             fetchRequests(page);
         } catch (err) {
-            alert(err.response?.data?.message || 'Lỗi khi xóa chiến dịch.');
+            alert(err.response?.data?.message || 'Lỗi khi hủy chiến dịch.');
         }
     };
 
@@ -275,10 +280,10 @@ const AdCampaigns = () => {
 
     // Calculate stats from real API data
     const stats = {
-        totalBudget: requests.length > 0 ? formatVND(requests.reduce((sum, r) => sum + (r.budget || 0), 0)) : '0đ',
-        impressions: requests.length > 0 ? requests.reduce((sum, r) => sum + (r.impressions || 0), 0).toLocaleString() : '0',
-        activeCampaigns: requests.filter(r => r.status === 'active').length || 0,
-        newCustomers: requests.length > 0 ? requests.reduce((sum, r) => sum + (r.clicks || 0), 0).toLocaleString() : '0'
+        totalBudget: requests.length > 0 ? formatVND(requests.reduce((sum, r) => sum + Number(r.fee_paid || 0), 0)) : '0đ',
+        impressions: requests.length > 0 ? requests.reduce((sum, r) => sum + Number(r.views || 0), 0).toLocaleString('vi-VN') : '0',
+        activeCampaigns: requests.filter(r => getCampaignStatus(r) === 'active').length || 0,
+        newCustomers: requests.length > 0 ? requests.reduce((sum, r) => sum + Number(r.views || 0), 0).toLocaleString('vi-VN') : '0'
     };
 
     return (
@@ -395,7 +400,7 @@ const AdCampaigns = () => {
                                         )}
                                     </td>
                                     <td className="px-6 py-4">
-                                        <StatusBadge status={item.status} />
+                                        <StatusBadge status={getCampaignStatus(item)} />
                                     </td>
                                     <td className="px-6 py-4 text-[14px] font-bold">{new Intl.NumberFormat('vi-VN').format(item.fee_paid)}đ/ngày</td>
                                     <td className="px-6 py-4 text-[14px]">{item.views || 0}</td>
@@ -540,16 +545,32 @@ const AdCampaigns = () => {
                                     <p className="font-bold text-[#0c1a3a]">{selectedCampaign.type === 'home_banner' ? 'Banner Trang Chủ' : 'Sidebar'}</p>
                                 </div>
                                 <div>
-                                    <p className="text-[11.5px] text-[#737686] uppercase">Trạng thái</p>
-                                    <StatusBadge status={selectedCampaign.status} />
+                                    <p className="text-[11.5px] text-[#737686] uppercase">Trạng thái hiện tại</p>
+                                    <StatusBadge status={getCampaignStatus(selectedCampaign)} />
                                 </div>
                                 <div>
-                                    <p className="text-[11.5px] text-[#737686] uppercase">Thời gian</p>
+                                    <p className="text-[11.5px] text-[#737686] uppercase">Lượt xem tin</p>
+                                    <p className="font-bold text-[#0c1a3a]">{Number(selectedCampaign.views || 0).toLocaleString('vi-VN')}</p>
+                                </div>
+                                <div>
+                                    <p className="text-[11.5px] text-[#737686] uppercase">Thời lượng</p>
                                     <p className="font-bold text-[#0c1a3a]">{selectedCampaign.duration_days} ngày</p>
                                 </div>
                                 <div>
+                                    <p className="text-[11.5px] text-[#737686] uppercase">Ngày tạo</p>
+                                    <p className="font-bold text-[#0c1a3a]">{formatDateTime(selectedCampaign.created_at)}</p>
+                                </div>
+                                <div>
+                                    <p className="text-[11.5px] text-[#737686] uppercase">Ngày hết hạn quảng cáo</p>
+                                    <p className="font-bold text-[#0c1a3a]">{formatDateTime(selectedCampaign.end_date)}</p>
+                                </div>
+                                <div>
+                                    <p className="text-[11.5px] text-[#737686] uppercase">Ngày hết hạn tin đăng</p>
+                                    <p className="font-bold text-[#0c1a3a]">{formatDateTime(selectedCampaign.listing_expires_at)}</p>
+                                </div>
+                                <div>
                                     <p className="text-[11.5px] text-[#737686] uppercase">Chi phí</p>
-                                    <p className="font-bold text-[#004ac6]">{new Intl.NumberFormat('vi-VN').format(selectedCampaign.fee_paid)}đ</p>
+                                    <p className="font-bold text-[#004ac6]">{formatVND(selectedCampaign.fee_paid)}</p>
                                 </div>
                             </div>
                         </div>

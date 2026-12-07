@@ -66,7 +66,7 @@ exports.createBannerRequest = async (req, res) => {
         );
 
         await connection.commit();
-        res.json({ message: 'Đăng ký Banner thành công. Vui lòng chờ Admin duyệt!', fee_paid });
+        res.json({ message: 'Đăng ký Banner thành công. Vui lòng chờ Admin duyệt!', fee_paid: feePaid });
     } catch (error) {
         await connection.rollback();
         res.status(400).json({ message: error.message });
@@ -79,7 +79,17 @@ exports.getMyBannerRequests = async (req, res) => {
     try {
         const landlordId = req.user.user_id;
         const [rows] = await db.query(`
-            SELECT br.*, rl.title as listing_title
+            SELECT br.*, rl.title as listing_title,
+                   COALESCE(rl.views, 0) as views,
+                   rl.status as listing_status,
+                   rl.expires_at as listing_expires_at,
+                   CASE
+                       WHEN br.status = 'active'
+                            AND (br.end_date IS NULL OR br.end_date <= NOW()) THEN 'expired'
+                       WHEN br.status = 'active'
+                            AND (rl.status <> 'active' OR (rl.expires_at IS NOT NULL AND rl.expires_at <= NOW())) THEN 'expired'
+                       ELSE br.status
+                   END as current_status
             FROM banner_requests br
             LEFT JOIN room_listings rl ON br.listing_id = rl.listing_id
             WHERE br.landlord_id = ?
@@ -118,15 +128,40 @@ exports.updateBannerStatus = async (req, res) => {
 
 exports.getActiveBanners = async (req, res) => {
     try {
-        const [rows] = await db.query(`
-            SELECT br.*, rl.title as listing_title, rl.room_id, r.room_number, b.name as building_name, b.address_full
-            FROM banner_requests br
+        await db.query(`
+            UPDATE banner_requests br
             LEFT JOIN room_listings rl ON br.listing_id = rl.listing_id
-            LEFT JOIN rooms r ON rl.room_id = r.room_id
-            LEFT JOIN buildings b ON r.building_id = b.building_id
-            WHERE br.status = 'active' AND (br.end_date IS NULL OR br.end_date > NOW())
+            SET br.status = 'expired'
+            WHERE br.status = 'active'
+              AND (br.end_date IS NULL OR br.end_date <= NOW()
+                   OR rl.status <> 'active'
+                   OR (rl.expires_at IS NOT NULL AND rl.expires_at <= NOW()))
+        `);
+
+        const [rows] = await db.query(`
+            SELECT br.*, rl.title as listing_title, rl.room_id, r.room_number,
+                   b.name as building_name, b.address_full,
+                   COALESCE(br.views, 0) as views
+            FROM banner_requests br
+            JOIN room_listings rl ON br.listing_id = rl.listing_id
+            JOIN rooms r ON rl.room_id = r.room_id
+            JOIN buildings b ON r.building_id = b.building_id
+            WHERE br.status = 'active'
+              AND br.end_date > NOW()
+              AND rl.status = 'active'
+              AND (rl.expires_at IS NULL OR rl.expires_at > NOW())
             ORDER BY br.priority DESC, br.created_at DESC
         `);
+
+        if (rows.length > 0) {
+            await db.query(
+                `UPDATE banner_requests
+                 SET views = COALESCE(views, 0) + 1
+                 WHERE request_id IN (?)`,
+                [rows.map((row) => row.request_id)]
+            );
+            rows.forEach((row) => { row.views = Number(row.views || 0) + 1; });
+        }
         res.json(rows);
     } catch (e) {
         res.status(500).json({ message: e.message });
@@ -163,9 +198,14 @@ exports.deleteBannerRequest = async (req, res) => {
             );
         }
 
-        await connection.query('DELETE FROM banner_requests WHERE request_id = ?', [id]);
+        await connection.query(
+            `UPDATE banner_requests
+             SET status = 'cancelled', end_date = COALESCE(end_date, NOW())
+             WHERE request_id = ?`,
+            [id]
+        );
         await connection.commit();
-        res.json({ message: 'Xóa yêu cầu quảng cáo thành công.' });
+        res.json({ message: 'Hủy yêu cầu quảng cáo thành công.' });
     } catch (e) {
         await connection.rollback();
         res.status(400).json({ message: e.message });

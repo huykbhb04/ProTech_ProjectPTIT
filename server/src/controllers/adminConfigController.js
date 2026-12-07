@@ -117,7 +117,7 @@ exports.updateBannerStatus = async (req, res) => {
         await connection.beginTransaction();
         const { id } = req.params;
         const { status, display_style, priority } = req.body;
-        const allowedStatuses = new Set(['pending', 'active', 'rejected', 'expired']);
+        const allowedStatuses = new Set(['pending', 'active', 'rejected', 'expired', 'cancelled']);
         if (!allowedStatuses.has(status)) throw new Error('Trạng thái quảng cáo không hợp lệ');
 
         const [requests] = await connection.query(
@@ -209,9 +209,14 @@ exports.deleteBannerRequest = async (req, res) => {
             );
         }
 
-        await connection.query('DELETE FROM banner_requests WHERE request_id = ?', [id]);
+        await connection.query(
+            `UPDATE banner_requests
+             SET status = 'cancelled', end_date = COALESCE(end_date, NOW())
+             WHERE request_id = ?`,
+            [id]
+        );
         await connection.commit();
-        res.json({ message: 'Xóa yêu cầu quảng cáo thành công' });
+        res.json({ message: 'Hủy yêu cầu quảng cáo thành công' });
     } catch (e) {
         await connection.rollback();
         console.error(e);
@@ -351,32 +356,38 @@ exports.updateSystemConfig = async (req, res) => {
 // --- BANNER PUBLIC ---
 exports.getActiveBanners = async (req, res) => {
     try {
-        // Log for debugging
-        console.log('📢 getActiveBanners called - Querying banners with status active');
-        
-        // Sử dụng LEFT JOIN để đảm bảo lấy được thông tin banner dù thông tin Listing có trục trặc nhẹ
-        // Thêm kiểm tra date chính xác hơn và sắp xếp theo độ ưu tiên (priority)
-        const [rows] = await db.query(`
-            SELECT br.*, 
-                   rl.title as listing_title, 
-                   rl.room_id, 
-                   r.room_number, 
-                   b.name as building_name, 
-                   b.address_full
-            FROM banner_requests br
+        await db.query(`
+            UPDATE banner_requests br
             LEFT JOIN room_listings rl ON br.listing_id = rl.listing_id
-            LEFT JOIN rooms r ON rl.room_id = r.room_id
-            LEFT JOIN buildings b ON r.building_id = b.building_id
-            WHERE br.status = 'active' 
-              AND (br.end_date IS NULL OR br.end_date >= CURDATE())
+            SET br.status = 'expired'
+            WHERE br.status = 'active'
+              AND (br.end_date IS NULL OR br.end_date <= NOW()
+                   OR rl.status <> 'active'
+                   OR (rl.expires_at IS NOT NULL AND rl.expires_at <= NOW()))
+        `);
+
+        const [rows] = await db.query(`
+            SELECT br.*, rl.title as listing_title, rl.room_id,
+                   r.room_number, b.name as building_name, b.address_full,
+                   COALESCE(br.views, 0) as views
+            FROM banner_requests br
+            JOIN room_listings rl ON br.listing_id = rl.listing_id
+            JOIN rooms r ON rl.room_id = r.room_id
+            JOIN buildings b ON r.building_id = b.building_id
+            WHERE br.status = 'active'
+              AND br.end_date > NOW()
+              AND rl.status = 'active'
+              AND (rl.expires_at IS NULL OR rl.expires_at > NOW())
             ORDER BY br.priority DESC, br.created_at DESC
         `);
-        
-        console.log(`📢 Found ${rows.length} active banners`);
+
         if (rows.length > 0) {
-            console.log('Banner types:', rows.map(r => r.type));
+            await db.query(
+                `UPDATE banner_requests SET views = COALESCE(views, 0) + 1 WHERE request_id IN (?)`,
+                [rows.map((row) => row.request_id)]
+            );
+            rows.forEach((row) => { row.views = Number(row.views || 0) + 1; });
         }
-        
         res.json(rows);
     } catch (e) {
         console.error('Error in getActiveBanners:', e);

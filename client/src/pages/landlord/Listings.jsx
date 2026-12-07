@@ -443,10 +443,44 @@ const Listings = () => {
     }
   };
 
+  const normalizeImages = (images) => {
+    if (Array.isArray(images)) return images.filter(Boolean);
+    if (typeof images !== 'string' || !images.trim()) return [];
+    try {
+      const parsed = JSON.parse(images);
+      return Array.isArray(parsed) ? parsed.filter(Boolean) : [images];
+    } catch {
+      return images.split(',').map((image) => image.trim()).filter(Boolean);
+    }
+  };
+
+  const getImageUrl = (image) => {
+    if (!image) return '';
+    if (/^(https?:|data:|blob:)/i.test(image)) return image;
+    return image.startsWith('/') ? image : `/${image}`;
+  };
+
+  const getEffectiveStatus = (listing) => {
+    if (listing.status === 'hidden' || listing.status === 'locked') return listing.status;
+    if (listing.expires_at && new Date(listing.expires_at) <= new Date()) return 'expired';
+    return listing.status;
+  };
+
   const fetchListings = async () => {
-    try { setListings(Array.isArray(await listingService.getLandlordListings()) ? await listingService.getLandlordListings() : []); }
-    catch (err) { console.error(err); setListings([]); }
-    finally { setLoading(false); }
+    try {
+      const response = await listingService.getLandlordListings();
+      const rows = Array.isArray(response) ? response : [];
+      setListings(rows.map((listing) => ({
+        ...listing,
+        images: normalizeImages(listing.images),
+        effective_status: getEffectiveStatus(listing),
+      })));
+    } catch (err) {
+      console.error(err);
+      setListings([]);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const fetchAvailableRooms = async () => {
@@ -503,7 +537,7 @@ const Listings = () => {
 
   const stats = useMemo(() => {
     const totalListings = listings.length;
-    const activeListings = listings.filter(l => l.status === 'active').length;
+    const activeListings = listings.filter(l => getEffectiveStatus(l) === 'active').length;
     const totalBookings = listings.reduce((acc, curr) => acc + (curr.booking_count || 0), 0);
     const totalConfirmed = listings.reduce((acc, curr) => acc + (curr.confirmed_count || 0), 0);
     const totalViews = listings.reduce((acc, curr) => acc + (curr.views || 0), 0);
@@ -513,13 +547,13 @@ const Listings = () => {
 
   const filteredListings = useMemo(() => listings.filter(l => {
     const matchSearch = (l.title?.toLowerCase() || '').includes(searchTerm.toLowerCase()) || (l.building_name?.toLowerCase() || '').includes(searchTerm.toLowerCase());
-    const matchStatus = !statusFilter || l.status === statusFilter;
+    const matchStatus = !statusFilter || getEffectiveStatus(l) === statusFilter;
     const matchBuilding = !buildingFilter || l.building_name === buildingFilter;
     return matchSearch && matchStatus && matchBuilding;
   }), [listings, searchTerm, statusFilter, buildingFilter]);
 
   const buildings = useMemo(() => [...new Set(listings.map(l => l.building_name))].filter(Boolean).map(b => ({ value: b, label: b })), [listings]);
-  const statusOptions = [{ value: 'active', label: 'Hoạt động' }, { value: 'paused', label: 'Tạm dừng' }];
+  const statusOptions = [{ value: 'active', label: 'Hoạt động' }, { value: 'paused', label: 'Tạm dừng' }, { value: 'expired', label: 'Hết hạn' }];
 
   const getDaysRemaining = (expiresAt) => !expiresAt ? 0 : Math.max(0, Math.ceil((new Date(expiresAt) - new Date()) / (1000 * 60 * 60 * 24)));
   const handleEdit = (item) => navigate(`/landlord/properties/${item.building_id || 1}/rooms/${item.room_id || 1}/edit-listing`);
@@ -590,17 +624,18 @@ const Listings = () => {
           <DropdownFilter label="Lọc theo tòa nhà" value={buildingFilter} options={buildings} onChange={setBuildingFilter} />
         </div>
 
-        <div className="overflow-hidden rounded-xl border border-[#e8ecf0] bg-white">
-          <div className="flex items-center border-b border-[#e8ecf0] px-4 py-3">
-            <div className="flex-[2] flex items-center gap-2"><Building2 size={14} className="text-[#9aa5b4]" /><span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[#9aa5b4]">Tên tin đăng / Tòa nhà</span></div>
-            <div className="flex-[1] px-3"><span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[#9aa5b4]">Giá thuê/tháng</span></div>
-            <div className="flex-[1] px-3"><span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[#9aa5b4]">Thời hạn gói</span></div>
-            <div className="flex-[0.8] px-3 text-center"><span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[#9aa5b4]">Lượt xem</span></div>
-            <div className="flex-[0.8] px-3 text-center"><span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[#9aa5b4]">Lịch hẹn</span></div>
-            <div className="flex-[0.7] px-3 text-center"><span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[#9aa5b4]">Xác nhận</span></div>
-            <div className="flex-[1] px-3 text-center"><span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[#9aa5b4]">Trạng thái</span></div>
-            <div className="flex-[0.7] px-3 text-right"><span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[#9aa5b4]">Hành động</span></div>
-          </div>
+          <div className="overflow-x-auto rounded-xl border border-[#e8ecf0] bg-white">
+            <div className="min-w-[1180px]">
+              <div className="grid grid-cols-[minmax(300px,2.3fr)_minmax(130px,1fr)_minmax(145px,1fr)_minmax(90px,.8fr)_minmax(90px,.8fr)_minmax(80px,.7fr)_minmax(125px,1fr)_minmax(145px,1.1fr)] items-center border-b border-[#e8ecf0] bg-[#fbfcfe] px-4 py-3">
+                <div className="flex min-w-0 items-center gap-2"><Building2 size={14} className="shrink-0 text-[#9aa5b4]" /><span className="truncate text-[11px] font-semibold uppercase tracking-[0.05em] text-[#64748b]">Tên tin đăng / Tòa nhà</span></div>
+                <div className="min-w-0 px-3"><span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[#64748b]">Giá thuê/tháng</span></div>
+                <div className="min-w-0 px-3"><span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[#64748b]">Thời hạn gói</span></div>
+                <div className="min-w-0 px-3 text-center"><span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[#64748b]">Lượt xem</span></div>
+                <div className="min-w-0 px-3 text-center"><span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[#64748b]">Lịch hẹn</span></div>
+                <div className="min-w-0 px-3 text-center"><span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[#64748b]">Xác nhận</span></div>
+                <div className="min-w-0 px-3 text-center"><span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[#64748b]">Trạng thái</span></div>
+                <div className="min-w-0 px-3 text-right"><span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[#64748b]">Hành động</span></div>
+              </div>
           <div className="divide-y divide-[#e8ecf0]">
             {filteredListings.map((item, index) => {
               const isVIP = item.premium_until && new Date(item.premium_until) > new Date();
@@ -610,9 +645,9 @@ const Listings = () => {
               const pending = item.pending_count || 0;
               const cancelled = item.cancelled_count || 0;
               return (
-                <div key={item.listing_id} className={`flex items-center px-4 py-3.5 transition-colors hover:bg-gray-50/50 ${isVIP && index === 0 ? 'bg-[#fffbeb]' : ''}`}>
-                  <div className="flex-[2] flex items-center gap-3">
-                    <div className="h-11 w-11 flex-shrink-0 overflow-hidden rounded-lg border border-[#f1f5f9] bg-gray-100">{item.images?.[0] ? <img src={item.images[0]} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center"><Building2 size={18} className="text-gray-300" /></div>}</div>
+                <div key={item.listing_id} className={`grid grid-cols-[minmax(300px,2.3fr)_minmax(130px,1fr)_minmax(145px,1fr)_minmax(90px,.8fr)_minmax(90px,.8fr)_minmax(80px,.7fr)_minmax(125px,1fr)_minmax(145px,1.1fr)] items-center px-4 py-3.5 transition-colors hover:bg-gray-50/50 ${isVIP && index === 0 ? 'bg-[#fffbeb]' : ''}`}>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="relative h-11 w-11 flex-shrink-0 overflow-hidden rounded-lg border border-[#f1f5f9] bg-gray-100"><div className="absolute inset-0 flex items-center justify-center"><Building2 size={18} className="text-gray-300" /></div>{item.images?.[0] && <img src={getImageUrl(item.images[0])} alt="" className="relative h-full w-full object-cover" onError={(event) => { event.currentTarget.remove(); }} />}</div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         {isVIP && <Star3D size={16} />}
@@ -639,21 +674,22 @@ const Listings = () => {
                       )}
                     </div>
                   </div>
-                  <div className="flex-[1] px-3"><p className="text-sm font-bold text-[#3b2870]">{new Intl.NumberFormat('vi-VN').format(item.rent_price)}đ</p></div>
-                  <div className="flex-[1] px-3"><div className="mb-1.5 flex items-center gap-1.5"><ShieldCheck size={12} className="text-[#94a3b8]" /><span className={`text-xs font-medium ${daysLeft > 5 ? 'text-[#1e293b]' : 'text-red-500'}`}>Còn {daysLeft} ngày</span></div><div className="h-1 w-20 overflow-hidden rounded-full bg-gray-100"><div className="h-full rounded-full bg-gradient-to-r from-[#1e40af] to-[#3aa882] transition-all duration-300" style={{ width: `${progressPercent}%` }} /></div></div>
-                  <div className="flex-[0.8] px-3 text-center"><div className="flex items-center justify-center"><span className="text-sm font-bold text-[#1e293b]">{item.views?.toLocaleString() || 0}</span><MiniSparkline data={[12, 19, 15, 25, 22]} color="#1e40af" /></div><div className="mt-1"><MultiColorProgress values={[item.views || 0, 100, 50]} /></div></div>
-                  <div className="flex-[0.8] px-3 text-center"><div className="flex items-center justify-center"><span className="text-sm font-bold text-[#1e293b]">{item.booking_count || 0}</span><MiniSparkline data={[5, 8, 6, 10, 7]} color="#8b6ec4" /></div><div className="mt-1"><MultiColorProgress values={[confirmed, pending, cancelled]} /></div></div>
-                  <div className="flex-[0.7] px-3 text-center"><span className="inline-flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#1e40af] text-xs font-bold text-[#1e40af]">{confirmed}</span></div>
-                  <div className="flex-[1] px-3 text-center"><span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${item.status === 'active' ? 'border-[#bbf7d0] bg-[#dcfce7] text-[#16a34a]' : item.status === 'paused' ? 'border-[#fde68a] bg-[#fef3c7] text-[#b45309]' : item.status === 'hidden' ? 'border-red-200 bg-red-50 text-red-600' : item.status === 'locked' ? 'border-red-300 bg-red-100 text-red-800 font-bold' : 'bg-gray-100 text-gray-600'}`}>{item.status === 'active' ? 'HOẠT ĐỘNG' : item.status === 'paused' ? 'TẠM DỪNG' : item.status === 'hidden' ? 'TẠM ẨN' : item.status === 'locked' ? 'BỊ KHÓA' : item.status}</span>{isVIP && <div className="mt-1"><span className="inline-flex items-center gap-0.5 rounded-full bg-[#fef9c3] px-2 py-0.5 text-[10px] font-semibold text-[#b45309]"><Star size={8} fill="currentColor" /> VIP</span></div>}</div>
-                  <div className="flex-[0.7] px-3 text-right"><div className="flex items-center justify-end gap-1"><button onClick={() => { setSelectedListingToPromote(item); setIsPromoteModalOpen(true); }} className="rounded-lg p-1.5 text-[#94a3b8] transition-colors hover:bg-indigo-50 hover:text-indigo-600" title="Quảng cáo"><Megaphone size={15} /></button><button onClick={() => handleEdit(item)} className="rounded-lg p-1.5 text-[#94a3b8] transition-colors hover:bg-gray-100 hover:text-[#1e40af]" title="Chỉnh sửa"><Pencil size={15} /></button><button onClick={() => handleOpenRenew(item)} disabled={renewingListing === item.listing_id} className="rounded-lg p-1.5 text-[#94a3b8] transition-colors hover:bg-green-50 hover:text-[#004ac6]" title="Gia hạn"><RotateCw size={15} /></button><button onClick={() => handleDuplicate(item)} className="rounded-lg p-1.5 text-[#94a3b8] transition-colors hover:bg-gray-100 hover:text-[#3b2870]" title="Sao chép"><Copy size={15} /></button><button onClick={() => handleDelete(item)} className="rounded-lg p-1.5 text-[#94a3b8] transition-colors hover:bg-red-50 hover:text-red-500" title="Xóa"><Trash2 size={15} /></button></div></div>
+                  <div className="min-w-0 px-3"><p className="truncate text-sm font-bold text-[#3b2870]">{new Intl.NumberFormat('vi-VN').format(item.rent_price)}đ</p></div>
+                  <div className="min-w-0 px-3"><div className="mb-1.5 flex items-center gap-1.5"><ShieldCheck size={12} className="shrink-0 text-[#94a3b8]" /><span className={`truncate text-xs font-medium ${daysLeft > 5 ? 'text-[#1e293b]' : 'text-red-500'}`}>{daysLeft > 0 ? `Còn ${daysLeft} ngày` : 'Hết hạn'}</span></div><div className="h-1 w-full max-w-20 overflow-hidden rounded-full bg-gray-100"><div className="h-full rounded-full bg-gradient-to-r from-[#1e40af] to-[#3aa882] transition-all duration-300" style={{ width: `${progressPercent}%` }} /></div></div>
+                  <div className="min-w-0 px-3 text-center"><div className="flex items-center justify-center"><span className="text-sm font-bold text-[#1e293b]">{item.views?.toLocaleString() || 0}</span><MiniSparkline data={[12, 19, 15, 25, 22]} color="#1e40af" /></div><div className="mt-1"><MultiColorProgress values={[item.views || 0, 100, 50]} /></div></div>
+                  <div className="min-w-0 px-3 text-center"><div className="flex items-center justify-center"><span className="text-sm font-bold text-[#1e293b]">{item.booking_count || 0}</span><MiniSparkline data={[5, 8, 6, 10, 7]} color="#8b6ec4" /></div><div className="mt-1"><MultiColorProgress values={[confirmed, pending, cancelled]} /></div></div>
+                  <div className="min-w-0 px-3 text-center"><span className="inline-flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#1e40af] text-xs font-bold text-[#1e40af]">{confirmed}</span></div>
+                  <div className="min-w-0 px-3 text-center"><span className={`inline-flex max-w-full rounded-full border px-2.5 py-1 text-center text-[11px] font-semibold leading-tight ${getEffectiveStatus(item) === 'active' ? 'border-[#bbf7d0] bg-[#dcfce7] text-[#16a34a]' : getEffectiveStatus(item) === 'paused' ? 'border-[#fde68a] bg-[#fef3c7] text-[#b45309]' : getEffectiveStatus(item) === 'expired' ? 'border-slate-300 bg-slate-100 text-slate-600' : getEffectiveStatus(item) === 'hidden' ? 'border-red-200 bg-red-50 text-red-600' : getEffectiveStatus(item) === 'locked' ? 'border-red-300 bg-red-100 text-red-800 font-bold' : 'bg-gray-100 text-gray-600'}`}>{getEffectiveStatus(item) === 'active' ? 'HOẠT ĐỘNG' : getEffectiveStatus(item) === 'paused' ? 'TẠM DỪNG' : getEffectiveStatus(item) === 'expired' ? 'HẾT HẠN' : getEffectiveStatus(item) === 'hidden' ? 'TẠM ẨN' : getEffectiveStatus(item) === 'locked' ? 'BỊ KHÓA' : item.status}</span>{isVIP && getEffectiveStatus(item) === 'active' && <div className="mt-1"><span className="inline-flex items-center gap-0.5 rounded-full bg-[#fef9c3] px-2 py-0.5 text-[10px] font-semibold text-[#b45309]"><Star size={8} fill="currentColor" /> VIP</span></div>}</div>
+                  <div className="flex min-w-0 items-center justify-end gap-1 px-3"><button onClick={() => { setSelectedListingToPromote(item); setIsPromoteModalOpen(true); }} className="rounded-lg p-1.5 text-[#94a3b8] transition-colors hover:bg-indigo-50 hover:text-indigo-600" title="Quảng cáo"><Megaphone size={15} /></button><button onClick={() => handleEdit(item)} className="rounded-lg p-1.5 text-[#94a3b8] transition-colors hover:bg-gray-100 hover:text-[#1e40af]" title="Chỉnh sửa"><Pencil size={15} /></button><button onClick={() => handleOpenRenew(item)} disabled={renewingListing === item.listing_id} className="rounded-lg p-1.5 text-[#94a3b8] transition-colors hover:bg-green-50 hover:text-[#004ac6]" title="Gia hạn"><RotateCw size={15} /></button><button onClick={() => handleDuplicate(item)} className="rounded-lg p-1.5 text-[#94a3b8] transition-colors hover:bg-gray-100 hover:text-[#3b2870]" title="Sao chép"><Copy size={15} /></button><button onClick={() => handleDelete(item)} className="rounded-lg p-1.5 text-[#94a3b8] transition-colors hover:bg-red-50 hover:text-red-500" title="Xóa"><Trash2 size={15} /></button></div>
                 </div>
               );
             })}
             {filteredListings.length === 0 && <div className="py-16 text-center"><Building2 size={40} className="mx-auto mb-3 text-gray-300" /><p className="font-medium text-[#94a3b8]">Không có tin đăng nào phù hợp</p></div>}
           </div>
+          </div>
         </div>
       </div>
- 
+
       {isSelectRoomOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
           <div className="flex max-h-[75vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl">
