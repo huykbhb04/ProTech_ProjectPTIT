@@ -10,6 +10,8 @@ Endpoints:
 
 import os
 import sys
+import hashlib
+import json
 import joblib
 import pandas as pd
 from pathlib import Path
@@ -18,7 +20,7 @@ BASE_DIR = Path(__file__).resolve().parents[1]
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Header
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
@@ -61,7 +63,9 @@ if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 V5_5_DIR = BASE_DIR / "models" / "production"
 V5_4_DIR = BASE_DIR / "models" / "fallback"
-V6_DIR = Path(os.environ.get("V6_MODEL_DIR", str(BASE_DIR / "models" / "v6_production"))).resolve()
+FINAL_MODEL_DIR = BASE_DIR / "models" / "final_production"
+V6_DIR = Path(os.environ.get("V6_MODEL_DIR", str(FINAL_MODEL_DIR))).resolve()
+V6_PROMOTION_RECORD = V6_DIR / "V6_PROMOTION_RECORD.json"
 META_DIR = BASE_DIR / "models" / "metadata"
 
 V5_5_ROOM_PATH = V5_5_DIR / "catboost_v5_5_room_only.pkl"
@@ -83,10 +87,63 @@ MODEL_TYPE = "unknown"  # "v6_unified" | "catboost_v5_5_split" | "catboost_v5_4_
 ACTIVE_MODEL_NAME = "Unknown"
 FALLBACK_USED = False
 FALLBACK_REASON = None
-PRIMARY_MODEL_TIER = os.environ.get("PRICE_API_MODEL_TIER", "v6_production")
+PRIMARY_MODEL_TIER = os.environ.get("PRICE_API_MODEL_TIER", "final_catboost_product")
+
+
+def _verify_v6_artifacts():
+    if not V6_PROMOTION_RECORD.is_file():
+        raise RuntimeError("V6 promotion record is missing")
+    record = json.loads(V6_PROMOTION_RECORD.read_text(encoding="utf-8"))
+    manifest_path = V6_DIR / "v6_manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    for segment, config in manifest.get("segments", {}).items():
+        if config.get("status") not in {"READY", "READY_WITH_TAIL_LIMITATION"}:
+            continue
+        promoted = record.get("segments", {}).get(segment)
+        artifact_path = (V6_DIR / config["artifact"]).resolve()
+        try:
+            project_relative_artifact = artifact_path.relative_to(BASE_DIR).as_posix()
+        except ValueError:
+            project_relative_artifact = config["artifact"]
+        accepted_record_paths = {
+            config["artifact"],
+            project_relative_artifact,
+            f"models/v6_production/{config['artifact']}",
+        }
+        if not promoted or promoted.get("artifact") not in accepted_record_paths:
+            raise RuntimeError(f"V6 artifact is not in the promotion record: {segment}")
+        if artifact_path.parent != V6_DIR or not artifact_path.is_file():
+            raise RuntimeError(f"V6 artifact path is invalid: {segment}")
+        expected = promoted.get("artifact_sha256")
+        actual = hashlib.sha256(artifact_path.read_bytes()).hexdigest()
+        if not expected or actual != expected:
+            raise RuntimeError(f"V6 artifact hash mismatch: {segment}")
+
+
+V5_ARTIFACT_HASHES = {
+    "catboost_v5_5_room_only.pkl": "e3be19c33fa5c15cfa421f134b9afb9c1847d18abc423c1ebcb46471a6a145d4",
+    "catboost_v5_5_g1_room_ccmn.pkl": "9ba6550d2e096a6042b3b1060d586731fe8714dd9692351c6ee4590d24702749",
+    "catboost_v5_5_house_only.pkl": "e6d62c8159f27ef30dbbda89e26f450249e26d78106838968cb402b56861a488",
+    "catboost_v5_5_apt_only.pkl": "9a09be1acf1acfd479085479c5bb6d0da19f2fed21ce9c4421ca22c2926fc2d8",
+    "catboost_v5_4_room_only.pkl": "60c89b9a3f55aa0882fbdbf983a25be81881669476516b15d63a08f5ee77740a",
+    "catboost_v5_4_g1_room_ccmn.pkl": "e2d0624fc74d12b589f5c0727915439a80c84c20e5a56354cca6b519e2134535",
+    "catboost_v5_4_house_only.pkl": "401125f2b336e29488fb2035251829ea793fe6a24e75895007be9b4c57ec6f81",
+    "catboost_v5_4_apt_only.pkl": "40a082af3a0e4f30f6760513ed60b91685337a0961799b91caef540489edfc3e",
+}
+
+
+def _verify_v5_artifact(path: Path):
+    expected = V5_ARTIFACT_HASHES.get(path.name, "")
+    if not expected:
+        return
+    actual = hashlib.sha256(path.read_bytes()).hexdigest()
+    if actual != expected:
+        raise RuntimeError(f"V5 artifact hash mismatch: {path.name}")
 
 
 def _load_v5_4_bundles():
+    for path in (V5_4_ROOM_PATH, V5_4_CCMN_PATH, V5_4_HOUSE_PATH, V5_4_APT_PATH):
+        _verify_v5_artifact(path)
     return {
         "Phòng trọ": joblib.load(str(V5_4_ROOM_PATH)),
         "Căn hộ mini": joblib.load(str(V5_4_CCMN_PATH)),
@@ -108,13 +165,14 @@ def load_price_model(force_fallback: bool = False):
     FALLBACK_REASON = None
 
     use_fallback_only = force_fallback or (os.environ.get("PRICE_API_FORCE_FALLBACK", "0") == "1")
-    requested_tier = "v5_4_fallback" if use_fallback_only else os.environ.get("PRICE_API_MODEL_TIER", "v6_production")
+    requested_tier = "v5_4_fallback" if use_fallback_only else os.environ.get("PRICE_API_MODEL_TIER", "final_catboost_product")
     PRIMARY_MODEL_TIER = requested_tier
 
-    if requested_tier == "v6_production":
+    if requested_tier in {"v6_production", "final_catboost_product"}:
         try:
             from ml.inference.v6_runtime import V6InferenceRuntime
 
+            _verify_v6_artifacts()
             rt = V6InferenceRuntime(V6_DIR)
             rt.load()
             if not rt.ready:
@@ -122,7 +180,7 @@ def load_price_model(force_fallback: bool = False):
             v6_runtime = rt
             price_model = rt
             MODEL_TYPE = "v6_unified"
-            ACTIVE_MODEL_NAME = "Smart PropTech V6 Unified Runtime (CatBoost + Ridge)"
+            ACTIVE_MODEL_NAME = "Smart PropTech Final CatBoost Runtime" if requested_tier == "final_catboost_product" else "Smart PropTech V6 Unified Runtime (CatBoost + Ridge)"
             print(f"[PriceAPI] ✅ V6 Unified Runtime loaded: enabled={list(rt.loaded_segments.keys())}")
             return
         except Exception as e:
@@ -140,6 +198,8 @@ def load_price_model(force_fallback: bool = False):
 
     if requested_tier == "v5_5_production" and all(p.exists() for p in [V5_5_ROOM_PATH, V5_5_CCMN_PATH, V5_5_HOUSE_PATH, V5_5_APT_PATH]):
         try:
+            for path in (V5_5_ROOM_PATH, V5_5_CCMN_PATH, V5_5_HOUSE_PATH, V5_5_APT_PATH):
+                _verify_v5_artifact(path)
             v5_3_models = {
                 "Phòng trọ": joblib.load(str(V5_5_ROOM_PATH)),
                 "Căn hộ mini": joblib.load(str(V5_5_CCMN_PATH)),
@@ -540,15 +600,24 @@ def get_feature_schema():
 
 
 @app.post("/reload-model", tags=["Admin"])
-@app.get("/reload-model", tags=["Admin"], include_in_schema=False)
-def reload_model_endpoint():
-    """Reload model file từ đĩa mà không cần khởi động lại server"""
+def reload_model_endpoint(x_admin_token: Optional[str] = Header(None)):
+    token = os.environ.get("PRICE_API_ADMIN_TOKEN")
+    if not token or not x_admin_token or not __import__("hmac").compare_digest(x_admin_token, token):
+        raise HTTPException(status_code=403, detail="Admin token required")
+    previous = (price_model, v6_runtime, v5_split_models, v5_3_models, v5_4_fallback_models,
+                MODEL_TYPE, ACTIVE_MODEL_NAME, FALLBACK_USED, FALLBACK_REASON, PRIMARY_MODEL_TIER)
     load_price_model()
+    if price_model is None:
+        global_vars = globals()
+        for name, value in zip(("price_model", "v6_runtime", "v5_split_models", "v5_3_models",
+                                "v5_4_fallback_models", "MODEL_TYPE", "ACTIVE_MODEL_NAME",
+                                "FALLBACK_USED", "FALLBACK_REASON", "PRIMARY_MODEL_TIER"), previous):
+            global_vars[name] = value
+        raise HTTPException(status_code=503, detail="Model reload failed; previous model remains active")
     return {
-        "success": price_model is not None,
-        "status": "reloaded" if price_model is not None else "failed",
-        "model_path": _active_model_files()[0] if price_model is not None else None,
-        "model_paths": _active_model_files() if price_model is not None else [],
+        "success": True,
+        "status": "reloaded",
+        "model_paths": _active_model_files(),
     }
 
 
@@ -730,12 +799,14 @@ async def predict_price(request: PricePredictRequest):
             )
 
             v5_amenities = [
-                request.has_ac, request.has_water_heater, request.has_parking, request.has_wifi,
-                full_feature_map["has_elevator"], full_feature_map["has_balcony"], full_feature_map["has_private_bathroom"],
-                has_fingerprint, has_loft, free_hours, has_washing, has_fridge,
+                full_feature_map["has_ac"], full_feature_map["has_water_heater"],
+                full_feature_map["has_parking"], full_feature_map["has_wifi"],
+                full_feature_map["has_elevator"], full_feature_map["has_balcony"],
+                full_feature_map["has_private_bathroom"], has_fingerprint,
+                has_loft, free_hours, has_washing, has_fridge,
             ]
             amenity_score = sum(int(x) for x in v5_amenities)
-            essential_amenities = int(request.has_ac) + int(request.has_water_heater) + has_fridge + has_washing
+            essential_amenities = int(full_feature_map["has_ac"]) + int(full_feature_map["has_water_heater"]) + has_fridge + has_washing
             building_amenities = int(full_feature_map["has_elevator"]) + has_fingerprint + free_hours
             furn_num = {"Không nội thất": 0, "Nội thất cơ bản": 1, "Nội thất đầy đủ": 2}.get(request.furniture_level, 1)
 
@@ -794,10 +865,10 @@ async def predict_price(request: PricePredictRequest):
                 "total_floors": t_floors,
                 "has_real_floors": has_real_floors,
                 "total_usable_area": float(request.area_m2) * max(t_floors, 1.0) if has_real_floors == 1 else float(request.area_m2) * 3.0,
-                "has_ac": int(request.has_ac),
-                "has_water_heater": int(request.has_water_heater),
-                "has_parking": int(request.has_parking),
-                "has_wifi": int(request.has_wifi),
+                "has_ac": int(full_feature_map["has_ac"]),
+                "has_water_heater": int(full_feature_map["has_water_heater"]),
+                "has_parking": int(full_feature_map["has_parking"]),
+                "has_wifi": int(full_feature_map["has_wifi"]),
                 "has_elevator": int(full_feature_map["has_elevator"]),
                 "has_balcony": int(full_feature_map["has_balcony"]),
                 "has_private_bathroom": int(full_feature_map["has_private_bathroom"]),
@@ -914,9 +985,11 @@ async def predict_price(request: PricePredictRequest):
             )
 
             v5_amenities = [
-                request.has_ac, request.has_water_heater, request.has_parking, request.has_wifi,
-                full_feature_map["has_elevator"], full_feature_map["has_balcony"], full_feature_map["has_private_bathroom"],
-                has_fingerprint, has_loft, free_hours, has_washing, has_fridge,
+                full_feature_map["has_ac"], full_feature_map["has_water_heater"],
+                full_feature_map["has_parking"], full_feature_map["has_wifi"],
+                full_feature_map["has_elevator"], full_feature_map["has_balcony"],
+                full_feature_map["has_private_bathroom"], has_fingerprint,
+                has_loft, free_hours, has_washing, has_fridge,
             ]
             amenity_score = sum(int(x) for x in v5_amenities)
 
@@ -940,10 +1013,10 @@ async def predict_price(request: PricePredictRequest):
                 "bedrooms": beds,
                 "bathrooms": baths,
                 "total_floors": t_floors,
-                "has_ac": int(request.has_ac),
-                "has_water_heater": int(request.has_water_heater),
-                "has_parking": int(request.has_parking),
-                "has_wifi": int(request.has_wifi),
+                "has_ac": int(full_feature_map["has_ac"]),
+                "has_water_heater": int(full_feature_map["has_water_heater"]),
+                "has_parking": int(full_feature_map["has_parking"]),
+                "has_wifi": int(full_feature_map["has_wifi"]),
                 "has_elevator": int(full_feature_map["has_elevator"]),
                 "has_balcony": int(full_feature_map["has_balcony"]),
                 "has_private_bathroom": int(full_feature_map["has_private_bathroom"]),
@@ -1291,4 +1364,9 @@ if __name__ == "__main__":
     print("📖 Docs  : http://localhost:8001/docs")
     print("❤️ Health: http://localhost:8001/health")
     print("=" * 60)
-    uvicorn.run(app, host="0.0.0.0", port=8001, reload=False)
+    uvicorn.run(
+        app,
+        host=os.environ.get("PRICE_API_HOST", "127.0.0.1"),
+        port=int(os.environ.get("PRICE_API_PORT", "8001")),
+        reload=False,
+    )

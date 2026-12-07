@@ -145,7 +145,10 @@ class V6InferenceRuntime:
         }
         return pd.DataFrame([row])
 
-    def _apply_retransformation(self, log_pred: float, policy: dict[str, Any]) -> tuple[float, float]:
+    def _apply_retransformation(self, prediction: float, policy: dict[str, Any], target_transformation: str = "log1p") -> tuple[float, float]:
+        if target_transformation in {"raw_price_vnd", "identity", "raw_price"}:
+            return max(float(prediction), 0.0), 1.0
+        log_pred = prediction
         mode = policy.get("mode", "original_expm1")
         base_pred = float(np.expm1(log_pred))
         factor = 1.0
@@ -202,20 +205,29 @@ class V6InferenceRuntime:
         cat_cols: list[str],
         predicted_price: int,
         raw_row: dict[str, Any],
+        target_transformation: str = "log1p",
     ) -> dict[str, Any] | None:
         try:
             from catboost import Pool
 
             pool = Pool(X, cat_features=cat_cols)
             shap_vals = model.get_feature_importance(data=pool, type="ShapValues")[0]
-            base_price = int(round(float(np.expm1(float(shap_vals[-1]))) / 50_000) * 50_000)
+            raw_target = target_transformation in {"raw_price_vnd", "identity", "raw_price"}
+            if raw_target:
+                base_price = int(round(float(shap_vals[-1]) / 50_000) * 50_000)
+            else:
+                base_price = int(round(float(np.expm1(float(shap_vals[-1]))) / 50_000) * 50_000)
             factors = []
             for idx, fname in enumerate(X.columns):
                 if idx >= len(shap_vals) - 1:
                     break
                 val = float(shap_vals[idx])
-                impact_vnd = int(round(predicted_price * (1.0 - float(np.exp(-val))) / 50_000) * 50_000)
-                impact_pct = round((float(np.exp(val)) - 1.0) * 100, 1)
+                if raw_target:
+                    impact_vnd = int(round(val / 50_000) * 50_000)
+                    impact_pct = round(val / max(float(predicted_price), 1.0) * 100, 1)
+                else:
+                    impact_vnd = int(round(predicted_price * (1.0 - float(np.exp(-val))) / 50_000) * 50_000)
+                    impact_pct = round((float(np.exp(val)) - 1.0) * 100, 1)
                 direction = "increase" if impact_vnd > 0 else ("decrease" if impact_vnd < 0 else "neutral")
                 factors.append({
                     "feature": fname,
@@ -283,8 +295,12 @@ class V6InferenceRuntime:
             X[col] = pd.to_numeric(X[col], errors="coerce")
 
         model = artifact["model"]
-        log_pred = float(model.predict(X)[0])
-        raw_pred, smearing_factor = self._apply_retransformation(log_pred, artifact["retransformation_policy"])
+        model_prediction = float(model.predict(X)[0])
+        raw_pred, smearing_factor = self._apply_retransformation(
+            model_prediction,
+            artifact["retransformation_policy"],
+            str(artifact.get("target_transformation", "log1p")),
+        )
 
         predicted_price = int(round(raw_pred / 50_000) * 50_000)
         predicted_price = max(500_000, min(predicted_price, 80_000_000))
@@ -298,7 +314,14 @@ class V6InferenceRuntime:
 
         explanation = None
         if artifact["algorithm"] == "CatBoost":
-            explanation = self._explain_catboost(model, X, cat_cols, predicted_price, raw_df.iloc[0].to_dict())
+            explanation = self._explain_catboost(
+                model,
+                X,
+                cat_cols,
+                predicted_price,
+                raw_df.iloc[0].to_dict(),
+                str(artifact.get("target_transformation", "log1p")),
+            )
 
         missing_numeric = [col for col in num_cols if pd.isna(X.iloc[0][col])]
         ward_verified_val = str(batch.frame.iloc[0].get("ward_verified", "unknown"))
