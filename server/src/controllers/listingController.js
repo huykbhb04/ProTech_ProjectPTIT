@@ -1,9 +1,18 @@
 const Listing = require('../models/listingModel');
 const db = require('../config/database');
+const { getUserId, getRoomForLandlord, getListingForLandlord } = require('../middleware/ownershipMiddleware');
 
 exports.createListing = async (req, res) => {
     try {
         const { room_id, title, description } = req.body;
+        const landlordId = getUserId(req.user);
+        const room = await getRoomForLandlord(room_id, landlordId);
+        if (!room) {
+            return res.status(404).json({ message: 'Không tìm thấy phòng hoặc bạn không có quyền đăng tin cho phòng này.' });
+        }
+        if (room.status !== 'available') {
+            return res.status(400).json({ message: 'Chỉ phòng đang trống mới được đăng tin.' });
+        }
 
         // 1. Check if the room already has an active listing
         const [activeRoomListings] = await db.query(
@@ -65,7 +74,7 @@ exports.createListing = async (req, res) => {
             }
         }
 
-        const listingId = await Listing.create(req.body);
+        const listingId = await Listing.create({ ...req.body, package_id: null, expires_at: null });
         res.status(201).json({ message: 'Listing created successfully', listingId });
     } catch (error) {
         console.error('Error creating listing:', error);
@@ -85,7 +94,7 @@ exports.getActiveListings = async (req, res) => {
 
 exports.getLandlordListings = async (req, res) => {
     try {
-        const userId = req.user.user_id || req.user.userId;
+        const userId = getUserId(req.user);
         const listings = await Listing.getByLandlord(userId);
         res.json(listings);
     } catch (error) {
@@ -97,7 +106,8 @@ exports.getLandlordListings = async (req, res) => {
 exports.getLandlordListingsPaginated = async (req, res) => {
     try {
         const { page = 1, limit = 10, status = '', search = '' } = req.query;
-        const result = await Listing.getByLandlordPaginated(req.user.userId, {
+        const userId = getUserId(req.user);
+        const result = await Listing.getByLandlordPaginated(userId, {
             page: parseInt(page),
             limit: Math.min(50, parseInt(limit)),
             status,
@@ -112,20 +122,31 @@ exports.getLandlordListingsPaginated = async (req, res) => {
 
 exports.updateListing = async (req, res) => {
     try {
-        const updateData = { ...req.body };
-        delete updateData.price_type;
-        delete updateData.price_source;
-        delete updateData.label_status;
-        delete updateData.label_observed_at;
-        delete updateData.changed_by_user_id;
-        updateData.changed_by_user_id = req.user.user_id || req.user.userId;
-        if (updateData.rent_price !== undefined) {
-            updateData.price_type = 'asking';
-            updateData.price_source = 'landlord_input';
-            updateData.label_status = 'unverified';
-            updateData.label_observed_at = null;
+        const landlordId = getUserId(req.user);
+        const listing = await getListingForLandlord(req.params.id, landlordId);
+        if (!listing) return res.status(404).json({ message: 'Không tìm thấy tin đăng' });
+        if (req.body.room_id !== undefined && Number(req.body.room_id) !== Number(listing.room_id)) {
+            return res.status(400).json({ message: 'Không được chuyển tin đăng sang phòng khác' });
         }
-        await Listing.update(req.params.id, updateData);
+        if (['hidden', 'locked'].includes(listing.status)) {
+            return res.status(403).json({ message: 'Tin đang bị kiểm duyệt. Vui lòng gửi khiếu nại thay vì tự mở lại.' });
+        }
+        if (req.body.status !== undefined && !['active', 'paused', 'closed'].includes(req.body.status)) {
+            return res.status(400).json({ message: 'Trạng thái tin đăng không hợp lệ.' });
+        }
+        const protectedFields = ['package_id', 'expires_at', 'premium_service_id', 'premium_until', 'status_reason'];
+        if (protectedFields.some(field => req.body[field] !== undefined && String(req.body[field] ?? '') !== String(listing[field] ?? ''))) {
+            return res.status(403).json({ message: 'Thời hạn và dịch vụ tin đăng chỉ được thay đổi qua luồng thanh toán hoặc kiểm duyệt.' });
+        }
+        if (req.body.status === 'active') {
+            const room = await getRoomForLandlord(listing.room_id, landlordId);
+            if (!room || room.status !== 'available' || !listing.expires_at || new Date(listing.expires_at) <= new Date()) {
+                return res.status(400).json({ message: 'Phòng không trống hoặc tin chưa có thời hạn hợp lệ. Vui lòng gia hạn trước khi mở tin.' });
+            }
+        }
+        const updates = { ...req.body };
+        for (const field of protectedFields) delete updates[field];
+        await Listing.update(req.params.id, updates);
         res.json({ message: 'Listing updated successfully' });
     } catch (error) {
         console.error(error);
@@ -135,8 +156,12 @@ exports.updateListing = async (req, res) => {
 
 exports.deleteListing = async (req, res) => {
     try {
-        await Listing.delete(req.params.id);
-        res.json({ message: 'Listing deleted successfully' });
+        const landlordId = getUserId(req.user);
+        const listing = await getListingForLandlord(req.params.id, landlordId);
+        if (!listing) return res.status(404).json({ message: 'Không tìm thấy tin đăng' });
+        // Keep listing history for analytics and reports; archive it instead of deleting it.
+        await Listing.update(req.params.id, { status: 'closed', status_reason: 'Đã đóng bởi chủ trọ' });
+        res.json({ message: 'Listing closed successfully' });
     } catch (error) {
         console.error(error);
         res.status(500).json({ message: 'Server error deleting listing' });

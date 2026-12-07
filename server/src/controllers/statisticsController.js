@@ -1,13 +1,9 @@
 const Statistics = require('../models/statisticsModel');
+const { getUserId } = require('../middleware/ownershipMiddleware');
 
 exports.getOverviewStats = async (req, res) => {
     try {
-        const landlordId = req.user.user_id; // Using user_id from JWT payload
-        
-        // Note: Check if req.user structure is user_id or userId. 
-        // Based on app.js and previously seen controllers, it's often user_id or userId.
-        // Let's check auth middleware or another controller to be sure.
-        
+        const landlordId = getUserId(req.user);
         const stats = await Statistics.getLandlordOverview(landlordId);
         res.json(stats);
     } catch (error) {

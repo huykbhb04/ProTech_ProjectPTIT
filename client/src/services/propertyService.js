@@ -18,7 +18,7 @@ const propertyService = {
         const response = await api.put(`/properties/buildings/${id}`, buildingData);
         return response.data;
     },
-    deleteBuilding: async (id) => {
+    archiveBuilding: async (id) => {
         const response = await api.delete(`/properties/buildings/${id}`);
         return response.data;
     },

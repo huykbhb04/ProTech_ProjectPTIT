@@ -3,23 +3,19 @@ const db = require('../config/database');
 class Property {
     // --- Building Operations ---
     static async createBuilding(data) {
-        const { landlordId, name, address, type, description, totalFloors, coordinates, district, ward, hasElevator, buildingAge } = data;
+        const { landlordId, name, address, type, description, totalFloors, coordinates } = data;
         const query = `
-      INSERT INTO buildings (landlord_id, name, address_full, type, description, total_floors, coordinates, district, ward, has_elevator, building_age)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO buildings (landlord_id, name, address_full, type, description, total_floors, coordinates)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
     `;
         const [result] = await db.execute(query, [
             landlordId,
             name,
             address, // We keep the variable name 'address' but map it to 'address_full' column
-            type || 'Phòng trọ',
+            type || 'apartment',
             description || null,
             totalFloors || 1,
-            coordinates ? JSON.stringify(coordinates) : null,
-            district || null,
-            ward || null,
-            hasElevator !== undefined ? (hasElevator ? 1 : 0) : null,
-            buildingAge !== undefined && buildingAge !== '' ? parseInt(buildingAge) : null
+            coordinates ? JSON.stringify(coordinates) : null
         ]);
         return result.insertId;
     }
@@ -34,11 +30,8 @@ class Property {
                 b.type,
                 b.description,
                 b.total_floors,
+                b.archived_at,
                 b.coordinates,
-                b.district,
-                b.ward,
-                b.has_elevator,
-                b.building_age,
                 COUNT(r.room_id) as room_count,
                 SUM(CASE WHEN r.status = 'available' THEN 1 ELSE 0 END) as available_count,
                 SUM(CASE WHEN r.status = 'occupied' THEN 1 ELSE 0 END) as occupied_count,
@@ -46,8 +39,8 @@ class Property {
                 SUM(CASE WHEN r.status = 'maintenance' THEN 1 ELSE 0 END) as maintenance_count
             FROM buildings b
             LEFT JOIN rooms r ON b.building_id = r.building_id
-            WHERE b.landlord_id = ?
-            GROUP BY b.building_id, b.landlord_id, b.name, b.address_full, b.type, b.description, b.total_floors, b.coordinates, b.district, b.ward, b.has_elevator, b.building_age
+            WHERE b.landlord_id = ? AND b.archived_at IS NULL
+            GROUP BY b.building_id, b.landlord_id, b.name, b.address_full, b.type, b.description, b.total_floors, b.archived_at, b.coordinates
             ORDER BY b.building_id DESC
         `;
         const [rows] = await db.execute(query, [landlordId]);
@@ -68,16 +61,12 @@ class Property {
                 b.building_id,
                 b.landlord_id,
                 b.name,
-                b.address_full,
                 b.address_full as address,
                 b.type,
                 b.description,
                 b.total_floors,
+                b.archived_at,
                 b.coordinates,
-                b.district,
-                b.ward,
-                b.has_elevator,
-                b.building_age,
                 COUNT(r.room_id) as room_count,
                 SUM(CASE WHEN r.status = 'available' THEN 1 ELSE 0 END) as available_count,
                 SUM(CASE WHEN r.status = 'occupied' THEN 1 ELSE 0 END) as occupied_count,
@@ -85,8 +74,8 @@ class Property {
                 SUM(CASE WHEN r.status = 'maintenance' THEN 1 ELSE 0 END) as maintenance_count
             FROM buildings b
             LEFT JOIN rooms r ON b.building_id = r.building_id
-            WHERE b.building_id = ?
-            GROUP BY b.building_id, b.landlord_id, b.name, b.address_full, b.type, b.description, b.total_floors, b.coordinates, b.district, b.ward, b.has_elevator, b.building_age
+            WHERE b.building_id = ? AND b.archived_at IS NULL
+            GROUP BY b.building_id, b.landlord_id, b.name, b.address_full, b.type, b.description, b.total_floors, b.archived_at, b.coordinates
         `;
         const [rows] = await db.execute(query, [id]);
         if (rows.length === 0) return null;
@@ -131,87 +120,80 @@ class Property {
         };
     }
 
-    static async updateBuilding(buildingId, landlordId, data) {
-        const fields = [];
-        const values = [];
-
-        if (data.name !== undefined) { fields.push('name = ?'); values.push(data.name); }
-        if (data.address !== undefined) { fields.push('address_full = ?'); values.push(data.address); }
-        if (data.type !== undefined) { fields.push('type = ?'); values.push(data.type); }
-        if (data.description !== undefined) { fields.push('description = ?'); values.push(data.description); }
-        if (data.totalFloors !== undefined) { fields.push('total_floors = ?'); values.push(parseInt(data.totalFloors) || 1); }
-        if (data.coordinates !== undefined) { fields.push('coordinates = ?'); values.push(data.coordinates ? JSON.stringify(data.coordinates) : null); }
-        if (data.district !== undefined) { fields.push('district = ?'); values.push(data.district); }
-        if (data.ward !== undefined) { fields.push('ward = ?'); values.push(data.ward); }
-        if (data.hasElevator !== undefined) { fields.push('has_elevator = ?'); values.push(data.hasElevator ? 1 : 0); }
-        if (data.buildingAge !== undefined) { fields.push('building_age = ?'); values.push(data.buildingAge ? parseInt(data.buildingAge) : null); }
-
-        if (fields.length === 0) return true;
-
-        values.push(buildingId, landlordId);
-        const query = `UPDATE buildings SET ${fields.join(', ')} WHERE building_id = ? AND landlord_id = ?`;
-        const [result] = await db.execute(query, values);
-        return result.affectedRows > 0;
-    }
-
-    static async deleteBuilding(buildingId, landlordId) {
-        // Check if building has any occupied rooms
-        const [check] = await db.execute(
-            `SELECT COUNT(*) as occupied_count FROM rooms WHERE building_id = ? AND status = 'occupied'`,
-            [buildingId]
-        );
-        if (check[0]?.occupied_count > 0) {
-            throw new Error('Không thể xóa tòa nhà đang có phòng có khách thuê!');
-        }
-
-        // Delete associated rooms first
-        await db.execute(`DELETE FROM rooms WHERE building_id = ?`, [buildingId]);
-        // Delete building
-        const [result] = await db.execute(`DELETE FROM buildings WHERE building_id = ? AND landlord_id = ?`, [buildingId, landlordId]);
-        return result.affectedRows > 0;
-    }
-
     static async getRoomById(id) {
         const query = 'SELECT * FROM rooms WHERE room_id = ?';
         const [rows] = await db.execute(query, [id]);
         return rows[0];
     }
 
+    static async updateBuilding(buildingId, data) {
+        const fields = [];
+        const values = [];
+        const mapping = {
+            name: 'name', address: 'address_full', type: 'type', description: 'description',
+            totalFloors: 'total_floors', coordinates: 'coordinates'
+        };
+        for (const [key, column] of Object.entries(mapping)) {
+            if (data[key] === undefined) continue;
+            fields.push(`${column} = ?`);
+            values.push(key === 'coordinates' && data[key] ? JSON.stringify(data[key]) : data[key] || null);
+        }
+        if (!fields.length) return false;
+        values.push(buildingId);
+        const [result] = await db.execute(`UPDATE buildings SET ${fields.join(', ')} WHERE building_id = ? AND archived_at IS NULL`, values);
+        return result.affectedRows > 0;
+    }
+
+    static async archiveBuilding(buildingId) {
+        const [result] = await db.execute(
+            'UPDATE buildings SET archived_at = NOW() WHERE building_id = ? AND archived_at IS NULL', [buildingId]
+        );
+        return result.affectedRows > 0;
+    }
+
+    static async getBuildingDependencies(buildingId) {
+        const [rows] = await db.execute(`
+            SELECT COUNT(DISTINCT r.room_id) AS roomCount,
+                   COUNT(DISTINCT CASE WHEN c.status IN ('draft','signed_by_tenant','active') THEN c.contract_id END) AS activeContracts,
+                   COUNT(DISTINCT CASE WHEN bk.status IN ('pending','confirmed') THEN bk.booking_id END) AS activeBookings,
+                   COUNT(DISTINCT CASE WHEN bl.status IN ('pending','confirmed','pending_approval','overdue') THEN bl.bill_id END) AS openBills
+            FROM buildings b LEFT JOIN rooms r ON r.building_id = b.building_id
+            LEFT JOIN contracts c ON c.room_id = r.room_id
+            LEFT JOIN bookings bk ON bk.room_id = r.room_id
+            LEFT JOIN bills bl ON bl.room_id = r.room_id
+            WHERE b.building_id = ?`, [buildingId]);
+        const row = rows[0] || {};
+        return Object.fromEntries(Object.entries(row).map(([key, value]) => [key, Number(value || 0)]));
+    }
+
+    static async roomNumberExists(buildingId, roomNumber, excludeRoomId = null) {
+        let query = 'SELECT room_id FROM rooms WHERE building_id = ? AND room_number = ?';
+        const params = [buildingId, roomNumber];
+        if (excludeRoomId) { query += ' AND room_id <> ?'; params.push(excludeRoomId); }
+        query += ' LIMIT 1';
+        const [rows] = await db.execute(query, params);
+        return rows.length > 0;
+    }
+
+    static async getRoomDependencies(roomId) {
+        const [rows] = await db.execute(`
+            SELECT COUNT(DISTINCT CASE WHEN c.status IN ('draft','signed_by_tenant','active') THEN c.contract_id END) AS activeContracts,
+                   COUNT(DISTINCT CASE WHEN bk.status IN ('pending','confirmed') THEN bk.booking_id END) AS activeBookings,
+                   COUNT(DISTINCT CASE WHEN bl.status IN ('pending','confirmed','pending_approval','overdue') THEN bl.bill_id END) AS openBills,
+                   COUNT(DISTINCT rl.listing_id) AS listingHistory
+            FROM rooms r LEFT JOIN contracts c ON c.room_id = r.room_id
+            LEFT JOIN bookings bk ON bk.room_id = r.room_id LEFT JOIN bills bl ON bl.room_id = r.room_id
+            LEFT JOIN room_listings rl ON rl.room_id = r.room_id WHERE r.room_id = ?`, [roomId]);
+        const row = rows[0] || {};
+        return Object.fromEntries(Object.entries(row).map(([key, value]) => [key, Number(value || 0)]));
+    }
+
     // --- Room Operations ---
     static async createRoom(data) {
-        const {
-            buildingId, roomNumber, floor, area, basePrice,
-            electricityPrice, waterPrice, servicePrice, description,
-            amenities, images, bedrooms, bathrooms,
-            has_ac, has_water_heater, has_parking, has_wifi,
-            has_balcony, has_private_bathroom, has_elevator,
-            has_fingerprint, has_loft, free_hours, has_washing_machine, has_fridge, alley_type
-        } = data;
-
-        // Auto-extract boolean amenities if amenities object is passed
-        const amObj = typeof amenities === 'object' && amenities !== null ? amenities : {};
-        const calcAc = has_ac !== undefined ? (has_ac ? 1 : 0) : (amObj.air_conditioner ? 1 : null);
-        const calcWh = has_water_heater !== undefined ? (has_water_heater ? 1 : 0) : (amObj.water_heater ? 1 : null);
-        const calcPk = has_parking !== undefined ? (has_parking ? 1 : 0) : (amObj.parking ? 1 : null);
-        const calcWf = has_wifi !== undefined ? (has_wifi ? 1 : 0) : (amObj.wifi ? 1 : null);
-        const calcBc = has_balcony !== undefined ? (has_balcony ? 1 : 0) : (amObj.balcony ? 1 : null);
-        const calcPb = has_private_bathroom !== undefined ? (has_private_bathroom ? 1 : 0) : (amObj.private_bathroom ? 1 : null);
-        const calcEl = has_elevator !== undefined ? (has_elevator ? 1 : 0) : (amObj.elevator || amObj.thang_may ? 1 : null);
-        const calcFp = has_fingerprint !== undefined ? (has_fingerprint ? 1 : 0) : 0;
-        const calcLf = has_loft !== undefined ? (has_loft ? 1 : 0) : 0;
-        const calcFh = free_hours !== undefined ? (free_hours ? 1 : 0) : 0;
-        const calcWm = has_washing_machine !== undefined ? (has_washing_machine ? 1 : 0) : (amObj.washing_machine ? 1 : 0);
-        const calcFr = has_fridge !== undefined ? (has_fridge ? 1 : 0) : (amObj.fridge ? 1 : 0);
-        const calcAlley = alley_type || 'unknown';
-
+        const { buildingId, roomNumber, floor, area, basePrice, electricityPrice, waterPrice, servicePrice, description, amenities, images } = data;
         const query = `
-      INSERT INTO rooms (
-        building_id, room_number, floor, area, base_price, electricity_price, water_price, service_price,
-        description, amenities, images, status, bedrooms, bathrooms,
-        has_ac, has_water_heater, has_parking, has_wifi, has_balcony, has_private_bathroom, has_elevator,
-        has_fingerprint, has_loft, free_hours, has_washing_machine, has_fridge, alley_type
-      )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'available', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO rooms (building_id, room_number, floor, area, base_price, electricity_price, water_price, service_price, description, amenities, images, status)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'available')
     `;
         const [result] = await db.execute(query, [
             buildingId,
@@ -224,32 +206,14 @@ class Property {
             servicePrice || 0,
             description || null,
             JSON.stringify(amenities || {}),
-            JSON.stringify(images || []),
-            bedrooms !== undefined && bedrooms !== '' && bedrooms !== null ? parseInt(bedrooms) : null,
-            bathrooms !== undefined && bathrooms !== '' && bathrooms !== null ? parseInt(bathrooms) : null,
-            calcAc,
-            calcWh,
-            calcPk,
-            calcWf,
-            calcBc,
-            calcPb,
-            calcEl,
-            calcFp,
-            calcLf,
-            calcFh,
-            calcWm,
-            calcFr,
-            calcAlley
+            JSON.stringify(images || [])
         ]);
         return result.insertId;
     }
 
     static async getRoomsByBuilding(buildingId) {
         const query = `
-            SELECT r.*, b.name as building_name, b.address_full, b.address_full as address, b.type as building_type, b.type as type,
-                   b.district, b.ward, b.building_age, b.total_floors,
-                   COALESCE(r.has_elevator, b.has_elevator, 0) as has_elevator,
-                   b.has_elevator as building_has_elevator
+            SELECT r.*, b.name as building_name, b.address_full as address
             FROM rooms r
             JOIN buildings b ON r.building_id = b.building_id
             WHERE r.building_id = ?
@@ -265,10 +229,7 @@ class Property {
 
     static async getAvailableRoomsByLandlord(landlordId) {
         const query = `
-            SELECT r.*, b.name as building_name, b.address_full, b.address_full as address, b.type as building_type, b.type as type,
-                   b.district, b.ward, b.building_age, b.total_floors,
-                   COALESCE(r.has_elevator, b.has_elevator, 0) as has_elevator,
-                   b.has_elevator as building_has_elevator
+            SELECT r.*, b.name as building_name, b.address_full as address
             FROM rooms r
             JOIN buildings b ON r.building_id = b.building_id
             WHERE b.landlord_id = ? AND r.status = 'available'
@@ -279,12 +240,7 @@ class Property {
     }
 
     static async updateRoom(roomId, data) {
-        const {
-            roomNumber, floor, area, basePrice, electricityPrice, waterPrice, servicePrice,
-            description, amenities, images, status, bedrooms, bathrooms,
-            has_ac, has_water_heater, has_parking, has_wifi, has_balcony, has_private_bathroom, has_elevator,
-            has_fingerprint, has_loft, free_hours, has_washing_machine, has_fridge, alley_type
-        } = data;
+        const { roomNumber, floor, area, basePrice, electricityPrice, waterPrice, servicePrice, description, amenities, images, status } = data;
         let fields = [];
         let values = [];
 
@@ -299,21 +255,6 @@ class Property {
         if (amenities !== undefined) { fields.push('amenities = ?'); values.push(JSON.stringify(amenities)); }
         if (images !== undefined) { fields.push('images = ?'); values.push(JSON.stringify(images)); }
         if (status !== undefined) { fields.push('status = ?'); values.push(status); }
-        if (bedrooms !== undefined) { fields.push('bedrooms = ?'); values.push(bedrooms !== '' && bedrooms !== null ? parseInt(bedrooms) : null); }
-        if (bathrooms !== undefined) { fields.push('bathrooms = ?'); values.push(bathrooms !== '' && bathrooms !== null ? parseInt(bathrooms) : null); }
-        if (has_ac !== undefined) { fields.push('has_ac = ?'); values.push(has_ac !== null ? (has_ac ? 1 : 0) : null); }
-        if (has_water_heater !== undefined) { fields.push('has_water_heater = ?'); values.push(has_water_heater !== null ? (has_water_heater ? 1 : 0) : null); }
-        if (has_parking !== undefined) { fields.push('has_parking = ?'); values.push(has_parking !== null ? (has_parking ? 1 : 0) : null); }
-        if (has_wifi !== undefined) { fields.push('has_wifi = ?'); values.push(has_wifi !== null ? (has_wifi ? 1 : 0) : null); }
-        if (has_balcony !== undefined) { fields.push('has_balcony = ?'); values.push(has_balcony !== null ? (has_balcony ? 1 : 0) : null); }
-        if (has_private_bathroom !== undefined) { fields.push('has_private_bathroom = ?'); values.push(has_private_bathroom !== null ? (has_private_bathroom ? 1 : 0) : null); }
-        if (has_elevator !== undefined) { fields.push('has_elevator = ?'); values.push(has_elevator !== null ? (has_elevator ? 1 : 0) : null); }
-        if (has_fingerprint !== undefined) { fields.push('has_fingerprint = ?'); values.push(has_fingerprint ? 1 : 0); }
-        if (has_loft !== undefined) { fields.push('has_loft = ?'); values.push(has_loft ? 1 : 0); }
-        if (free_hours !== undefined) { fields.push('free_hours = ?'); values.push(free_hours ? 1 : 0); }
-        if (has_washing_machine !== undefined) { fields.push('has_washing_machine = ?'); values.push(has_washing_machine ? 1 : 0); }
-        if (has_fridge !== undefined) { fields.push('has_fridge = ?'); values.push(has_fridge ? 1 : 0); }
-        if (alley_type !== undefined) { fields.push('alley_type = ?'); values.push(alley_type || 'unknown'); }
 
         if (fields.length === 0) return;
 
@@ -330,11 +271,7 @@ class Property {
     static async getRoomDetails(roomId) {
         // 1. Get Room Info + Building Info
         const roomQuery = `
-            SELECT r.*, b.landlord_id, b.name as building_name, b.address_full, b.address_full as address,
-                   b.type as building_type, b.type as type, b.coordinates,
-                   b.district, b.ward, b.building_age, b.total_floors,
-                   COALESCE(r.has_elevator, b.has_elevator, 0) as has_elevator,
-                   b.has_elevator as building_has_elevator
+            SELECT r.*, b.landlord_id, b.name as building_name, b.address_full 
             FROM rooms r 
             JOIN buildings b ON r.building_id = b.building_id 
             WHERE r.room_id = ?`;
@@ -345,79 +282,59 @@ class Property {
         let details = { ...room };
 
         // 2. If Occupied, get Tenant & Contract Info
+        // Note: checking for 'active' contract. If multiple, take latest start_date
         if (room.status === 'occupied') {
-            try {
-                const contractQuery = `
-                    SELECT c.*, u.full_name as tenant_name, u.phone_number as tenant_phone, u.email as tenant_email, u.avatar_url as tenant_avatar
-                    FROM contracts c
-                    JOIN users u ON c.tenant_id = u.user_id
-                    WHERE c.room_id = ? AND c.status = 'active'
-                    ORDER BY c.start_date DESC LIMIT 1
-                `;
-                const [contracts] = await db.execute(contractQuery, [roomId]);
-                if (contracts.length > 0) {
-                    details.contract = contracts[0];
-                }
-            } catch (err) {
-                console.error('Error fetching contract in getRoomDetails:', err.message);
+            const contractQuery = `
+                SELECT c.*, u.full_name as tenant_name, u.phone_number as tenant_phone, u.email as tenant_email, u.avatar_url as tenant_avatar
+                FROM contracts c
+                JOIN users u ON c.tenant_id = u.user_id
+                WHERE c.room_id = ? AND c.status = 'active'
+                ORDER BY c.start_date DESC LIMIT 1
+            `;
+            const [contracts] = await db.execute(contractQuery, [roomId]);
+            if (contracts.length > 0) {
+                details.contract = contracts[0];
             }
         }
 
-        // 3. Get Latest Readings from service_readings
-        try {
-            const elecQuery = `
-                SELECT new_index, (new_index - old_index) as consumption, record_date
-                FROM service_readings 
-                WHERE room_id = ? AND service_type = 'electricity'
-                ORDER BY record_date DESC LIMIT 1`;
-            const [elec] = await db.execute(elecQuery, [roomId]);
-            details.latest_electricity = elec[0] || { new_index: 0, consumption: 0 };
-        } catch (err) {
-            details.latest_electricity = { new_index: 0, consumption: 0 };
-        }
+        // 3. Get Latest Readings
+        // 3. Get Latest Readings from Bills
+        const elecQuery = `
+            SELECT electricity_new as new_index, electricity_consumption as consumption,
+                   billing_month as record_date
+            FROM bills 
+            WHERE room_id = ? AND electricity_new IS NOT NULL 
+            ORDER BY billing_month DESC LIMIT 1`;
+        const [elec] = await db.execute(elecQuery, [roomId]);
+        details.latest_electricity = elec[0] || { new_index: 0, consumption: 0 };
 
-        try {
-            const waterQuery = `
-                SELECT new_index, (new_index - old_index) as consumption, record_date
-                FROM service_readings 
-                WHERE room_id = ? AND service_type = 'water'
-                ORDER BY record_date DESC LIMIT 1`;
-            const [water] = await db.execute(waterQuery, [roomId]);
-            details.latest_water = water[0] || { new_index: 0, consumption: 0 };
-        } catch (err) {
-            details.latest_water = { new_index: 0, consumption: 0 };
-        }
+        const waterQuery = `
+            SELECT water_new as new_index, water_consumption as consumption,
+                   billing_month as record_date
+            FROM bills 
+            WHERE room_id = ? AND water_new IS NOT NULL 
+            ORDER BY billing_month DESC LIMIT 1`;
+        const [water] = await db.execute(waterQuery, [roomId]);
+        details.latest_water = water[0] || { new_index: 0, consumption: 0 };
 
         // 4. Get Assets
-        try {
-            const assetQuery = `SELECT * FROM room_assets WHERE room_id = ?`;
-            const [assets] = await db.execute(assetQuery, [roomId]);
-            details.assets = assets;
-        } catch (err) {
-            details.assets = [];
-        }
+        const assetQuery = `SELECT * FROM room_assets WHERE room_id = ?`;
+        const [assets] = await db.execute(assetQuery, [roomId]);
+        details.assets = assets;
 
         // 5. Get Service Prices
-        try {
-            const configQuery = `SELECT * FROM utility_configs WHERE landlord_id = ?`;
-            const [configs] = await db.execute(configQuery, [room.landlord_id]);
-            details.utility_configs = configs;
-        } catch (err) {
-            details.utility_configs = [];
-        }
+        const configQuery = `SELECT * FROM utility_configs WHERE landlord_id = ?`;
+        const [configs] = await db.execute(configQuery, [room.landlord_id]);
+        details.utility_configs = configs;
 
         // 6. Get Maintenance Requests (Active/Recent)
-        try {
-            const maintenanceQuery = `
-                SELECT * FROM maintenance_requests 
-                WHERE room_id = ? 
-                ORDER BY status = 'open' DESC, request_id DESC 
-                LIMIT 5`;
-            const [maintenance] = await db.execute(maintenanceQuery, [roomId]);
-            details.maintenance_requests = maintenance;
-        } catch (err) {
-            details.maintenance_requests = [];
-        }
+        const maintenanceQuery = `
+            SELECT * FROM maintenance_requests 
+            WHERE room_id = ? 
+            ORDER BY status = 'open' DESC, request_id DESC 
+            LIMIT 5`;
+        const [maintenance] = await db.execute(maintenanceQuery, [roomId]);
+        details.maintenance_requests = maintenance;
 
         return details;
     }

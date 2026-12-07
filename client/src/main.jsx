@@ -34,7 +34,7 @@ import ContractSigning from './pages/tenant/ContractSigning.jsx';
 import TenantContractView from './pages/tenant/TenantContractView.jsx';
 import TenantBills from './pages/tenant/TenantBills.jsx';
 import TenantBillDetail from './pages/tenant/TenantBillDetail.jsx';
-import TenantChat from './pages/tenant/TenantChat.jsx';
+import TenantMessages from './pages/tenant/TenantMessages.jsx';
 import SavedListings from './pages/tenant/SavedListings.jsx';
 import RoommateMatching from './pages/tenant/RoommateMatching.jsx';
 import ServicesPrice from './pages/tenant/ServicesPrice.jsx';
@@ -123,20 +123,22 @@ ReactDOM.createRoot(document.getElementById('root')).render(
               }
             >
               <Route path="dashboard" element={<TenantDashboard />} />
-              <Route path="roommates" element={<RoommateMatching />} />
+
               <Route path="room/:id" element={<RoomDetail />} />
               <Route path="bookings" element={<MyBookings />} />
               <Route path="contract/:id" element={<ContractSigning />} />
               <Route path="my-contract/:id" element={<TenantContractView />} />
               <Route path="bills" element={<TenantBills />} />
               <Route path="bills/:id" element={<TenantBillDetail />} />
-              <Route path="chat" element={<TenantChat />} />
+              <Route path="chat" element={<Navigate to="/tenant/messages" replace state={{ openAssistant: true }} />} />
+              <Route path="messages" element={<ProtectedRoute allowedRoles={['tenant']}><TenantMessages /></ProtectedRoute>} />
               <Route path="profile" element={<UnifiedProfile />} />
               <Route path="saved" element={<SavedListings />} />
             </Route>
 
             {/* DiscoverRooms — public route */}
             <Route path="/tenant/discover" element={<DiscoverRooms />} />
+            <Route path="/tenant/roommates" element={<ProtectedRoute allowedRoles={['tenant']}><RoommateMatching /></ProtectedRoute>} />
             <Route path="/services-price" element={<ServicesPrice />} />
             <Route path="/tenant/services-price" element={<ServicesPrice />} />
 

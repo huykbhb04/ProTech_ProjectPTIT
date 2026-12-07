@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
     ArrowLeft, CircleCheck, ShieldCheck, PenTool,
     Building2, User, FileText, Calendar, Users, Upload,
@@ -35,7 +35,8 @@ const parseTerms = (content) => {
     if (!content) return [];
     try {
         const parsed = typeof content === 'string' ? JSON.parse(content) : content;
-        return Array.isArray(parsed?.terms) ? parsed.terms : [];
+        if (Array.isArray(parsed?.sections)) return parsed.sections.map(section => `${section.heading}\n${section.body}`);
+    return Array.isArray(parsed?.terms) ? parsed.terms : [];
     } catch { return []; }
 };
 
@@ -77,6 +78,8 @@ const ImageUploadBox = ({ label, preview, onChange }) => (
 ══════════════════════════════════════════════════════ */
 const ContractSigning = () => {
     const { id } = useParams();
+    const [searchParams] = useSearchParams();
+    const bookingId = searchParams.get('bookingId');
     const navigate = useNavigate();
     const signaturePadRef = useRef(null);
 
@@ -97,6 +100,7 @@ const ContractSigning = () => {
 
     /* contract options */
     const [duration, setDuration]   = useState(12);
+    const [startDate, setStartDate] = useState('');
     const [occupants, setOccupants] = useState(1);
 
     /* commitments */
@@ -106,7 +110,7 @@ const ContractSigning = () => {
     const allCommitted = Object.values(commits).every(Boolean);
 
     /* computed */
-    const endDate = contract?.start_date ? addMonths(contract.start_date, duration) : '';
+    const endDate = startDate ? addMonths(startDate, duration) : '';
     const terms   = parseTerms(contract?.contract_content);
 
     /* ── fetch contract ── */
@@ -115,6 +119,7 @@ const ContractSigning = () => {
             try {
                 const data = await contractService.getContractDetail(id);
                 setContract(data);
+                setStartDate(data.start_date ? data.start_date.split('T')[0] : '');
                 // pre-fill if tenant info already saved
                 if (data.tenant_full_name) {
                     setInfo({
@@ -164,12 +169,13 @@ const ContractSigning = () => {
 
     /* ── sign submit ── */
     const handleSign = async () => {
-        if (!allCommitted) { toast.error('Vui lòng xác nhận đầy đủ các cam kết'); return; }
-        if (signaturePadRef.current?.isEmpty()) { toast.error('Vui lòng ký tên của bạn'); return; }
-
+        if (!startDate || !endDate || !bookingId) { toast.error('Vui lòng chọn ngày bắt đầu và thời hạn thuê'); return; }
         try {
             setSigning(true);
+            const signature = signaturePadRef.current.toDataURL('image/png');
+            await contractService.claimDraft(id, { bookingId: Number(bookingId), start_date: startDate, end_date: endDate });
             await contractService.updatePersonalInfo(id, info);
+            await contractService.saveTenantSignature(id, signature);
             await contractService.tenantSign(id);
             toast.success('Ký hợp đồng thành công! Chờ chủ nhà xác nhận.');
             navigate(`/tenant/my-contract/${id}`);
@@ -422,12 +428,11 @@ const ContractSigning = () => {
                                         <h3 className="text-base font-black text-gray-900 uppercase tracking-tight">Tùy chọn hợp đồng</h3>
                                     </div>
 
-                                    {/* Duration */}
+                                    {/* Start date and duration */}
                                     <div className="mb-8">
-                                        <div className="flex items-center gap-2 mb-4">
-                                            <Calendar size={15} className="text-indigo-400" />
-                                            <h4 className="text-[11px] font-black text-gray-600 uppercase tracking-widest">Thời hạn thuê</h4>
-                                        </div>
+                                        <div className="flex items-center gap-2 mb-4"><Calendar size={15} className="text-indigo-400" /><h4 className="text-[11px] font-black text-gray-600 uppercase tracking-widest">Ngày bắt đầu thuê</h4></div>
+                                        <input type="date" value={startDate} min={new Date().toISOString().slice(0, 10)} onChange={e => setStartDate(e.target.value)} className="w-full rounded-2xl border-2 border-gray-200 bg-white/60 p-4 font-bold text-gray-800" />
+                                        <div className="flex items-center gap-2 mt-5 mb-4"><Calendar size={15} className="text-indigo-400" /><h4 className="text-[11px] font-black text-gray-600 uppercase tracking-widest">Thời hạn thuê</h4></div>
                                         <div className="grid grid-cols-2 gap-3">
                                             {DURATION_OPTIONS.map(opt => (
                                                 <button key={opt.months} onClick={() => setDuration(opt.months)}
@@ -445,7 +450,7 @@ const ContractSigning = () => {
                                                 </button>
                                             ))}
                                         </div>
-                                        {contract.start_date && (
+                                        {startDate && (
                                             <div className="mt-4 p-4 bg-indigo-50/60 rounded-2xl flex items-center gap-3">
                                                 <Info size={14} className="text-indigo-400 flex-shrink-0" />
                                                 <p className="text-[11px] text-gray-600 font-bold">

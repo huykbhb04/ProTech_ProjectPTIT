@@ -51,12 +51,11 @@ export const createBuilding = createAsyncThunk(
     }
 );
 
-// Update building
 export const updateBuilding = createAsyncThunk(
     'properties/updateBuilding',
-    async ({ id, data }, thunkAPI) => {
+    async ({ buildingId, buildingData }, thunkAPI) => {
         try {
-            return await propertyService.updateBuilding(id, data);
+            return await propertyService.updateBuilding(buildingId, buildingData);
         } catch (error) {
             const message = (error.response && error.response.data && error.response.data.message) || error.message || error.toString();
             return thunkAPI.rejectWithValue(message);
@@ -64,13 +63,12 @@ export const updateBuilding = createAsyncThunk(
     }
 );
 
-// Delete building
-export const deleteBuilding = createAsyncThunk(
-    'properties/deleteBuilding',
-    async (id, thunkAPI) => {
+export const archiveBuilding = createAsyncThunk(
+    'properties/archiveBuilding',
+    async (buildingId, thunkAPI) => {
         try {
-            await propertyService.deleteBuilding(id);
-            return id;
+            await propertyService.archiveBuilding(buildingId);
+            return buildingId;
         } catch (error) {
             const message = (error.response && error.response.data && error.response.data.message) || error.message || error.toString();
             return thunkAPI.rejectWithValue(message);
@@ -175,27 +173,48 @@ export const propertySlice = createSlice({
                 state.isError = true;
                 state.message = action.payload;
             })
+            .addCase(createBuilding.pending, (state) => {
+                state.isLoading = true;
+                state.isError = false;
+            })
             .addCase(createBuilding.fulfilled, (state, action) => {
                 state.isLoading = false;
                 state.isSuccess = true;
-                state.buildings.push(action.payload);
+                state.buildings.unshift(action.payload);
+            })
+            .addCase(createBuilding.rejected, (state, action) => {
+                state.isLoading = false;
+                state.isError = true;
+                state.message = action.payload;
+            })
+            .addCase(updateBuilding.pending, (state) => {
+                state.isLoading = true;
+                state.isError = false;
             })
             .addCase(updateBuilding.fulfilled, (state, action) => {
                 state.isLoading = false;
                 state.isSuccess = true;
-                const updated = action.payload.building || action.payload;
-                const idx = state.buildings.findIndex(b => b.building_id === updated.building_id);
-                if (idx !== -1) {
-                    state.buildings[idx] = { ...state.buildings[idx], ...updated };
-                }
-                if (state.currentBuilding?.building_id === updated.building_id) {
-                    state.currentBuilding = { ...state.currentBuilding, ...updated };
-                }
+                const index = state.buildings.findIndex(building => building.building_id === action.payload.building_id);
+                if (index !== -1) state.buildings[index] = action.payload;
             })
-            .addCase(deleteBuilding.fulfilled, (state, action) => {
+            .addCase(updateBuilding.rejected, (state, action) => {
+                state.isLoading = false;
+                state.isError = true;
+                state.message = action.payload;
+            })
+            .addCase(archiveBuilding.pending, (state) => {
+                state.isLoading = true;
+                state.isError = false;
+            })
+            .addCase(archiveBuilding.fulfilled, (state, action) => {
                 state.isLoading = false;
                 state.isSuccess = true;
-                state.buildings = state.buildings.filter(b => b.building_id !== action.payload);
+                state.buildings = state.buildings.filter(building => building.building_id !== action.payload);
+            })
+            .addCase(archiveBuilding.rejected, (state, action) => {
+                state.isLoading = false;
+                state.isError = true;
+                state.message = action.payload;
             })
             .addCase(getBuilding.pending, (state) => {
                 state.isLoading = true;

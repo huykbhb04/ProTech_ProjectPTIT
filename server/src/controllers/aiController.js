@@ -71,6 +71,30 @@ exports.generateDescription = async (req, res) => {
     }
 };
 
+exports.generateChatResponse = async (message, history = []) => {
+    if (!process.env.GEMINI_API_KEY) throw new Error('Server chưa cấu hình Gemini API Key');
+    const listings = await Listing.getAllActive();
+    const listingsContext = listings.map(item => {
+        const priceFormatted = new Intl.NumberFormat('vi-VN').format(item.rent_price || item.base_price || 0);
+        return `ID Phòng: ${item.room_id || item.id}\nTiêu đề: ${item.title}\nKhu trọ: ${item.building_name || 'N/A'}\nĐịa chỉ: ${item.address || 'N/A'}\nGiá thuê: ${priceFormatted} VNĐ/tháng\nDiện tích: ${item.area || 'N/A'} m2\nTiện ích: ${JSON.stringify(item.amenities || {})}`;
+    }).join('\n---\n');
+    const systemInstruction = `Bạn là trợ lý AI của PropTech, chuyên tư vấn thuê phòng trọ tại Việt Nam. Hãy hỗ trợ người thuê tìm phòng, so sánh giá, tiện ích, lịch xem phòng và hợp đồng. Chỉ đề xuất phòng có trong danh sách thực tế dưới đây; khi giới thiệu phòng, dùng link Markdown /tenant/room/{room_id}.\n\nDanh sách phòng đang hoạt động:\n${listingsContext}`;
+    const chatHistory = Array.isArray(history) ? history.slice(-10).map(item => ({
+        role: item.role === 'user' ? 'user' : 'model',
+        parts: [{ text: String(item.content || '') }],
+    })).filter(item => item.parts[0].text) : [];
+    let lastError;
+    for (const modelName of ['gemini-2.5-flash', 'gemini-1.5-flash', 'gemini-flash-latest']) {
+        try {
+            const model = genAI.getGenerativeModel({ model: modelName, systemInstruction });
+            const session = model.startChat({ history: chatHistory });
+            const result = await session.sendMessage(message);
+            return result.response.text();
+        } catch (error) { lastError = error; }
+    }
+    throw lastError || new Error('All generative models failed');
+};
+
 exports.chat = async (req, res) => {
     const fs = require('fs');
     const logPath = require('path').join(__dirname, '../../server_debug.log');
