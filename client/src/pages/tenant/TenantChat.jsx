@@ -56,11 +56,24 @@ const parseInlineMarkdown = (text) => {
             const isLocal = part.url.startsWith('/') || part.url.startsWith(window.location.origin);
             const path = part.url.startsWith('/') ? part.url : part.url.replace(window.location.origin, '');
             if (isLocal) {
+                const roomMatch = path.match(/^\/tenant\/room\/(\d+)/);
+                if (roomMatch) {
+                    return (
+                        <span key={idx} className="my-2 flex flex-col gap-1.5 rounded-xl border border-indigo-100 bg-indigo-50/70 p-3">
+                            <Link to={path} className="text-xs font-semibold text-indigo-700 underline decoration-indigo-300 underline-offset-2 hover:text-indigo-900">
+                                Mở liên kết phòng {roomMatch[1]}
+                            </Link>
+                            <Link to={path} className="inline-flex w-fit items-center rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-indigo-700">
+                                Xem chi tiết
+                            </Link>
+                        </span>
+                    );
+                }
                 return (
                     <Link
                         key={idx}
                         to={path}
-                        className="inline-flex items-center gap-0.5 px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl font-bold border border-indigo-100 text-xs transition-colors my-0.5"
+                        className="inline-flex items-center gap-0.5 rounded-lg border border-indigo-100 bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-700 transition-colors hover:bg-indigo-100"
                     >
                         {part.label}
                     </Link>
@@ -106,7 +119,7 @@ const parseInlineMarkdown = (text) => {
 /**
  * Custom Simple Markdown Renderer
  */
-const renderMarkdown = (text) => {
+export const renderMarkdown = (text) => {
     if (!text) return null;
 
     const lines = text.split('\n');

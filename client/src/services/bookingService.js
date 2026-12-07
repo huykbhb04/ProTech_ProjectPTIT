@@ -21,8 +21,12 @@ const bookingService = {
         const response = await api.put(`/bookings/${id}/confirm`, confirmData);
         return response.data;
     },
-    rejectBooking: async (id) => {
-        const response = await api.put(`/bookings/${id}/reject`);
+    completeBooking: async (id) => {
+        const response = await api.put(`/bookings/${id}/complete`);
+        return response.data;
+    },
+    rejectBooking: async (id, data = {}) => {
+        const response = await api.put(`/bookings/${id}/reject`, data);
         return response.data;
     },
     createReservation: async (reservationData) => {

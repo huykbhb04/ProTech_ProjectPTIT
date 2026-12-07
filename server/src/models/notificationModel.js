@@ -21,9 +21,9 @@ class Notification {
         return rows;
     }
 
-    static async markAsRead(notiId) {
-        const query = 'UPDATE notifications SET is_read = 1 WHERE noti_id = ?';
-        const [result] = await db.execute(query, [notiId]);
+    static async markAsRead(notiId, userId) {
+        const query = 'UPDATE notifications SET is_read = 1 WHERE noti_id = ? AND user_id = ?';
+        const [result] = await db.execute(query, [notiId, userId]);
         return result.affectedRows > 0;
     }
 

@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
-import { getMyBuildings, createBuilding, reset } from '../../features/properties/propertySlice';
+import { getMyBuildings, createBuilding, updateBuilding, archiveBuilding, reset } from '../../features/properties/propertySlice';
 import {
     Plus, House, Home, MapPin, Loader, Building2, Search, Grid3x3, List,
-    X, Pencil, Trash2, Eye, Bed, Layers, Sparkles
+    X, Pencil, Archive, Eye, Bed, Layers, Sparkles
 } from 'lucide-react';
 import axios from 'axios';
 import aiService from '../../services/aiService';
@@ -121,7 +121,7 @@ const BuildingRow = ({ building, onEdit, onDelete, onView }) => (
                     className="p-2 rounded-lg hover:bg-red-50 transition-colors"
                     title="Xóa"
                 >
-                    <Trash2 style={{ color: '#ba1a1a', width: 16, height: 16 }} />
+                    <Archive style={{ color: '#ba1a1a', width: 16, height: 16 }} />
                 </button>
             </div>
         </td>
@@ -138,7 +138,7 @@ const Field = ({ label, children }) => (
 
 /* ── Modal ── */
 const BuildingModal = ({
-    isOpen, onClose, onSubmit, loading,
+    isOpen, onClose, onSubmit, loading, editing,
     provinces, districts, wards,
     selProvince, selDistrict, selWard,
     setSelProvince, setSelDistrict, setSelWard,
@@ -171,8 +171,8 @@ const BuildingModal = ({
                     style={{ borderColor: '#e2e8f0', backgroundColor: '#faf8ff' }}
                 >
                     <div>
-                        <p className="text-[11.5px] font-semibold text-[#737686] uppercase tracking-wider">Mới</p>
-                        <h2 className="text-[20px] font-semibold text-[#0c1a3a]">Thêm Tòa nhà</h2>
+                        <p className="text-[11.5px] font-semibold text-[#737686] uppercase tracking-wider">{editing ? 'Cập nhật' : 'Mới'}</p>
+                        <h2 className="text-[20px] font-semibold text-[#0c1a3a]">{editing ? 'Chỉnh sửa tòa nhà' : 'Thêm tòa nhà'}</h2>
                     </div>
                     <button onClick={onClose} className="p-2 hover:bg-[#f1f4fb] rounded-lg transition-colors">
                         <X style={{ color: '#737686', width: 20, height: 20 }} />
@@ -199,64 +199,67 @@ const BuildingModal = ({
                             <MapPin style={{ width: 14, height: 14, color: '#004ac6' }} />
                             Địa chỉ
                         </p>
-                        <div className="grid grid-cols-3 gap-3">
-                            <select
-                                className={inputCls}
-                                style={selectStyle}
-                                value={selProvince}
-                                onChange={e => setSelProvince(e.target.value)}
-                                required
-                            >
-                                <option value="">Tỉnh/Thành</option>
-                                {provinces.map(p => <option key={p.code} value={p.code}>{p.name}</option>)}
-                            </select>
-                            <select
-                                className={inputCls}
-                                style={selectStyle}
-                                disabled={!selProvince}
-                                value={selDistrict}
-                                onChange={e => setSelDistrict(e.target.value)}
-                                required
-                            >
-                                <option value="">Quận/Huyện</option>
-                                {districts.map(d => <option key={d.code} value={d.code}>{d.name}</option>)}
-                            </select>
-                            <select
-                                className={inputCls}
-                                style={selectStyle}
-                                disabled={!selDistrict}
-                                value={selWard}
-                                onChange={e => setSelWard(e.target.value)}
-                                required
-                            >
-                                <option value="">Phường/Xã</option>
-                                {wards.map(w => <option key={w.code} value={w.code}>{w.name}</option>)}
-                            </select>
-                        </div>
-                        {locLoading && <p className="text-[11.5px] text-[#004ac6] font-semibold">Đang tải...</p>}
+                        {!editing && (
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <select
+                                    className={inputCls}
+                                    style={selectStyle}
+                                    value={selProvince}
+                                    onChange={e => setSelProvince(e.target.value)}
+                                    required
+                                >
+                                    <option value="">Tỉnh/Thành</option>
+                                    {provinces.map(p => <option key={p.code} value={p.code}>{p.name}</option>)}
+                                </select>
+                                <select
+                                    className={inputCls}
+                                    style={selectStyle}
+                                    disabled={!selProvince}
+                                    value={selDistrict}
+                                    onChange={e => setSelDistrict(e.target.value)}
+                                    required
+                                >
+                                    <option value="">Quận/Huyện</option>
+                                    {districts.map(d => <option key={d.code} value={d.code}>{d.name}</option>)}
+                                </select>
+                                <select
+                                    className={inputCls}
+                                    style={selectStyle}
+                                    disabled={!selDistrict}
+                                    value={selWard}
+                                    onChange={e => setSelWard(e.target.value)}
+                                    required
+                                >
+                                    <option value="">Phường/Xã</option>
+                                    {wards.map(w => <option key={w.code} value={w.code}>{w.name}</option>)}
+                                </select>
+                            </div>
+                        )}
+                        {locLoading && !editing && <p className="text-[11.5px] text-[#004ac6] font-semibold">Đang tải...</p>}
                         <input
                             type="text"
                             required
                             className={inputCls}
                             style={{ ...inputBorder, backgroundColor: '#ffffff' }}
-                            placeholder="Số nhà, tên đường..."
+                            placeholder={editing ? 'Địa chỉ đầy đủ...' : 'Số nhà, tên đường...'}
                             value={form.detailAddress}
                             onChange={e => setForm({ ...form, detailAddress: e.target.value })}
                         />
                     </div>
 
-                    {/* Map Picker */}
-                    <Field label="Vị trí bản đồ">
-                        <LocationPicker
-                            position={form.coordinates}
-                            onLocationChange={latlng => setForm({ ...form, coordinates: latlng })}
-                        />
-                        {form.coordinates && (
-                            <p className="text-[11.5px] text-[#004ac6] font-semibold mt-1">
-                                ✓ Đã chọn: {form.coordinates.lat.toFixed(6)}, {form.coordinates.lng.toFixed(6)}
-                            </p>
-                        )}
-                    </Field>
+            {!editing && (
+                <Field label="Vị trí bản đồ">
+                    <LocationPicker
+                        position={form.coordinates}
+                        onLocationChange={latlng => setForm({ ...form, coordinates: latlng })}
+                    />
+                    {form.coordinates && (
+                        <p className="text-[11.5px] text-[#004ac6] font-semibold mt-1">
+                            ✓ Đã chọn: {form.coordinates.lat.toFixed(6)}, {form.coordinates.lng.toFixed(6)}
+                        </p>
+                    )}
+                </Field>
+            )}
 
                     <div className="grid grid-cols-2 gap-4">
                         <Field label="Loại hình">
@@ -328,10 +331,12 @@ const BuildingModal = ({
                         >
                             {loading ? (
                                 <Loader style={{ width: 16, height: 16 }} className="animate-spin" />
+                            ) : editing ? (
+                                <Pencil style={{ width: 16, height: 16 }} />
                             ) : (
                                 <Plus style={{ width: 16, height: 16 }} />
                             )}
-                            Tạo tòa nhà
+                            {editing ? 'Lưu thay đổi' : 'Tạo tòa nhà'}
                         </button>
                     </div>
                 </form>
@@ -342,9 +347,11 @@ const BuildingModal = ({
 
 /* ── Main Component ── */
 const PropertyList = () => {
+    const navigate = useNavigate();
     const dispatch = useDispatch();
     const { buildings, isLoading, isError, message } = useSelector(s => s.properties);
     const [showModal, setShowModal] = useState(false);
+    const [editingBuilding, setEditingBuilding] = useState(null);
     const [filter, setFilter] = useState('all');
     const [searchTerm, setSearchTerm] = useState('');
     const [viewMode, setViewMode] = useState('table');
@@ -390,23 +397,51 @@ const PropertyList = () => {
             .finally(() => setLocLoading(false));
     }, [selDistrict]);
 
-    const handleSubmit = (e) => {
+    const emptyForm = () => ({
+        name: '', type: 'apartment', totalFloors: 1, description: '', detailAddress: '', coordinates: null
+    });
+
+    const closeModal = () => {
+        setShowModal(false);
+        setEditingBuilding(null);
+        setForm(emptyForm());
+        setSelProvince('');
+        setSelDistrict('');
+        setSelWard('');
+    };
+
+    const handleSubmit = async (e) => {
         e.preventDefault();
-        const pName = provinces.find(p => p.code == selProvince)?.name || '';
-        const dName = districts.find(d => d.code == selDistrict)?.name || '';
-        const wName = wards.find(w => w.code == selWard)?.name || '';
-        if (!pName || !dName || !wName || !form.detailAddress) {
-            toast.error('Vui lòng nhập đầy đủ địa chỉ!');
+        const address = editingBuilding
+            ? form.detailAddress.trim()
+            : [
+                form.detailAddress.trim(),
+                provinces.find(p => p.code == selProvince)?.name,
+                districts.find(d => d.code == selDistrict)?.name,
+                wards.find(w => w.code == selWard)?.name
+            ].filter(Boolean).join(', ');
+        if (!form.name.trim() || !address || (!editingBuilding && (!selProvince || !selDistrict || !selWard))) {
+            toast.error(editingBuilding ? 'Vui lòng nhập tên và địa chỉ.' : 'Vui lòng nhập đầy đủ địa chỉ!');
             return;
         }
-        dispatch(createBuilding({
-            ...form,
-            address: `${form.detailAddress}, ${wName}, ${dName}, ${pName}`,
-            coordinates: form.coordinates ? JSON.stringify(form.coordinates) : null
-        }));
-        setShowModal(false);
-        setForm({ name: '', type: 'apartment', totalFloors: 1, description: '', detailAddress: '', coordinates: null });
-        setSelProvince(''); setSelDistrict(''); setSelWard('');
+        const payload = {
+            name: form.name.trim(),
+            address,
+            type: form.type,
+            totalFloors: form.totalFloors,
+            description: form.description,
+            coordinates: form.coordinates
+        };
+        const action = editingBuilding
+            ? updateBuilding({ buildingId: editingBuilding.building_id, buildingData: payload })
+            : createBuilding(payload);
+        const result = await dispatch(action);
+        if (result.meta.requestStatus === 'fulfilled') {
+            toast.success(editingBuilding ? 'Đã cập nhật tòa nhà.' : 'Đã tạo tòa nhà.');
+            closeModal();
+        } else {
+            toast.error(result.payload || 'Không thể lưu tòa nhà.');
+        }
     };
 
     const handleAI = async () => {
@@ -428,19 +463,34 @@ const PropertyList = () => {
         }
     };
 
-    const handleDelete = (building) => {
-        toast.error('Chức năng xóa đang phát triển');
+    const handleDelete = async (building) => {
+        const confirmed = window.confirm(
+            `Lưu trữ "${building.name}"? Tòa nhà sẽ không còn hiển thị trong danh sách nhưng dữ liệu lịch sử được giữ lại.`
+        );
+        if (!confirmed) return;
+        const result = await dispatch(archiveBuilding(building.building_id));
+        if (result.meta.requestStatus === 'fulfilled') toast.success('Đã lưu trữ tòa nhà.');
+        else toast.error(result.payload || 'Không thể lưu trữ tòa nhà.');
     };
 
     const handleEdit = (building) => {
-        toast.error('Chức năng sửa đang phát triển');
+        setEditingBuilding(building);
+        setForm({
+            name: building.name || '',
+            type: building.type || 'apartment',
+            totalFloors: building.total_floors || 1,
+            description: building.description || '',
+            detailAddress: building.address || '',
+            coordinates: building.coordinates || null
+        });
+        setShowModal(true);
     };
 
-    const handleView = (building) => {
-        window.location.href = `/landlord/properties/${building.building_id}`;
-    };
+    const handleView = (building) => navigate(`/landlord/properties/${building.building_id}`);
 
-    // Calculate stats from database-backed fields
+    useEffect(() => {
+        if (isError && message) toast.error(message);
+    }, [isError, message]);
     const stats = {
         total: buildings.length,
         totalRooms: buildings.reduce((sum, b) => sum + Number(b.room_count || 0), 0),
@@ -477,7 +527,7 @@ const PropertyList = () => {
                     <h1 className="text-[24px] font-semibold text-[#0c1a3a] leading-8">Tòa nhà & Phòng</h1>
                 </div>
                 <button
-                    onClick={() => setShowModal(true)}
+                    onClick={() => { setEditingBuilding(null); setForm(emptyForm()); setShowModal(true); }}
                     className="flex items-center gap-2 px-4 py-2 rounded-lg text-white text-sm font-semibold hover:opacity-90 transition-all"
                     style={{ backgroundColor: '#004ac6' }}
                 >
@@ -580,7 +630,7 @@ const PropertyList = () => {
                 <div
                     className="flex flex-col items-center justify-center py-20 rounded-[14px] border border-dashed cursor-pointer hover:border-[#004ac6]/30 transition-colors"
                     style={{ borderColor: '#e2e8f0' }}
-                    onClick={() => setShowModal(true)}
+                    onClick={() => { setEditingBuilding(null); setForm(emptyForm()); setShowModal(true); }}
                 >
                     <div
                         className="w-16 h-16 rounded-full flex items-center justify-center mb-4"
@@ -592,11 +642,36 @@ const PropertyList = () => {
                     <p className="text-[11.5px] text-[#737686] mt-1">Bấm để thêm tòa nhà đầu tiên</p>
                 </div>
             ) : (
-                <div
-                    className="rounded-[14px] overflow-hidden border"
-                    style={{ backgroundColor: '#ffffff', borderColor: '#e2e8f0' }}
-                >
-                    <table className="w-full text-left">
+                viewMode === 'grid' ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+                        {filteredBuildings.map(building => (
+                            <div key={building.building_id} className="rounded-[14px] border bg-white p-5 hover:border-[#004ac6]/40 transition-colors">
+                                <div className="flex items-start justify-between gap-3">
+                                    <button onClick={() => handleView(building)} className="flex items-start gap-3 text-left min-w-0">
+                                        <div className="w-11 h-11 shrink-0 rounded-lg flex items-center justify-center" style={{ backgroundColor: '#f1f4fb' }}>
+                                            <Building2 style={{ color: '#004ac6', width: 20, height: 20 }} />
+                                        </div>
+                                        <div className="min-w-0">
+                                            <p className="font-bold text-[#0c1a3a] truncate">{building.name}</p>
+                                            <p className="text-[11.5px] text-[#737686] flex items-start gap-1 mt-1"><MapPin className="shrink-0 mt-0.5" style={{ width: 11, height: 11 }} /> <span className="line-clamp-2">{building.address}</span></p>
+                                        </div>
+                                    </button>
+                                    <div className="flex shrink-0 gap-1">
+                                        <button onClick={() => handleEdit(building)} className="p-2 rounded-lg hover:bg-[#f1f4fb]" title="Chỉnh sửa"><Pencil style={{ color: '#737686', width: 16, height: 16 }} /></button>
+                                        <button onClick={() => handleDelete(building)} className="p-2 rounded-lg hover:bg-red-50" title="Lưu trữ"><Archive style={{ color: '#ba1a1a', width: 16, height: 16 }} /></button>
+                                    </div>
+                                </div>
+                                <div className="flex items-center justify-between mt-5 pt-4 border-t" style={{ borderColor: '#e2e8f0' }}>
+                                    <span className="text-[12px] font-semibold text-[#003b9e]">{building.room_count || 0} phòng</span>
+                                    <span className="text-[12px] text-[#737686]">{building.total_floors || 1} tầng</span>
+                                    <span className="text-[12px] text-[#16a34a]">{building.occupied_count || 0} thuê</span>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                ) : (
+                <div className="rounded-[14px] overflow-x-auto border" style={{ backgroundColor: '#ffffff', borderColor: '#e2e8f0' }}>
+                    <table className="w-full min-w-[850px] text-left">
                         <thead style={{ backgroundColor: '#f8fafc' }}>
                             <tr className="border-b" style={{ borderColor: '#e2e8f0' }}>
                                 <th className="px-6 py-3 text-[11.5px] font-semibold text-[#737686] uppercase tracking-wider">Tòa nhà</th>
@@ -608,23 +683,16 @@ const PropertyList = () => {
                             </tr>
                         </thead>
                         <tbody className="divide-y" style={{ borderColor: '#e2e8f0' }}>
-                            {filteredBuildings.map(building => (
-                                <BuildingRow
-                                    key={building.building_id}
-                                    building={building}
-                                    onEdit={handleEdit}
-                                    onDelete={handleDelete}
-                                    onView={handleView}
-                                />
-                            ))}
+                            {filteredBuildings.map(building => <BuildingRow key={building.building_id} building={building} onEdit={handleEdit} onDelete={handleDelete} onView={handleView} />)}
                         </tbody>
                     </table>
                 </div>
+                )
             )}
 
             {/* FAB */}
             <button
-                onClick={() => setShowModal(true)}
+                onClick={() => { setEditingBuilding(null); setForm(emptyForm()); setShowModal(true); }}
                 className="fixed bottom-6 right-6 w-14 h-14 rounded-full flex items-center justify-center shadow-lg hover:scale-105 transition-transform z-50"
                 style={{ backgroundColor: '#004ac6', color: 'white' }}
             >
@@ -634,10 +702,10 @@ const PropertyList = () => {
             {/* Modal */}
             <BuildingModal
                 isOpen={showModal}
-                onClose={() => setShowModal(false)}
+                onClose={closeModal}
                 onSubmit={handleSubmit}
                 loading={isLoading}
-                building={null}
+                editing={Boolean(editingBuilding)}
                 provinces={provinces}
                 districts={districts}
                 wards={wards}

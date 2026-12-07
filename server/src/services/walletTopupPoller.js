@@ -36,7 +36,16 @@ const reconcileTopups = async () => {
             await connection.beginTransaction();
             const [lockRows] = await connection.execute('SELECT * FROM wallet_topups WHERE topup_id = ? FOR UPDATE', [topup.topup_id]);
             const locked = lockRows[0];
-            if (!locked || locked.status === 'credited') {
+            const bankRef = String(hit.id || hit.transactionId || hit.ref || '');
+            if (!bankRef || !locked || !['pending', 'matched'].includes(locked.status) || locked.payment_method !== 'vietqr') {
+                await connection.rollback();
+                continue;
+            }
+            const [usedRefs] = await connection.execute(
+                'SELECT topup_id FROM wallet_topups WHERE matched_bank_ref = ? AND topup_id <> ? LIMIT 1 FOR UPDATE',
+                [bankRef, locked.topup_id]
+            );
+            if (usedRefs.length) {
                 await connection.rollback();
                 continue;
             }
@@ -44,7 +53,7 @@ const reconcileTopups = async () => {
             await connection.execute('UPDATE users SET wallet_balance = wallet_balance + ? WHERE user_id = ?', [locked.amount, locked.user_id]);
             await connection.execute(
                 `UPDATE wallet_topups SET status = 'credited', matched_bank_ref = ?, matched_description = ?, matched_at = NOW(), credited_at = NOW() WHERE topup_id = ?`,
-                [String(hit.id || hit.transactionId || hit.ref || ''), String(hit.description || hit.transferContent || hit.memo || ''), locked.topup_id]
+                [bankRef, String(hit.description || hit.transferContent || hit.memo || ''), locked.topup_id]
             );
             await connection.execute(
                 `INSERT INTO transactions (bill_id, gateway_ref_id, amount, bank_code, status) VALUES (NULL, ?, ?, ?, 'success')`,

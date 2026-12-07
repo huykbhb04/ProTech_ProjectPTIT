@@ -17,14 +17,7 @@
 @media(max-width:640px){.rm-status-panel{padding:19px}.rm-status-heading{flex-direction:column;gap:12px}}
 
 .rm-match .rm-match-reason{font-size:12px;color:#72788b;line-height:1.6;margin-top:18px}
-.rm-contact{border-top:1px solid #eeebf5;margin-top:20px;padding-top:18px}
-.rm-contact h4{font-size:13px;font-weight:700;color:#27324a;margin-bottom:13px}
-.rm-contact-rows{display:flex;flex-direction:column;gap:12px}
-.rm-contact-rows>div{display:grid;grid-template-columns:16px 98px minmax(0,1fr);gap:9px;align-items:start;font-size:12px;line-height:1.6}
-.rm-contact-rows svg{color:#9174ce;margin-top:2px}
-.rm-contact-label{color:#81869a}.rm-contact-value{color:#424d65;overflow-wrap:anywhere;user-select:text}
-.rm-contact-missing{color:#9a9faf;font-style:italic}
-@media(max-width:540px){.rm-contact-rows>div{grid-template-columns:16px minmax(0,1fr)}.rm-contact-label,.rm-contact-value,.rm-contact-missing{grid-column:2}}
+.rm-contact{border-top:1px solid #eeebf5;margin-top:20px;padding-top:18px}.rm-contact-private{font-size:12px;color:#72788b;line-height:1.6;margin:0 0 13px}.rm-message-button{display:inline-flex;align-items:center;gap:7px;border:1px solid #dcd4f3;border-radius:10px;padding:9px 13px;background:#f7f3ff;color:#6540d7;font-size:12px;font-weight:700}.rm-message-button:hover{background:#eee7ff}.rm-message-button:disabled{opacity:.6;cursor:wait}
 
 .rm-google-search{margin-bottom:12px;position:relative;z-index:2}
 .rm-google-search-feedback{font-size:11px;color:#777e91;line-height:1.5;margin-top:7px}

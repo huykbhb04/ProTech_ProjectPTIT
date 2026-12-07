@@ -1,9 +1,9 @@
 const axios = require('axios');
 const crypto = require('crypto');
 const Monetization = require('../models/monetizationModel');
-const Listing = require('../models/listingModel');
 const db = require('../config/database');
 const WalletTopup = require('../models/walletTopupModel');
+const { getListingForLandlord } = require('../middleware/ownershipMiddleware');
 
 exports.getPackages = async (req, res) => {
     try {
@@ -251,12 +251,13 @@ exports.processPayment = async (req, res) => {
         if (!['package', 'premium_service', 'listing_renewal'].includes(paymentType)) {
             throw new Error('Loại thanh toán không hợp lệ');
         }
-        if (!Number.isInteger(days) || days < 1) {
-            throw new Error('Số ngày không hợp lệ');
+        if (!Number.isInteger(days) || days < 1 || days > 365) {
+            throw new Error('Thời hạn thanh toán không hợp lệ');
         }
 
         const [listingRows] = await connection.execute(
-            `SELECT rl.listing_id, rl.expires_at, rl.premium_until, rl.status
+            `SELECT rl.listing_id, rl.expires_at, rl.premium_until, rl.status,
+                    r.status AS room_status
              FROM room_listings rl
              JOIN rooms r ON rl.room_id = r.room_id
              JOIN buildings b ON r.building_id = b.building_id
@@ -266,6 +267,9 @@ exports.processPayment = async (req, res) => {
         );
         const listing = listingRows[0];
         if (!listing) throw new Error('Tin đăng không tồn tại hoặc không thuộc quyền quản lý của bạn');
+        if (['locked', 'hidden', 'closed'].includes(listing.status) || listing.room_status !== 'available') {
+            throw new Error('Tin đăng hiện không đủ điều kiện gia hạn hoặc nâng cấp');
+        }
 
         let parsedReferenceId = referenceId;
         let computedAmount;
@@ -296,6 +300,12 @@ exports.processPayment = async (req, res) => {
 
         if (!Number.isFinite(computedAmount) || computedAmount <= 0) {
             throw new Error('Giá dịch vụ không hợp lệ');
+        }
+        if (req.body.amount != null && Number(req.body.amount) !== computedAmount) {
+            const error = new Error('Giá xác nhận khác giá hiện tại; chưa trừ tiền.');
+            error.statusCode = 409;
+            error.currentAmount = computedAmount;
+            throw error;
         }
 
         const [walletRows] = await connection.execute(
@@ -354,7 +364,10 @@ exports.processPayment = async (req, res) => {
     } catch (error) {
         await connection.rollback();
         console.error(error);
-        res.status(400).json({ message: error.message || 'Lỗi xử lý thanh toán' });
+        res.status(error.statusCode || 400).json({
+            message: error.message || 'Lỗi xử lý thanh toán',
+            ...(error.currentAmount !== undefined ? { amount: error.currentAmount } : {}),
+        });
     } finally {
         connection.release();
     }
@@ -365,7 +378,8 @@ exports.getRenewalQuote = async (req, res) => {
         const { listingId } = req.params;
         const { durationDays = 30 } = req.query;
         const days = Number(durationDays || 30);
-        const listing = await Listing.getByRoomIdFromListingId ? await Listing.getByRoomIdFromListingId(listingId) : null;
+        if (!Number.isInteger(days) || days < 1 || days > 365) return res.status(400).json({ message: 'Thời hạn không hợp lệ' });
+        if (!await getListingForLandlord(listingId, req.user.user_id)) return res.status(404).json({ message: 'Không tìm thấy tin đăng' });
         const pricePerDay = 10000;
         const amount = pricePerDay * days;
         res.json({ listingId, durationDays: days, amount });

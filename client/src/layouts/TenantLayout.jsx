@@ -10,7 +10,7 @@ import { resetSavedListings } from '../features/savedListings/savedListingsSlice
 import TopNavbar from '../components/layout/TopNavbar';
 import TenantSiteNavbar from '../components/layout/TenantSiteNavbar';
 
-const tenantSitePaths = ['/tenant/profile', '/tenant/saved', '/tenant/bookings'];
+const tenantSitePaths = ['/tenant/profile', '/tenant/saved', '/tenant/bookings', '/tenant/messages'];
 
 const TenantLayout = () => {
     const navigate = useNavigate();
@@ -28,7 +28,7 @@ const TenantLayout = () => {
         { icon: Search, label: 'Tìm phòng', path: '/tenant/discover' },
         ...(user?.role === 'tenant' ? [{ icon: Users, label: 'Tìm bạn', path: '/tenant/roommates' }] : []),
         { icon: CreditCard, label: 'Hóa đơn', path: '/tenant/bills' },
-        { icon: MessageSquare, label: 'AI Chat', path: '/tenant/chat' },
+        { icon: MessageSquare, label: 'Tin nhắn', path: '/tenant/messages' },
         { icon: Calendar, label: 'Lịch hẹn', path: '/tenant/bookings' },
         { icon: Heart, label: 'Đã lưu', path: '/tenant/saved', badge: state => state.savedListings?.savedIds?.length || 0 },
         { icon: User, label: 'Cá nhân', path: '/tenant/profile' },

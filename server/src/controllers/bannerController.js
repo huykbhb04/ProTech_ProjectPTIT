@@ -22,11 +22,12 @@ exports.createBannerRequest = async (req, res) => {
              JOIN rooms r ON rl.room_id = r.room_id
              JOIN buildings b ON r.building_id = b.building_id
              WHERE rl.listing_id = ? AND b.landlord_id = ? AND rl.status = 'active'
+               AND (rl.expires_at IS NULL OR rl.expires_at > NOW())
              FOR UPDATE`,
             [listingId, landlordId]
         );
         if (listings.length === 0) {
-            throw new Error('Tin đăng không tồn tại, không thuộc quyền quản lý hoặc chưa active.');
+            throw new Error('Tin đăng không tồn tại, không thuộc quyền quản lý hoặc đã hết hạn.');
         }
 
         const [services] = await connection.query(

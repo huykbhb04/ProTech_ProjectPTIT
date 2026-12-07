@@ -2,10 +2,10 @@ import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import {
-    TrendingUp, House, Home, Users, TriangleAlert, CircleAlert,
-    Receipt, CircleCheck, CheckCircle, Wrench, Bell, CircleQuestionMark, User,
-    Building2, Plus, FileText, Download, ArrowRight, MapPin,
-    Star, Settings, ChevronRight, Activity, Calendar
+    TrendingUp, Home, Users, TriangleAlert,
+    Receipt, CheckCircle, Bell, CircleQuestionMark, User,
+    Building2,
+    Star, Calendar
 } from 'lucide-react';
 import notificationService from '../../services/notificationService';
 import statisticsService from '../../services/statisticsService';
@@ -150,67 +150,18 @@ const QuickAccessBtn = ({ icon: Icon, label, onClick }) => (
     </button>
 );
 
-/* ── Map Placeholder ── */
-const MapPlaceholder = ({ location, stats }) => (
-    <div
-        className="rounded-[14px] p-4 border"
-        style={{ backgroundColor: '#ffffff', borderColor: '#e2e8f0' }}
-    >
-        <div className="flex items-center justify-between mb-4">
-            <h3 className="text-sm font-bold text-[#0c1a3a]">Vị trí tài sản</h3>
-            <MapPin style={{ color: '#737686', width: 20, height: 20 }} />
+/* ── Portfolio summary ── */
+const PortfolioSummary = ({ totalBuildings, totalRooms, occupiedRooms }) => (
+    <div className="rounded-[14px] border bg-white p-5" style={{ borderColor: '#e2e8f0' }}>
+        <div className="mb-4 flex items-center justify-between">
+            <h3 className="text-sm font-bold text-[#0c1a3a]">Danh mục đang quản lý</h3>
+            <Building2 style={{ color: '#737686', width: 20, height: 20 }} />
         </div>
-        <div
-            className="aspect-square rounded-lg relative overflow-hidden"
-            style={{ backgroundColor: '#e2e8f0' }}
-        >
-            <img
-                src="https://images.unsplash.com/photo-1524661135-423995f22d0b?w=400&h=400&fit=crop"
-                alt="Map"
-                className="w-full h-full object-cover opacity-80"
-            />
-            <div
-                className="absolute inset-0"
-                style={{ backgroundColor: 'rgba(0, 74, 198, 0.1)' }}
-            />
-            <div
-                className="absolute bottom-4 left-4 right-4 p-3 rounded-lg border"
-                style={{
-                    backgroundColor: 'rgba(255, 255, 255, 0.9)',
-                    backdropFilter: 'blur(8px)',
-                    borderColor: 'rgba(255, 255, 255, 0.2)'
-                }}
-            >
-                <p className="text-[11.5px] font-bold text-[#0c1a3a]">{location}</p>
-                <p className="text-[10px] text-[#737686]">{stats}</p>
-            </div>
+        <div className="grid grid-cols-3 gap-3 text-center">
+            <div><p className="text-xl font-bold text-[#004ac6]">{totalBuildings}</p><p className="text-[11px] text-[#737686]">Tòa nhà</p></div>
+            <div><p className="text-xl font-bold text-[#0c1a3a]">{totalRooms}</p><p className="text-[11px] text-[#737686]">Tổng phòng</p></div>
+            <div><p className="text-xl font-bold text-emerald-600">{occupiedRooms}</p><p className="text-[11px] text-[#737686]">Đang thuê</p></div>
         </div>
-    </div>
-);
-
-/* ── Satisfaction Card ── */
-const SatisfactionCard = ({ rating, reviewCount }) => (
-    <div
-        className="rounded-[14px] p-4 border border-[#e2e8f0]"
-        style={{ backgroundColor: '#ffffff' }}
-    >
-        <p className="text-[11.5px] font-semibold uppercase mb-1" style={{ color: '#737686' }}>
-            Chỉ số hài lòng
-        </p>
-        <div className="flex items-end gap-3">
-            <h4 className="text-[48px] font-bold leading-none" style={{ color: '#004ac6' }}>
-                {rating}
-            </h4>
-            <div className="flex items-center mb-1 gap-0.5">
-                {[1, 2, 3, 4].map((i) => (
-                    <Star key={i} style={{ color: '#004ac6', width: 14, height: 14, fill: '#004ac6' }} />
-                ))}
-                <Star style={{ color: '#004ac6', width: 14, height: 14, fill: 'none', stroke: '#004ac6', strokeWidth: 2 }} />
-            </div>
-        </div>
-        <p className="text-sm mt-2" style={{ color: '#737686' }}>
-            Dựa trên {reviewCount} phản hồi từ khách thuê trong tháng qua.
-        </p>
     </div>
 );
 
@@ -288,8 +239,8 @@ const TopAppBar = ({ user }) => {
                     <Link to="/landlord/properties" className="text-[#004ac6] font-bold border-b-2 border-[#004ac6] pb-1 text-sm">
                         Tất cả tòa nhà
                     </Link>
-                    <Link to="/landlord/reports" className="text-[#434655] font-medium hover:text-[#004ac6] transition-all text-sm">
-                        Báo cáo tháng
+                    <Link to="/landlord/bills" className="text-[#434655] font-medium hover:text-[#004ac6] transition-all text-sm">
+                        Hóa đơn
                     </Link>
                 </div>
             </div>
@@ -306,11 +257,11 @@ const TopAppBar = ({ user }) => {
                     </Link>
                 </div>
                 <Link
-                    to="/landlord/properties/new"
+                    to="/landlord/properties"
                     className="text-white px-4 py-1.5 rounded-lg text-sm font-semibold hover:opacity-90 transition-all"
                     style={{ backgroundColor: '#004ac6' }}
                 >
-                    + Thêm tòa nhà
+                    + Quản lý tòa nhà
                 </Link>
             </div>
         </header>
@@ -430,8 +381,6 @@ const LandlordDashboard = () => {
                 <AlertBanner
                     type="warning"
                     message={`Có ${stats.openRequests} yêu cầu bảo trì đang chờ xử lý.`}
-                    actionText="Xem ngay"
-                    onAction={() => navigate('/landlord/maintenance')}
                 />
             )}
 
@@ -444,16 +393,16 @@ const LandlordDashboard = () => {
                             icon={TrendingUp}
                             iconBg="#eff4ff"
                             iconColor="#004ac6"
-                            trend="+12%"
-                            label="Doanh thu"
-                            value={fmt(stats?.totalRevenue || 0)}
+                            trend={stats?.revenueGrowthPercent == null ? 'Chưa đủ dữ liệu' : `${stats.revenueGrowthPercent >= 0 ? '+' : ''}${stats.revenueGrowthPercent}%`}
+                            label="Doanh thu tháng"
+                            value={fmt(stats?.monthlyRevenue || 0)}
                         />
                         <StatCard
                             icon={Home}
                             iconBg="#f0fdf4"
                             iconColor="#16a34a"
-                            trend="98%"
-                            label="Tỷ lệ trống"
+                            trend={`${stats?.occupancyRate ?? 0}%`}
+                            label="Phòng trống"
                             value={stats?.vacantRooms || 0}
                             suffix=" Phòng"
                         />
@@ -461,7 +410,7 @@ const LandlordDashboard = () => {
                             icon={Users}
                             iconBg="#eef2ff"
                             iconColor="#4f46e5"
-                            trend="45 mới"
+                            trend={stats?.pendingBookings ? `${stats.pendingBookings} chờ` : 'Không có'}
                             label="Khách thuê"
                             value={stats?.totalTenants?.toLocaleString() || '0'}
                         />
@@ -469,7 +418,7 @@ const LandlordDashboard = () => {
                             icon={TriangleAlert}
                             iconBg="#fffbeb"
                             iconColor="#f59e0b"
-                            trend="8 Chờ"
+                            trend={stats?.urgentRequests ? `${stats.urgentRequests} khẩn` : 'Bình thường'}
                             label="Bảo trì"
                             value={stats?.openRequests || 0}
                             suffix=" Yêu cầu"
@@ -479,8 +428,8 @@ const LandlordDashboard = () => {
                     {/* Featured Revenue Box */}
                     <RevenueBox
                         amount={fmtVND(stats?.monthlyRevenue || 0)}
-                        progress={75}
-                        goalLabel="75% mục tiêu tháng"
+                        progress={stats?.previousMonthRevenue ? Math.min(100, Math.max(0, Math.round((stats.monthlyRevenue / stats.previousMonthRevenue) * 100))) : 0}
+                        goalLabel={stats?.previousMonthRevenue ? 'so với tháng trước' : 'Chưa đủ dữ liệu so sánh'}
                     />
 
                     {/* Recent Activity */}
@@ -521,32 +470,7 @@ const LandlordDashboard = () => {
                                     />
                                 );
                             }) : (
-                                <>
-                                    <ActivityItem
-                                        icon={FileText}
-                                        iconColor="#004ac6"
-                                        title="Hợp đồng mới được ký - Căn hộ A102"
-                                        subtitle="Bởi Nguyễn Văn B"
-                                        time="10 phút trước"
-                                        onClick={() => {}}
-                                    />
-                                    <ActivityItem
-                                        icon={Wrench}
-                                        iconColor="#ba1a1a"
-                                        title="Yêu cầu bảo trì mới - Hệ thống nước Tòa B"
-                                        subtitle="Mức độ: Cao"
-                                        time="45 phút trước"
-                                        onClick={() => navigate('/landlord/maintenance')}
-                                    />
-                                    <ActivityItem
-                                        icon={CheckCircle}
-                                        iconColor="#003b9e"
-                                        title="Thanh toán hóa đơn tháng 11 thành công"
-                                        subtitle="Hợp đồng #1224"
-                                        time="2 giờ trước"
-                                        onClick={() => navigate('/landlord/bills')}
-                                    />
-                                </>
+                                <div className="px-6 py-10 text-center text-sm text-[#737686]">Chưa có hoạt động mới.</div>
                             )}
                         </div>
                     </div>
@@ -558,40 +482,35 @@ const LandlordDashboard = () => {
                     <div className="grid grid-cols-2 gap-4">
                         <QuickAccessBtn
                             icon={Building2}
-                            label="Thêm phòng"
-                            onClick={() => navigate('/landlord/properties/new')}
+                            label="Quản lý phòng"
+                            onClick={() => navigate('/landlord/properties')}
                         />
                         <QuickAccessBtn
-                            icon={User}
-                            label="Thêm khách"
-                            onClick={() => navigate('/landlord/contracts/new')}
+                            icon={Calendar}
+                            label="Lịch xem phòng"
+                            onClick={() => navigate('/landlord/bookings')}
                         />
                         <QuickAccessBtn
                             icon={Receipt}
-                            label="Xuất hóa đơn"
+                            label="Hóa đơn"
                             onClick={() => navigate('/landlord/bills')}
                         />
                         <QuickAccessBtn
-                            icon={Download}
-                            label="Báo cáo nhanh"
-                            onClick={() => navigate('/landlord/reports')}
+                            icon={Bell}
+                            label="Thông báo"
+                            onClick={() => navigate('/landlord/notifications')}
                         />
                     </div>
 
                     {/* Building Overview Map */}
-                    <MapPlaceholder
-                        location="Quận 1, TP.HCM"
-                        stats="12 Tòa nhà • 450 Căn hộ"
+                    <PortfolioSummary
+                        totalBuildings={stats?.totalBuildings || 0}
+                        totalRooms={stats?.totalRooms || 0}
+                        occupiedRooms={stats?.occupiedRooms || 0}
                     />
 
                     {/* Landlord Reputation Score */}
                     <ReputationScoreCard score={stats?.reputationScore} />
-
-                    {/* Tenant Satisfaction */}
-                    <SatisfactionCard
-                        rating="4.8"
-                        reviewCount={320}
-                    />
                 </div>
             </div>
         </div>

@@ -51,6 +51,31 @@ export const createBuilding = createAsyncThunk(
     }
 );
 
+export const updateBuilding = createAsyncThunk(
+    'properties/updateBuilding',
+    async ({ buildingId, buildingData }, thunkAPI) => {
+        try {
+            return await propertyService.updateBuilding(buildingId, buildingData);
+        } catch (error) {
+            const message = (error.response && error.response.data && error.response.data.message) || error.message || error.toString();
+            return thunkAPI.rejectWithValue(message);
+        }
+    }
+);
+
+export const archiveBuilding = createAsyncThunk(
+    'properties/archiveBuilding',
+    async (buildingId, thunkAPI) => {
+        try {
+            await propertyService.archiveBuilding(buildingId);
+            return buildingId;
+        } catch (error) {
+            const message = (error.response && error.response.data && error.response.data.message) || error.message || error.toString();
+            return thunkAPI.rejectWithValue(message);
+        }
+    }
+);
+
 // Get Rooms by Building
 export const getRooms = createAsyncThunk(
     'properties/getRooms',
@@ -148,10 +173,48 @@ export const propertySlice = createSlice({
                 state.isError = true;
                 state.message = action.payload;
             })
+            .addCase(createBuilding.pending, (state) => {
+                state.isLoading = true;
+                state.isError = false;
+            })
             .addCase(createBuilding.fulfilled, (state, action) => {
                 state.isLoading = false;
                 state.isSuccess = true;
-                state.buildings.push(action.payload);
+                state.buildings.unshift(action.payload);
+            })
+            .addCase(createBuilding.rejected, (state, action) => {
+                state.isLoading = false;
+                state.isError = true;
+                state.message = action.payload;
+            })
+            .addCase(updateBuilding.pending, (state) => {
+                state.isLoading = true;
+                state.isError = false;
+            })
+            .addCase(updateBuilding.fulfilled, (state, action) => {
+                state.isLoading = false;
+                state.isSuccess = true;
+                const index = state.buildings.findIndex(building => building.building_id === action.payload.building_id);
+                if (index !== -1) state.buildings[index] = action.payload;
+            })
+            .addCase(updateBuilding.rejected, (state, action) => {
+                state.isLoading = false;
+                state.isError = true;
+                state.message = action.payload;
+            })
+            .addCase(archiveBuilding.pending, (state) => {
+                state.isLoading = true;
+                state.isError = false;
+            })
+            .addCase(archiveBuilding.fulfilled, (state, action) => {
+                state.isLoading = false;
+                state.isSuccess = true;
+                state.buildings = state.buildings.filter(building => building.building_id !== action.payload);
+            })
+            .addCase(archiveBuilding.rejected, (state, action) => {
+                state.isLoading = false;
+                state.isError = true;
+                state.message = action.payload;
             })
             .addCase(getBuilding.pending, (state) => {
                 state.isLoading = true;
