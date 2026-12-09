@@ -39,6 +39,8 @@ const StatusBadge = ({ status }) => {
         pending: { label: 'Đang duyệt', bg: 'rgba(234, 179, 8, 0.1)', color: '#a16207' },
         rejected: { label: 'Từ chối', bg: '#fee2e2', color: '#dc2626' },
         expired: { label: 'Hết hạn', bg: '#f3f4f6', color: '#737686' },
+        paused: { label: 'Tạm dừng', bg: '#fef3c7', color: '#92400e' },
+        scheduled: { label: 'Đã lên lịch', bg: '#e0f2fe', color: '#075985' },
         cancelled: { label: 'Đã hủy', bg: '#f3f4f6', color: '#737686' }
     };
     const s = statusMap[status] || { label: status, bg: '#f3f4f6', color: '#737686' };
@@ -239,12 +241,14 @@ const AdCampaigns = () => {
         try {
             const selected = bannerServices.find(s => s.badge_type === selectedCampaign.type);
             if (!selected) throw new Error('Dịch vụ không hợp lệ');
-            await api.post('/monetization/pay', {
-                listingId: selectedCampaign.listing_id, paymentType: 'premium_service',
-                amount: calculateRenewFee(), paymentMethod: 'wallet',
-                referenceId: selected.service_id, durationDays: renewData.duration_days
+            await api.post('/landlord/banners/request', {
+                listing_id: selectedCampaign.listing_id,
+                type: selectedCampaign.type,
+                image_url: selectedCampaign.image_url,
+                duration_days: renewData.duration_days,
+                fee_paid: calculateRenewFee(),
             });
-            alert('Gia hạn chiến dịch thành công!');
+            alert('Đã gửi yêu cầu gia hạn Banner. Vui lòng chờ admin duyệt.');
             setShowRenewModal(false);
             setSelectedCampaign(null);
             setRenewData({ duration_days: 7 });
@@ -280,7 +284,7 @@ const AdCampaigns = () => {
 
     // Calculate stats from real API data
     const stats = {
-        totalBudget: requests.length > 0 ? formatVND(requests.reduce((sum, r) => sum + Number(r.fee_paid || 0), 0)) : '0đ',
+        totalBudget: requests.length > 0 ? formatVND(requests.filter(r => !['rejected', 'cancelled'].includes(r.status)).reduce((sum, r) => sum + Number(r.fee_paid || 0), 0)) : '0đ',
         impressions: requests.length > 0 ? requests.reduce((sum, r) => sum + Number(r.views || 0), 0).toLocaleString('vi-VN') : '0',
         activeCampaigns: requests.filter(r => getCampaignStatus(r) === 'active').length || 0,
         newCustomers: requests.length > 0 ? requests.reduce((sum, r) => sum + Number(r.views || 0), 0).toLocaleString('vi-VN') : '0'
@@ -402,7 +406,7 @@ const AdCampaigns = () => {
                                     <td className="px-6 py-4">
                                         <StatusBadge status={getCampaignStatus(item)} />
                                     </td>
-                                    <td className="px-6 py-4 text-[14px] font-bold">{new Intl.NumberFormat('vi-VN').format(item.fee_paid)}đ/ngày</td>
+                                    <td className="px-6 py-4 text-[14px] font-bold">{new Intl.NumberFormat('vi-VN').format(item.fee_paid)}đ</td>
                                     <td className="px-6 py-4 text-[14px]">{item.views || 0}</td>
                                     <td className="px-6 py-4">
                                         <div className="flex items-center gap-1">
@@ -481,7 +485,7 @@ const AdCampaigns = () => {
                                 </div>
                                 <div className="space-y-4">
                                     <div>
-                                        <label className="block text-[14px] font-semibold text-[#0c1a3a] mb-2">Vị trí banner</label>
+                                        <label className="block text-[14px] font-semibold text-[#0c1a3a] mb-2">Dịch vụ quảng bá</label>
                                         <select value={formData.type} onChange={e => setFormData({ ...formData, type: e.target.value })}
                                             className="w-full px-4 py-3 rounded-lg border text-[14px] focus:outline-none focus:border-[#004ac6]"
                                             style={{ borderColor: '#e2e8f0', backgroundColor: '#faf8ff' }}>

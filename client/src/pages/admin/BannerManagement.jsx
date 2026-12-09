@@ -36,6 +36,8 @@ const formatVND = (value) => new Intl.NumberFormat('vi-VN', { style: 'currency',
 
 const getStatusMeta = (status) => {
     switch (status) {
+        case 'paused': return { label: 'Tạm dừng', tone: 'bg-amber-50 text-amber-700 border-amber-200' };
+        case 'scheduled': return { label: 'Đã lên lịch', tone: 'bg-sky-50 text-sky-700 border-sky-200' };
         case 'pending': return { label: 'Chờ duyệt', tone: 'bg-amber-50 text-amber-700 border-amber-200' };
         case 'active': return { label: 'Đang chạy', tone: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
         case 'rejected': return { label: 'Từ chối', tone: 'bg-red-50 text-red-700 border-red-200' };
@@ -110,7 +112,7 @@ const BannerManagement = () => {
         setLoading(true);
         try {
             const res = await api.get('/admin/system/banners');
-            setRequests(Array.isArray(res.data) ? res.data : []);
+            setRequests(Array.isArray(res.data) ? res.data.map(item => ({ ...item, status: item.current_status || item.status })) : []);
         } catch (err) {
             console.error('Error fetching banner requests:', err);
             toast.error('Lỗi tải danh sách yêu cầu');
@@ -248,8 +250,11 @@ const BannerManagement = () => {
                                     <option value="">Tất cả trạng thái</option>
                                     <option value="pending">Chờ duyệt</option>
                                     <option value="active">Đang chạy</option>
-                                    <option value="rejected">Từ chối</option>
+                                    <option value="paused">Tạm dừng</option>
+                                    <option value="scheduled">Đã lên lịch</option>
+                                                                        <option value="rejected">Từ chối</option>
                                     <option value="expired">Hết hạn</option>
+                                    <option value="cancelled">Đã hủy</option>
                                 </select>
                                 {(search || statusFilter) && (
                                     <button onClick={() => { setSearch(''); setStatusFilter(''); }} className="flex items-center gap-2 rounded-lg border border-[#e2e8f0] bg-white px-4 py-2.5 text-[14px] font-semibold text-[#515d81] transition-colors hover:bg-[#eff4ff]">
@@ -354,7 +359,8 @@ const BannerManagement = () => {
                                                                 <button onClick={() => handleUpdateStatus(req.request_id, 'rejected')} className="rounded-lg border border-[#e2e8f0] p-2 text-red-500 hover:border-red-300 hover:bg-red-50" title="Từ chối"><CircleX className="h-4 w-4" /></button>
                                                             </>
                                                         )}
-                                                        {req.status === 'active' && <button onClick={() => handleUpdateStatus(req.request_id, 'pending')} className="rounded-lg border border-[#e2e8f0] p-2 text-amber-500 hover:border-amber-300 hover:bg-amber-50" title="Tạm dừng"><Clock className="h-4 w-4" /></button>}
+                                                        {req.status === 'paused' && <button onClick={() => handleUpdateStatus(req.request_id, 'active')} title="Tiếp tục chạy" className="rounded-lg border px-2 py-1">Tiếp tục</button>}
+                                                        {['active','scheduled'].includes(req.status) && <button onClick={() => handleUpdateStatus(req.request_id, 'paused')} className="rounded-lg border border-[#e2e8f0] p-2 text-amber-500 hover:border-amber-300 hover:bg-amber-50" title="Tạm dừng"><Clock className="h-4 w-4" /></button>}
                                                         <button onClick={() => handleDelete(req.request_id)} className="rounded-lg border border-[#e2e8f0] p-2 text-[#515d81] hover:border-[#dc2626] hover:text-[#dc2626]" title="Xóa"><Trash2 className="h-4 w-4" /></button>
                                                     </div>
                                                 </td>
@@ -529,7 +535,7 @@ const BannerManagement = () => {
                                         </>
                                     )}
                                     {selectedBanner.status === 'active' && (
-                                        <button onClick={() => handleUpdateStatus(selectedBanner.request_id, 'pending')} className="flex-1 rounded-lg bg-amber-600 px-4 py-3 text-[14px] font-semibold text-white hover:bg-amber-700">
+                                        <button onClick={() => handleUpdateStatus(selectedBanner.request_id, 'paused')} className="flex-1 rounded-lg bg-amber-600 px-4 py-3 text-[14px] font-semibold text-white hover:bg-amber-700">
                                             Tạm dừng
                                         </button>
                                     )}

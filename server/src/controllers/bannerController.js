@@ -1,20 +1,21 @@
 const db = require('../config/database');
+const { refundBannerPayment } = require('../models/bannerPaymentModel');
 
 exports.createBannerRequest = async (req, res) => {
     const connection = await db.getConnection();
     try {
         await connection.beginTransaction();
         const landlordId = req.user.user_id;
-        const { listing_id, type, image_url, duration_days } = req.body;
+        const { listing_id, type, image_url, duration_days, fee_paid } = req.body;
         const listingId = Number(listing_id);
         const durationDays = Number(duration_days);
 
-        if (!Number.isInteger(listingId) || !image_url) {
+        if (!Number.isInteger(listingId) || listingId < 1 || !image_url || !['home_banner', 'sidebar_banner'].includes(type)) {
             throw new Error('Vui lòng chọn tin đăng và chọn ảnh Banner.');
         }
 
-        if (!Number.isInteger(durationDays) || durationDays < 1) {
-            throw new Error('Số ngày chạy quảng cáo phải lớn hơn 0.');
+        if (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > 365) {
+            throw new Error('Số ngày chạy quảng cáo phải từ 1 đến 365.');
         }
 
         const [listings] = await connection.query(
@@ -22,12 +23,13 @@ exports.createBannerRequest = async (req, res) => {
              JOIN rooms r ON rl.room_id = r.room_id
              JOIN buildings b ON r.building_id = b.building_id
              WHERE rl.listing_id = ? AND b.landlord_id = ? AND rl.status = 'active'
-               AND (rl.expires_at IS NULL OR rl.expires_at > NOW())
+               AND r.status = 'available' AND b.archived_at IS NULL
+               AND (rl.expires_at IS NULL OR rl.expires_at >= NOW() + INTERVAL ? DAY)
              FOR UPDATE`,
-            [listingId, landlordId]
+            [listingId, landlordId, durationDays]
         );
         if (listings.length === 0) {
-            throw new Error('Tin đăng không tồn tại, không thuộc quyền quản lý hoặc đã hết hạn.');
+            throw new Error('Tin không khả dụng hoặc thời hạn còn lại không đủ để chạy Banner.');
         }
 
         const [services] = await connection.query(
@@ -39,7 +41,17 @@ exports.createBannerRequest = async (req, res) => {
         }
 
         const pricePerDay = Number(services[0].price_per_day);
-        const feePaid = pricePerDay * durationDays;
+        const feePaid = Math.round(pricePerDay * durationDays * 100) / 100;
+        if (!Number.isFinite(feePaid) || feePaid <= 0) {
+            throw new Error('Giá Banner không hợp lệ.');
+        }
+        if (fee_paid == null || Math.round(Number(fee_paid) * 100) !== Math.round(feePaid * 100)) {
+            await connection.rollback();
+            return res.status(409).json({
+                message: 'Giá Banner đã thay đổi. Vui lòng tải lại và xác nhận giá mới.',
+                amount: feePaid,
+            });
+        }
         const [users] = await connection.query(
             'SELECT wallet_balance FROM users WHERE user_id = ? FOR UPDATE',
             [landlordId]
@@ -54,20 +66,20 @@ exports.createBannerRequest = async (req, res) => {
             [feePaid, landlordId]
         );
 
-        await connection.query(
+        const [request] = await connection.query(
             `INSERT INTO banner_requests (landlord_id, listing_id, type, image_url, fee_paid, duration_days, status)
              VALUES (?, ?, ?, ?, ?, ?, 'pending')`,
             [landlordId, listingId, type, image_url, feePaid, durationDays]
         );
 
         await connection.query(
-            `INSERT INTO listing_payments (user_id, listing_id, amount, payment_method, payment_type, status)
-             VALUES (?, ?, ?, 'wallet', 'banner_ad', 'completed')`,
-            [landlordId, listingId, feePaid]
+            `INSERT INTO listing_payments (user_id, listing_id, amount, payment_method, payment_type, reference_id, status)
+             VALUES (?, ?, ?, 'wallet', 'banner_ad', ?, 'pending')`,
+            [landlordId, listingId, feePaid, request.insertId]
         );
 
         await connection.commit();
-        res.json({ message: 'Đăng ký Banner thành công. Vui lòng chờ Admin duyệt!', fee_paid: feePaid });
+        res.json({ message: 'Đăng ký Banner thành công. Vui lòng chờ Admin duyệt!', requestId: request.insertId, fee_paid: feePaid });
     } catch (error) {
         await connection.rollback();
         res.status(400).json({ message: error.message });
@@ -89,6 +101,7 @@ exports.getMyBannerRequests = async (req, res) => {
                             AND (br.end_date IS NULL OR br.end_date <= NOW()) THEN 'expired'
                        WHEN br.status = 'active'
                             AND (rl.status <> 'active' OR (rl.expires_at IS NOT NULL AND rl.expires_at <= NOW())) THEN 'expired'
+                       WHEN br.status = 'active' AND br.start_date > NOW() THEN 'scheduled'
                        ELSE br.status
                    END as current_status
             FROM banner_requests br
@@ -96,73 +109,6 @@ exports.getMyBannerRequests = async (req, res) => {
             WHERE br.landlord_id = ?
             ORDER BY br.created_at DESC
         `, [landlordId]);
-        res.json(rows);
-    } catch (e) {
-        res.status(500).json({ message: e.message });
-    }
-};
-
-exports.updateBannerStatus = async (req, res) => {
-    try {
-        const { id } = req.params;
-        const { status, display_style, priority } = req.body;
-
-        // Calculate end_date if status is active
-        let end_date = null;
-        if (status === 'active') {
-            const [request] = await db.query('SELECT duration_days FROM banner_requests WHERE request_id = ?', [id]);
-            if (request[0]) {
-                end_date = new Date();
-                end_date.setDate(end_date.getDate() + request[0].duration_days);
-            }
-        }
-
-        await db.query(
-            'UPDATE banner_requests SET status = ?, end_date = ?, display_style = ?, priority = ? WHERE request_id = ?', 
-            [status, end_date, display_style || 'default', priority || 0, id]
-        );
-        res.json({ message: 'Cập nhật trạng thái banner thành công.' });
-    } catch (e) {
-        res.status(500).json({ message: e.message });
-    }
-};
-
-exports.getActiveBanners = async (req, res) => {
-    try {
-        await db.query(`
-            UPDATE banner_requests br
-            LEFT JOIN room_listings rl ON br.listing_id = rl.listing_id
-            SET br.status = 'expired'
-            WHERE br.status = 'active'
-              AND (br.end_date IS NULL OR br.end_date <= NOW()
-                   OR rl.status <> 'active'
-                   OR (rl.expires_at IS NOT NULL AND rl.expires_at <= NOW()))
-        `);
-
-        const [rows] = await db.query(`
-            SELECT br.*, rl.title as listing_title, rl.room_id, r.room_number,
-                   b.name as building_name, b.address_full,
-                   COALESCE(br.views, 0) as views
-            FROM banner_requests br
-            JOIN room_listings rl ON br.listing_id = rl.listing_id
-            JOIN rooms r ON rl.room_id = r.room_id
-            JOIN buildings b ON r.building_id = b.building_id
-            WHERE br.status = 'active'
-              AND br.end_date > NOW()
-              AND rl.status = 'active'
-              AND (rl.expires_at IS NULL OR rl.expires_at > NOW())
-            ORDER BY br.priority DESC, br.created_at DESC
-        `);
-
-        if (rows.length > 0) {
-            await db.query(
-                `UPDATE banner_requests
-                 SET views = COALESCE(views, 0) + 1
-                 WHERE request_id IN (?)`,
-                [rows.map((row) => row.request_id)]
-            );
-            rows.forEach((row) => { row.views = Number(row.views || 0) + 1; });
-        }
         res.json(rows);
     } catch (e) {
         res.status(500).json({ message: e.message });
@@ -185,19 +131,7 @@ exports.deleteBannerRequest = async (req, res) => {
             throw new Error('Không thể xóa chiến dịch đang chạy. Hãy tạm dừng hoặc liên hệ Admin.');
         }
 
-        if (request.status === 'pending') {
-            await connection.query(
-                'UPDATE users SET wallet_balance = wallet_balance + ? WHERE user_id = ?',
-                [request.fee_paid, landlordId]
-            );
-            await connection.query(
-                `UPDATE listing_payments SET status = 'refunded'
-                 WHERE listing_id = ? AND user_id = ? AND payment_type = 'banner_ad'
-                   AND amount = ? AND status = 'completed'
-                 ORDER BY payment_id DESC LIMIT 1`,
-                [request.listing_id, landlordId, request.fee_paid]
-            );
-        }
+        if (request.status === 'pending') await refundBannerPayment(connection, request);
 
         await connection.query(
             `UPDATE banner_requests

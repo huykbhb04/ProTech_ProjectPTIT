@@ -74,9 +74,20 @@ const BuildingRow = ({ building, onClick }) => {
     );
 };
 
+const TRANSACTION_LABELS = {
+    wallet_topup: 'Nạp tiền vào ví',
+    banner_refund: 'Hoàn phí Banner',
+    banner_ad: 'Quảng cáo Banner',
+    premium_service: 'Tin nổi bật',
+    package: 'Mua gói tin',
+    listing_renewal: 'Gia hạn tin',
+};
+const CREDIT_TYPES = ['wallet_topup', 'banner_refund'];
+
 const TransactionRow = ({ item, onClick }) => {
-    const isPositive = item.payment_type === 'wallet_topup' || item.type === 'topup' || Number(item.amount || 0) > 0;
-    const title = item.listing_title || item.description || item.title || (isPositive ? 'Nạp tiền vào ví' : 'Thanh toán');
+    const isPositive = CREDIT_TYPES.includes(item.payment_type);
+    const title = TRANSACTION_LABELS[item.payment_type] || 'Giao dịch chưa phân loại';
+    const sign = TRANSACTION_LABELS[item.payment_type] ? (isPositive ? '+' : '−') : '';
 
     return (
         <tr className="cursor-pointer transition-colors hover:bg-[#faf8ff]" onClick={onClick}>
@@ -84,11 +95,13 @@ const TransactionRow = ({ item, onClick }) => {
                 <p className="text-[14px] font-semibold text-[#0c1a3a]">{title}</p>
                 <p className="text-[11px] text-[#737686]">
                     {item.created_at ? new Date(item.created_at).toLocaleString('vi-VN') : ''}
+                    {item.status === 'refunded' && ' · Đã hoàn tiền'}
+                    {item.status === 'pending' && ' · Chờ duyệt'}
                 </p>
             </td>
             <td className="px-4 py-4 text-right">
                 <p className="text-[14px] font-bold" style={{ color: isPositive ? '#16a34a' : '#dc2626' }}>
-                    {isPositive ? '+' : '-'}{fmt(Math.abs(item.amount || 0))}
+                    {sign}{fmt(Math.abs(item.amount || 0))}
                 </p>
             </td>
         </tr>
@@ -99,13 +112,15 @@ const TopUpModal = ({ isOpen, onClose, onSubmit, amount, setAmount, loading, onR
     const [copied, setCopied] = useState(false);
     const [paymentData, setPaymentData] = useState(null);
     const [topupRecord, setTopupRecord] = useState(null);
+    const [error, setError] = useState('');
+    const [refreshing, setRefreshing] = useState(false);
     const [method, setMethod] = useState('vietqr'); // 'vietqr' | 'vnpay'
     const [vnpayLoading, setVnpayLoading] = useState(false);
 
     if (!isOpen) return null;
 
     const presets = [100000, 200000, 500000, 1000000];
-    const transferContent = paymentData?.transferContent || paymentData?.referenceCode || `NAP ${amount || 0}`;
+    const transferContent = paymentData?.transferContent || '';
 
     const copyContent = async () => {
         try {
@@ -119,6 +134,7 @@ const TopUpModal = ({ isOpen, onClose, onSubmit, amount, setAmount, loading, onR
 
     const handleVnpayPay = async () => {
         try {
+            setError('');
             setVnpayLoading(true);
             const amountNum = Number(amount);
             if (!Number.isFinite(amountNum) || amountNum <= 0) return;
@@ -127,7 +143,7 @@ const TopUpModal = ({ isOpen, onClose, onSubmit, amount, setAmount, loading, onR
                 window.location.href = res.payUrl;
             }
         } catch (e) {
-            console.error(e);
+            setError(e.response?.data?.message || 'Không thể tạo yêu cầu nạp.');
         } finally {
             setVnpayLoading(false);
         }
@@ -167,11 +183,11 @@ const TopUpModal = ({ isOpen, onClose, onSubmit, amount, setAmount, loading, onR
                     <div className="space-y-5">
                         <div>
                             <label className="mb-2 block text-[12px] font-semibold uppercase tracking-[0.16em] text-[#515d81]">Số tiền</label>
-                            <input type="number" min="10000" step="1000" value={amount} onChange={(e) => setAmount(e.target.value)} className="w-full rounded-2xl border border-[#e2e8f0] px-4 py-3 text-sm outline-none focus:border-[#dc2626]" placeholder="Nhập số tiền" />
+                            <input type="number" min="10000" step="1000" value={amount} disabled={Boolean(paymentData)} onChange={(e) => setAmount(e.target.value)} className="w-full rounded-2xl border border-[#e2e8f0] px-4 py-3 text-sm outline-none focus:border-[#dc2626]" placeholder="Nhập số tiền" />
                         </div>
                         <div className="grid grid-cols-2 gap-2">
                             {presets.map((item) => (
-                                <button key={item} type="button" onClick={() => setAmount(String(item))} className="rounded-2xl border border-[#e2e8f0] px-4 py-3 text-sm font-semibold text-[#0b1c30] hover:border-[#dc2626] hover:bg-[#fef2f2]">{fmt(item)}</button>
+                                <button key={item} type="button" disabled={Boolean(paymentData)} onClick={() => setAmount(String(item))} className="rounded-2xl border border-[#e2e8f0] px-4 py-3 text-sm font-semibold text-[#0b1c30] hover:border-[#dc2626] hover:bg-[#fef2f2]">{fmt(item)}</button>
                             ))}
                         </div>
 
@@ -207,21 +223,22 @@ const TopUpModal = ({ isOpen, onClose, onSubmit, amount, setAmount, loading, onR
                                 <div className="flex min-h-[260px] items-center justify-center rounded-2xl border border-dashed border-[#e2e8f0] bg-white p-6">
                                     <div className="text-center">
                                         <div className="mx-auto mb-4 flex h-40 w-40 items-center justify-center rounded-2xl border border-[#e2e8f0] bg-[#f8f9ff] p-3">
-                                            <img src={paymentData?.qrCodeUrl || `https://img.vietqr.io/image/TCB-1080938386-compact2.png?amount=${amount}&addInfo=${encodeURIComponent(transferContent)}`} alt="VietQR" className="max-h-36 w-full object-contain" />
+                                            {paymentData?.qrCodeUrl ? <img src={paymentData.qrCodeUrl} alt="VietQR" className="max-h-36 w-full object-contain" /> : <QrCode className="h-10 w-10 text-slate-400" />}
                                         </div>
-                                        <p className="text-[12px] text-[#515d81]">Quét mã VietQR và chuyển khoản đúng nội dung bên dưới.</p>
+                                        {!paymentData && <p className="text-sm text-slate-500">Tạo yêu cầu nạp để nhận mã VietQR.</p>}
+                                        {paymentData && <p className="text-[12px] text-[#515d81]">Quét mã VietQR và chuyển khoản đúng nội dung bên dưới.</p>}
                                     </div>
                                 </div>
-                                <div className="rounded-2xl border border-[#e2e8f0] bg-white p-4 text-sm text-[#515d81]">
+                                {paymentData && <div className="rounded-2xl border border-[#e2e8f0] bg-white p-4 text-sm text-[#515d81]">
                                     <p className="font-semibold text-[#0b1c30]">Thông tin chuyển khoản</p>
-                                    <p>Ngân hàng: {paymentData?.bank?.bankName || 'Techcombank'}</p>
-                                    <p>Chủ tài khoản: {paymentData?.bank?.accountName || 'BUI DUC HUY'}</p>
-                                    <p>Số tài khoản: {paymentData?.bank?.accountNumber || '1080938386'}</p>
+                                    <p>Ngân hàng: {paymentData.bank?.bankName}</p>
+                                    <p>Chủ tài khoản: {paymentData.bank?.accountName}</p>
+                                    <p>Số tài khoản: {paymentData.bank?.accountNumber}</p>
                                     <div className="mt-2 flex items-center gap-2">
                                         <code className="rounded bg-[#f8f9ff] px-2 py-1 text-[12px]">{transferContent}</code>
                                         <button onClick={copyContent} className="rounded-lg border border-[#e2e8f0] px-3 py-2 text-[12px] font-semibold text-[#0b1c30]">{copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}</button>
                                     </div>
-                                </div>
+                                </div>}
                             </div>
                         </div>
                     ) : (
@@ -271,16 +288,24 @@ const TopUpModal = ({ isOpen, onClose, onSubmit, amount, setAmount, loading, onR
                     )}
                 </div>
 
+                {error && <p role="alert" className="px-6 py-2 text-sm text-red-600">{error}</p>}
+
                 {/* Footer actions for VietQR */}
                 {method === 'vietqr' && (
                     <div className="flex gap-3 border-t border-[#e2e8f0] px-6 py-4">
                         <button onClick={onClose} className="flex-1 rounded-2xl border border-[#e2e8f0] px-5 py-3 font-semibold text-[#515d81] hover:bg-[#f8f9ff]">Hủy</button>
                         <button
                             onClick={async () => {
-                                const result = await onSubmit('vietqr');
-                                if (result) { setPaymentData(result); setTopupRecord(result); }
+                                setError('');
+                                try {
+                                    const result = await onSubmit('vietqr');
+                                    setPaymentData(result);
+                                    setTopupRecord(result);
+                                } catch (e) {
+                                    setError(e.response?.data?.message || 'Không thể tạo yêu cầu nạp.');
+                                }
                             }}
-                            disabled={loading || !Number(amount)}
+                            disabled={loading || Boolean(paymentData) || Number(amount) < 10000}
                             className="flex-1 rounded-2xl bg-[#dc2626] px-5 py-3 font-semibold text-white hover:bg-[#b91c1c] disabled:opacity-50"
                         >
                             {loading ? 'Đang xử lý...' : 'Tạo QR thanh toán'}
@@ -300,7 +325,17 @@ const TopUpModal = ({ isOpen, onClose, onSubmit, amount, setAmount, loading, onR
                         <p className="font-semibold text-[#0b1c30]">Trạng thái yêu cầu nạp</p>
                         <p>Mã tham chiếu: {topupRecord.referenceCode || topupRecord.reference_code}</p>
                         <p>Trạng thái: {topupRecord.status || 'pending'}</p>
-                        <button onClick={onRefreshStatus} className="mt-2 rounded-lg border border-[#e2e8f0] px-3 py-2 text-[12px] font-semibold text-[#0b1c30]">Làm mới trạng thái</button>
+                        <button disabled={refreshing} onClick={async () => {
+                            setRefreshing(true);
+                            setError('');
+                            try {
+                                setTopupRecord(await onRefreshStatus(topupRecord.topupId || topupRecord.topup_id));
+                            } catch (e) {
+                                setError(e.response?.data?.message || 'Không thể kiểm tra trạng thái nạp.');
+                            } finally {
+                                setRefreshing(false);
+                            }
+                        }} className="mt-2 rounded-lg border border-[#e2e8f0] px-3 py-2 text-[12px] font-semibold text-[#0b1c30]">Làm mới trạng thái</button>
                     </div>
                 )}
             </div>
@@ -335,7 +370,7 @@ const Wallet = () => {
                     monetizationService.getPackages(token),
                     monetizationService.getPremiumServices(token),
                 ]);
-                setWallet(w);
+                setWallet(prev => ({ ...prev, balance: w.balance, monthly: w.monthly }));
                 setPackages(pkgs || []);
                 setServices(svcs || []);
             } catch (e) {
@@ -376,25 +411,23 @@ const Wallet = () => {
     useEffect(() => { fetchListings(listingPage); }, [listingPage]);
     useEffect(() => { fetchTransactions(txPage); }, [txPage]);
 
-    useEffect(() => {
-        if (showTopUp) return;
-    }, [showTopUp]);
-
-    const handleTopUp = async (method = 'vietqr') => {
+    const handleTopUp = async (method) => {
+        setTopUpLoading(true);
         try {
-            setTopUpLoading(true);
-            const amount = Number(topUpAmount);
-            if (!Number.isFinite(amount) || amount <= 0) return null;
-
-            const res = await monetizationService.topUpWallet(token, { amount, method });
-            setWallet((prev) => ({ ...prev, pending_topup: res }));
-            return res;
-        } catch (e) {
-            console.error(e);
-            return null;
+            return await monetizationService.topUpWallet(token, { amount: Number(topUpAmount), method });
         } finally {
             setTopUpLoading(false);
         }
+    };
+
+    const refreshTopup = async (id) => {
+        const record = await monetizationService.getWalletTopup(token, id);
+        if (record.status === 'credited') {
+            const walletInfo = await monetizationService.getWalletInfo(token);
+            setWallet(prev => ({ ...prev, balance: walletInfo.balance, monthly: walletInfo.monthly }));
+            await fetchTransactions(txPage);
+        }
+        return record;
     };
 
     if (loadingMeta) {
@@ -406,8 +439,8 @@ const Wallet = () => {
     }
 
     const realTxCount = wallet.history?.length || txTotal || 0;
-    const monthlyExpense = wallet.history?.filter(t => t.payment_type !== 'wallet_topup')?.reduce((sum, t) => sum + (t.amount || 0), 0) || 0;
-    const monthlyIncome = wallet.history?.filter(t => t.payment_type === 'wallet_topup')?.reduce((sum, t) => sum + (t.amount || 0), 0) || 0;
+    const monthlyExpense = wallet.monthly?.expense || 0;
+    const monthlyIncome = wallet.monthly?.income || 0;
 
     const stats = {
         txCount: realTxCount,
@@ -534,7 +567,7 @@ const Wallet = () => {
                 <Plus className="h-7 w-7" />
             </button>
 
-            <TopUpModal isOpen={showTopUp} onClose={() => setShowTopUp(false)} onSubmit={handleTopUp} amount={topUpAmount} setAmount={setTopUpAmount} loading={topUpLoading} />
+            {showTopUp && <TopUpModal isOpen={showTopUp} onClose={() => setShowTopUp(false)} onSubmit={handleTopUp} amount={topUpAmount} setAmount={setTopUpAmount} loading={topUpLoading} onRefreshStatus={refreshTopup} />}
         </div>
     );
 };

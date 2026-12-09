@@ -10,8 +10,7 @@ const TECHCOMBANK_BANK_BIN = process.env.TECHCOMBANK_BANK_BIN || '970407';
 const VNPAY_TMNCODE = process.env.VNPAY_TMN_CODE || '';
 const VNPAY_HASH_SECRET = process.env.VNPAY_HASH_SECRET || '';
 const VNPAY_URL = process.env.VNPAY_URL || 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html';
-const VNPAY_RETURN_URL = process.env.VNPAY_RETURN_URL || 'http://localhost:5000/api/wallet-topups/vnpay-return';
-const VNPAY_IPN_URL = process.env.VNPAY_IPN_URL || 'http://localhost:5000/api/wallet-topups/vnpay-ipn';
+const VNPAY_RETURN_URL = process.env.VNPAY_RETURN_URL?.trim() || 'http://localhost:3000/api/wallet-topups/topup/vnpay-return';
 const TOPUP_EXPIRE_MINUTES = Number(process.env.WALLET_TOPUP_EXPIRE_MINUTES || 30);
 const TOPUP_MATCH_WINDOW_MINUTES = Number(process.env.WALLET_TOPUP_MATCH_WINDOW_MINUTES || 1440);
 const WALLET_WEBHOOK_SECRET = process.env.WALLET_WEBHOOK_SECRET || '';
@@ -46,9 +45,8 @@ const buildVietQrUrl = (amount, content) => {
 
 const buildVnpayUrl = ({ amount, referenceCode, orderInfo, ipAddr }) => {
     if (!VNPAY_TMNCODE || !VNPAY_HASH_SECRET) throw new Error('VNPay chưa được cấu hình');
-    const createDate = new Date();
-    const pad = (n) => String(n).padStart(2, '0');
-    const vnpCreateDate = `${createDate.getFullYear()}${pad(createDate.getMonth() + 1)}${pad(createDate.getDate())}${pad(createDate.getHours())}${pad(createDate.getMinutes())}${pad(createDate.getSeconds())}`;
+    const now = Date.now();
+    const formatDate = (time) => new Date(time + 7 * 3600000).toISOString().slice(0, 19).replace(/\D/g, '');
     const params = {
         vnp_Version: '2.1.0',
         vnp_Command: 'pay',
@@ -61,8 +59,8 @@ const buildVnpayUrl = ({ amount, referenceCode, orderInfo, ipAddr }) => {
         vnp_Locale: 'vn',
         vnp_ReturnUrl: VNPAY_RETURN_URL,
         vnp_IpAddr: ipAddr || '127.0.0.1',
-        vnp_CreateDate: vnpCreateDate,
-        vnp_ExpireDate: `${vnpCreateDate.slice(0, 8)}${pad(createDate.getHours() + 1)}${pad(createDate.getMinutes())}${pad(createDate.getSeconds())}`,
+        vnp_CreateDate: formatDate(now),
+        vnp_ExpireDate: formatDate(now + TOPUP_EXPIRE_MINUTES * 60000),
     };
     const sorted = Object.keys(params).sort();
     // VNPAY requires URL-encoded values (like PHP urlencode / Java URLEncoder)
@@ -77,8 +75,12 @@ exports.createWalletTopup = async (req, res) => {
         const amount = Number(req.body.amount || 0);
         const method = String(req.body.method || 'vietqr').toLowerCase();
         const orderInfo = req.body.orderInfo || `Nạp tiền ví ${userId}`;
-        if (!Number.isFinite(amount) || amount <= 0) {
+        if (!Number.isSafeInteger(amount) || amount < 10000 || amount > 9999999999999) {
             return res.status(400).json({ message: 'Số tiền nạp không hợp lệ' });
+        }
+
+        if (!['vietqr', 'vnpay'].includes(method)) {
+            return res.status(400).json({ message: 'Phương thức nạp tiền không được hỗ trợ' });
         }
 
         const referenceCode = buildReferenceCode(userId);
@@ -147,7 +149,7 @@ const applyTopupMatch = async ({ topupId, bankRef, description }) => {
     try {
         await connection.beginTransaction();
         const [lockRows] = await connection.execute(
-            `SELECT topup_id, status, user_id, amount, created_at
+            `SELECT topup_id, status, user_id, amount, created_at, reference_code, payment_method
              FROM wallet_topups
              WHERE topup_id = ? FOR UPDATE`,
             [topupId]
@@ -181,9 +183,9 @@ const applyTopupMatch = async ({ topupId, bankRef, description }) => {
             [String(bankRef || ''), String(description || ''), topup.topup_id]
         );
         await connection.execute(
-            `INSERT INTO transactions (bill_id, gateway_ref_id, amount, bank_code, status)
-             VALUES (NULL, ?, ?, ?, 'success')`,
-            [String(bankRef || topup.topup_id), topup.amount, TECHCOMBANK_BANK_CODE]
+            `INSERT INTO listing_payments (user_id, listing_id, amount, payment_method, payment_type, reference_id, transaction_ref, status)
+             VALUES (?, NULL, ?, ?, 'wallet_topup', ?, ?, 'completed')`,
+            [topup.user_id, topup.amount, topup.payment_method, topup.topup_id, topup.reference_code]
         );
         await connection.commit();
         return true;
@@ -251,14 +253,11 @@ exports.receiveTopupWebhook = async (req, res) => {
     }
 };
 
-exports.pollWalletTopups = async (req, res) => {
-    try {
-        const topups = await WalletTopup.getPending(50);
-        const matched = [];
+exports.reconcileTopups = async (userId = null) => {
         const apiUrl = process.env.BANK_RECONCILIATION_API_URL;
-        if (!apiUrl) {
-            return res.json({ success: true, matchedCount: 0, matched: [], note: 'BANK_RECONCILIATION_API_URL not configured' });
-        }
+        if (!apiUrl) return [];
+        const topups = await WalletTopup.getPending(50, userId, TOPUP_MATCH_WINDOW_MINUTES);
+        const matched = [];
 
         for (const topup of topups) {
             const response = await axios.get(apiUrl, {
@@ -272,7 +271,6 @@ exports.pollWalletTopups = async (req, res) => {
                     ? response.data
                     : [];
 
-            if (topup.payment_method !== 'vietqr') continue;
             const hit = transactions.find((tx) => {
                 const desc = extractDescription(tx).toUpperCase();
                 const amount = Number(tx.amount || tx.tranAmount || 0);
@@ -288,6 +286,12 @@ exports.pollWalletTopups = async (req, res) => {
             if (applied) matched.push({ topupId: topup.topup_id, referenceCode: topup.reference_code, amount: topup.amount });
         }
 
+        return matched;
+};
+
+exports.pollWalletTopups = async (req, res) => {
+    try {
+        const matched = await exports.reconcileTopups(req.user.user_id);
         res.json({ success: true, matchedCount: matched.length, matched });
     } catch (error) {
         console.error(error);
@@ -375,22 +379,16 @@ exports.vnpayReturn = async (req, res) => {
         const transactionNo = query.vnp_TransactionNo || '';
         const frontendBase = process.env.FRONTEND_URL || 'http://localhost:5173';
 
-        if (isValid && responseCode === '00') {
-            // Try to credit the topup immediately
-            try {
-                const topup = await WalletTopup.findByReference(txnRef);
-                if (topup && topup.payment_method === 'vnpay' && Number(topup.amount) === amount && transactionNo && topup.status !== 'credited') {
-                    await applyTopupMatch({
-                        topupId: topup.topup_id,
-                        bankRef: transactionNo,
-                        description: `VNPAY ${txnRef}`,
-                    });
-                }
-            } catch (e) {
-                console.error('[vnpayReturn] applyTopupMatch error:', e.message);
-            }
+        if (isValid && responseCode === '00' && query.vnp_TransactionStatus === '00') {
+            const topup = await WalletTopup.findByReference(txnRef);
+            const eligible = topup && topup.payment_method === 'vnpay' && Number(topup.amount) === amount && transactionNo;
+            const credited = eligible && (topup.status === 'credited' || await applyTopupMatch({
+                topupId: topup.topup_id,
+                bankRef: transactionNo,
+                description: `VNPAY ${txnRef}`,
+            }) || (await WalletTopup.findByReference(txnRef))?.status === 'credited');
             return res.redirect(
-                `${frontendBase}/payment/vnpay-return?status=success&txnRef=${encodeURIComponent(txnRef)}&amount=${amount}&transactionNo=${encodeURIComponent(transactionNo)}`
+                `${frontendBase}/payment/vnpay-return?status=${credited ? 'success' : 'error'}&txnRef=${encodeURIComponent(txnRef)}&amount=${amount}&transactionNo=${encodeURIComponent(transactionNo)}`
             );
         }
 
@@ -432,7 +430,7 @@ exports.vnpayIpn = async (req, res) => {
             return res.json({ RspCode: '02', Message: 'Order already confirmed' });
         }
 
-        if (responseCode === '00') {
+        if (responseCode === '00' && query.vnp_TransactionStatus === '00') {
             if (!transactionNo) return res.json({ RspCode: '04', Message: 'Missing transaction reference' });
             const applied = await applyTopupMatch({
                 topupId: topup.topup_id,

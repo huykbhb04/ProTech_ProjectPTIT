@@ -22,13 +22,17 @@ class WalletTopup {
         return rows[0];
     }
 
-    static async getPending(limit = 50) {
+    static async getPending(limit, userId, windowMinutes) {
+        const ownerFilter = userId === null ? '' : 'AND user_id = ?';
+        const params = userId === null ? [windowMinutes, limit] : [windowMinutes, userId, limit];
         const [rows] = await db.execute(
             `SELECT * FROM wallet_topups
-             WHERE status IN ('pending', 'matched')
+             WHERE status IN ('pending', 'matched') AND payment_method = 'vietqr'
+               AND created_at >= NOW() - INTERVAL ? MINUTE
+               ${ownerFilter}
              ORDER BY created_at ASC
              LIMIT ?`,
-            [limit]
+            params
         );
         return rows;
     }
@@ -55,7 +59,7 @@ class WalletTopup {
         await db.execute(
             `UPDATE wallet_topups
              SET status = 'expired'
-             WHERE topup_id = ?`,
+             WHERE topup_id = ? AND status IN ('pending', 'matched')`,
             [id]
         );
     }

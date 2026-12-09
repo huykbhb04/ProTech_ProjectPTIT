@@ -7,7 +7,7 @@ exports.getAdminOverview = async (req, res) => {
 
         // 2. Count completed listing packages
         const [packageCount] = await db.execute(
-            "SELECT COUNT(*) as total FROM listing_payments WHERE payment_type = 'package' AND status = 'completed'"
+            "SELECT COUNT(*) as total FROM listing_payments WHERE payment_type IN ('package', 'listing_renewal') AND status = 'completed'"
         );
 
         // 3. Count completed premium services & banner ads
@@ -17,7 +17,7 @@ exports.getAdminOverview = async (req, res) => {
 
         // 4. Total Revenue = Monetization + Booking Commissions
         const [monetizationRevenue] = await db.execute(
-            "SELECT SUM(amount) as total FROM listing_payments WHERE status = 'completed'"
+            "SELECT SUM(amount) as total FROM listing_payments WHERE status = 'completed' AND payment_type IN ('package', 'listing_renewal', 'premium_service', 'banner_ad')"
         );
 
         const [commissionRevenue] = await db.execute(
@@ -162,8 +162,8 @@ exports.getTransactions = async (req, res) => {
         }
 
         // ── Case 2: Monetization types (or all/no type) + optional status ──
-        // When status filter is set, also include bookings; otherwise bookings only show when no type selected
-        const includeBookings = !!status || !type;
+        // Include booking transactions only when no monetization type is selected.
+        const includeBookings = !type;
 
         const monCond = [];
         const monParams = [];

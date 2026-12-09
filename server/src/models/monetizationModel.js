@@ -57,13 +57,26 @@ class Monetization {
         await db.execute(query, params);
     }
 
+    static async getMonthlyWalletTotals(userId) {
+        const [[totals]] = await db.execute(
+            `SELECT COALESCE(SUM(CASE WHEN payment_type IN ('wallet_topup', 'banner_refund') AND status = 'completed' THEN amount END), 0) AS income,
+                    COALESCE(SUM(CASE WHEN payment_type IN ('package', 'listing_renewal', 'premium_service', 'banner_ad')
+                                          AND (status IN ('completed', 'refunded') OR (payment_type = 'banner_ad' AND status = 'pending')) THEN amount END), 0) AS expense
+             FROM listing_payments
+             WHERE user_id = ? AND created_at >= DATE_FORMAT(CURDATE(), '%Y-%m-01')
+               AND created_at < DATE_FORMAT(DATE_ADD(CURDATE(), INTERVAL 1 MONTH), '%Y-%m-01')`,
+            [userId]
+        );
+        return { income: Number(totals.income), expense: Number(totals.expense) };
+    }
+
     static async getPaymentHistory(userId) {
         const [rows] = await db.execute(
             `SELECT p.*, COALESCE(l.title, CONCAT('Listing #', p.listing_id)) AS listing_title
             FROM listing_payments p
             LEFT JOIN room_listings l ON p.listing_id = l.listing_id
             WHERE p.user_id = ?
-            ORDER BY p.created_at DESC`,
+            ORDER BY p.created_at DESC, p.payment_id DESC`,
             [userId]
         );
         return rows;
@@ -83,7 +96,7 @@ class Monetization {
             FROM listing_payments p
             LEFT JOIN room_listings l ON p.listing_id = l.listing_id
             WHERE p.user_id = ?
-            ORDER BY p.created_at DESC
+            ORDER BY p.created_at DESC, p.payment_id DESC
             LIMIT ? OFFSET ?`,
             [userId, limit, offset]
         );

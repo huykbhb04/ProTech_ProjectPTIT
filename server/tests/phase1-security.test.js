@@ -366,7 +366,7 @@ test('wallet webhook verifies exact raw bytes rather than reserializing the pars
 
 for (const header of ['x-wallet-signature', 'x-webhook-signature']) {
     test(`wallet webhook accepts valid ${header} and credits the matched topup in a transaction`, async () => {
-        const topup = { topup_id: 9, user_id: 17, amount: 50000, reference_code: 'TOPUP-17-TEST', status: 'pending', created_at: new Date().toISOString() };
+        const topup = { topup_id: 9, user_id: 17, amount: 50000, reference_code: 'TOPUP-17-TEST', payment_method: 'vietqr', status: 'pending', created_at: new Date().toISOString() };
         const connection = {
             beginTransaction: spy(),
             execute: spy(async sql => {
@@ -401,8 +401,9 @@ for (const header of ['x-wallet-signature', 'x-webhook-signature']) {
         assert.deepEqual(plain(credit[1]), [50000, 17]);
         assert.match(normalizedSql(markCredited[0]), /SET status = 'credited'/);
         assert.deepEqual(plain(markCredited[1]), ['bank-9', 'TOPUP-17-TEST', 9]);
-        assert.match(normalizedSql(transaction[0]), /^INSERT INTO transactions/);
-        assert.deepEqual(plain(transaction[1]).slice(0, 2), ['bank-9', 50000]);
+        assert.match(normalizedSql(transaction[0]), /^INSERT INTO listing_payments/);
+        assert.match(normalizedSql(transaction[0]), /'wallet_topup'/);
+        assert.deepEqual(plain(transaction[1]), [17, 50000, 'vietqr', 9, 'TOPUP-17-TEST']);
     });
 }
 

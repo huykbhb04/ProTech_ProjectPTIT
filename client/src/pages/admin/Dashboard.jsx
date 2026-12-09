@@ -38,6 +38,8 @@ import adminService from '../../services/adminService';
 
 const TX_TYPE_LABELS = {
     package: 'Mua gói tin',
+    listing_renewal: 'Gia hạn tin',
+    banner_refund: 'Hoàn phí Banner',
     premium_service: 'Dịch vụ VIP',
     banner_ad: 'Quảng cáo Banner',
     wallet_topup: 'Nạp tiền ví',
@@ -92,6 +94,7 @@ const StatusBadge = ({ status }) => {
     const s = String(status || '').toLowerCase();
     const map = {
         confirmed: ['Thành công', 'bg-emerald-50 text-emerald-700 border-emerald-200'],
+        refunded: ['Đã hoàn tiền', 'bg-sky-50 text-sky-700 border-sky-200'],
         completed: ['Hoàn thành', 'bg-emerald-50 text-emerald-700 border-emerald-200'],
         paid: ['Đã thanh toán', 'bg-emerald-50 text-emerald-700 border-emerald-200'],
         pending: ['Đang xử lý', 'bg-amber-50 text-amber-700 border-amber-200'],
@@ -270,7 +273,7 @@ const Dashboard = () => {
                         <StatCard icon={Users} title="Tổng Users" value={formatNumber(stats.totalUsers)} trend="+12% tháng này" tone="red" />
                         <StatCard icon={Package} title="Gói tin đã bán" value={formatNumber(stats.totalPackages)} trend="+5% tuần này" tone="amber" />
                         <StatCard icon={Star} title="Dịch vụ VIP" value={formatNumber(stats.totalServices)} trend="Đang hoạt động" tone="violet" />
-                        <StatCard icon={CreditCard} title="Doanh thu" value={formatVND(stats.totalRevenue)} trend="+18.4% quý" tone="emerald" />
+                        <StatCard icon={CreditCard} title="Doanh thu" value={formatVND(stats.totalRevenue)} tone="emerald" />
                     </div>
 
                     <div className="grid grid-cols-12 gap-5 items-start">
@@ -314,6 +317,7 @@ const Dashboard = () => {
                                         <option value="paid">Đã thanh toán</option>
                                         <option value="failed">Thất bại</option>
                                         <option value="cancelled">Đã hủy</option>
+                                        <option value="refunded">Đã hoàn tiền</option>
                                     </select>
 
                                     <div className="flex items-center gap-2">
