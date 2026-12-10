@@ -3,7 +3,7 @@ const db = require('../config/database');
 class Monetization {
     // 1. Packages
     static async getAllPackages() {
-        const [rows] = await db.execute('SELECT * FROM listing_packages WHERE is_active = TRUE');
+        const [rows] = await db.execute('SELECT * FROM listing_packages WHERE is_active = TRUE ORDER BY duration_days, package_id');
         return rows;
     }
 

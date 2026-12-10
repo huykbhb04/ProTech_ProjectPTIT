@@ -53,16 +53,41 @@ exports.getWalletHistoryPaginated = async (req, res) => {
     }
 };
 
+async function getRenewalPackage(dbClient, { packageId, durationDays }) {
+    const byId = packageId != null;
+    const value = Number(byId ? String(packageId).replace(/^package_/, '') : (durationDays ?? 30));
+    if (!Number.isInteger(value) || value < 1) {
+        throw Object.assign(new Error('Gói tin hoặc thời hạn không hợp lệ'), { statusCode: 400 });
+    }
+
+    const [packages] = await dbClient.execute(
+        `SELECT package_id, price, duration_days FROM listing_packages
+         WHERE is_active = 1 AND ${byId ? 'package_id' : 'duration_days'} = ? LIMIT 2`,
+        [value]
+    );
+    if (packages.length !== 1) {
+        throw Object.assign(new Error('Vui lòng chọn một gói tin đang hoạt động'), { statusCode: 409 });
+    }
+
+    const pack = packages[0];
+    const days = Number(pack.duration_days);
+    const amount = Number(pack.price);
+    if (!Number.isInteger(days) || days < 1 || !Number.isFinite(amount) || amount <= 0) {
+        throw Object.assign(new Error('Giá hoặc thời hạn gói tin không hợp lệ'), { statusCode: 409 });
+    }
+    return { packageId: pack.package_id, durationDays: days, amount };
+}
+
 exports.processPayment = async (req, res) => {
     const connection = await db.getConnection();
     let writing = false;
     try {
         await connection.beginTransaction();
 
-        const { listingId, paymentType, referenceId, paymentMethod, durationDays = 30 } = req.body;
+        const { listingId, paymentType, referenceId, paymentMethod, durationDays } = req.body;
         const userId = req.user.user_id;
         const parsedListingId = Number(listingId);
-        const days = Number(durationDays);
+        const days = Number(durationDays ?? 30);
 
         if (!Number.isInteger(parsedListingId) || parsedListingId <= 0) {
             throw new Error('Tin đăng không hợp lệ');
@@ -73,7 +98,7 @@ exports.processPayment = async (req, res) => {
         if (!['package', 'premium_service', 'listing_renewal'].includes(paymentType)) {
             throw new Error('Loại thanh toán không hợp lệ');
         }
-        if (paymentType !== 'package' && (!Number.isInteger(days) || days < 1 || days > 365)) {
+        if (paymentType === 'premium_service' && (!Number.isInteger(days) || days < 1 || days > 365)) {
             throw new Error('Thời hạn thanh toán không hợp lệ');
         }
 
@@ -98,16 +123,20 @@ exports.processPayment = async (req, res) => {
         let packageData;
         let serviceData;
 
-        if (paymentType === 'package') {
-            parsedReferenceId = String(referenceId || '').replace(/^package_/, '');
-            const [packages] = await connection.execute(
-                'SELECT package_id, price, duration_days FROM listing_packages WHERE package_id = ? AND is_active = 1',
-                [parsedReferenceId]
-            );
-            packageData = packages[0];
-            if (!packageData || !Number.isInteger(Number(packageData.duration_days)) || Number(packageData.duration_days) < 1) throw new Error('Gói tin không hợp lệ hoặc đã ngừng bán');
-            computedAmount = Number(packageData.price);
-        } else if (paymentType === 'premium_service') {
+        if (paymentType !== 'premium_service') {
+            packageData = await getRenewalPackage(connection, {
+                packageId: paymentType === 'package' ? (referenceId ?? '') : undefined,
+                durationDays,
+            });
+            parsedReferenceId = packageData.packageId;
+            computedAmount = packageData.amount;
+            if (req.body.amount == null || (durationDays != null && days !== packageData.durationDays)) {
+                throw Object.assign(new Error('Giá hoặc thời hạn gói đã thay đổi. Vui lòng xác nhận lại.'), {
+                    statusCode: 409,
+                    currentAmount: computedAmount,
+                });
+            }
+        } else {
             parsedReferenceId = String(referenceId || '').replace(/^service_/, '');
             const [services] = await connection.execute(
                 "SELECT service_id, price_per_day FROM premium_services WHERE service_id = ? AND is_active = 1 AND badge_type NOT IN ('home_banner', 'sidebar_banner')",
@@ -116,8 +145,6 @@ exports.processPayment = async (req, res) => {
             serviceData = services[0];
             if (!serviceData) throw new Error('Dịch vụ quảng cáo không tồn tại hoặc đã ngừng bán');
             computedAmount = Number(serviceData.price_per_day) * days;
-        } else {
-            computedAmount = 10000 * days;
         }
 
         let premiumUntil;
@@ -167,23 +194,14 @@ exports.processPayment = async (req, res) => {
             [userId, parsedListingId, computedAmount, paymentMethod, paymentType, parsedReferenceId || null, transactionRef]
         );
 
-        if (paymentType === 'package') {
-            const baseDate = listing.expires_at && new Date(listing.expires_at) > new Date()
-                ? new Date(listing.expires_at) : new Date();
-            const expiresAt = new Date(baseDate);
-            expiresAt.setDate(expiresAt.getDate() + Number(packageData.duration_days));
+        let expiresAt;
+        if (packageData) {
+            const now = new Date();
+            expiresAt = new Date(listing.expires_at && new Date(listing.expires_at) > now ? listing.expires_at : now);
+            expiresAt.setDate(expiresAt.getDate() + packageData.durationDays);
             await connection.execute(
-                'UPDATE room_listings SET package_id = ?, expires_at = ?, status = \'active\' WHERE listing_id = ?',
-                [packageData.package_id, expiresAt, parsedListingId]
-            );
-        } else if (paymentType === 'listing_renewal') {
-            const baseDate = listing.expires_at && new Date(listing.expires_at) > new Date()
-                ? new Date(listing.expires_at) : new Date();
-            const expiresAt = new Date(baseDate);
-            expiresAt.setDate(expiresAt.getDate() + days);
-            await connection.execute(
-                'UPDATE room_listings SET expires_at = ?, status = \'active\' WHERE listing_id = ?',
-                [expiresAt, parsedListingId]
+                "UPDATE room_listings SET package_id = ?, expires_at = ?, status = 'active' WHERE listing_id = ?",
+                [packageData.packageId, expiresAt, parsedListingId]
             );
         } else {
             await connection.execute(
@@ -193,7 +211,9 @@ exports.processPayment = async (req, res) => {
         }
 
         await connection.commit();
-        res.json({ message: 'Thanh toán thành công', paymentId: paymentResult.insertId, transactionRef, amount: computedAmount });
+        res.json({ message: 'Thanh toán thành công', paymentId: paymentResult.insertId, transactionRef, amount: computedAmount,
+            ...(packageData && { packageId: packageData.packageId, durationDays: packageData.durationDays, expiresAt }),
+        });
     } catch (error) {
         await connection.rollback();
         console.error(error);
@@ -209,15 +229,11 @@ exports.processPayment = async (req, res) => {
 exports.getRenewalQuote = async (req, res) => {
     try {
         const { listingId } = req.params;
-        const { durationDays = 30 } = req.query;
-        const days = Number(durationDays || 30);
-        if (!Number.isInteger(days) || days < 1 || days > 365) return res.status(400).json({ message: 'Thời hạn không hợp lệ' });
         if (!await getListingForLandlord(listingId, req.user.user_id)) return res.status(404).json({ message: 'Không tìm thấy tin đăng' });
-        const pricePerDay = 10000;
-        const amount = pricePerDay * days;
-        res.json({ listingId, durationDays: days, amount });
+        const quote = await getRenewalPackage(db, req.query);
+        res.json({ listingId, ...quote });
     } catch (error) {
         console.error(error);
-        res.status(500).json({ message: 'Không thể tính giá gia hạn' });
+        res.status(error.statusCode || 500).json({ message: error.statusCode ? error.message : 'Không thể tính giá gia hạn' });
     }
 };

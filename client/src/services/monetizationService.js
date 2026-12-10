@@ -59,6 +59,15 @@ const monetizationService = {
         return response.data;
     },
 
+    renewListing: (token, listingId, pack) => monetizationService.processPayment({
+        listingId,
+        paymentType: 'package',
+        paymentMethod: 'wallet',
+        referenceId: pack.package_id,
+        durationDays: Number(pack.duration_days),
+        amount: Number(pack.price),
+    }, token),
+
     processPayment: async (paymentData, token) => {
         const response = await axios.post(`${API_URL}/pay`, paymentData, {
             headers: { Authorization: `Bearer ${token}` }

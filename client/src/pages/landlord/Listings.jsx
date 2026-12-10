@@ -137,33 +137,20 @@ const DropdownFilter = ({ label, value, options, onChange }) => {
 };
 
 const RenewalModal = ({ isOpen, onClose, listing, onConfirm, plans = [], walletBalance = 0, loadingPlans = false, submitting = false }) => {
-  const [plan, setPlan] = useState('standard');
-  const [days, setDays] = useState(30);
+  const [plan, setPlan] = useState('');
   const [step, setStep] = useState('choose');
-
-  useEffect(() => {
-    if (isOpen) {
-      setPlan('standard');
-      setDays(30);
-      setStep('choose');
-    }
-  }, [isOpen]);
 
   if (!isOpen || !listing) return null;
 
-  const selectedPlan = plans.find(p => p.id === plan) || plans[0] || { label: 'Gia hạn thường', price_per_day: 10000, base_fee: 0 };
-  const basePerDay = Number(selectedPlan.price_per_day);
-  const planFee = Number(selectedPlan?.base_fee || 0);
-  const durationDays = selectedPlan.duration_days || days;
-  const total = basePerDay * durationDays + planFee;
+  const selectedPlan = plans.find(item => String(item.package_id) === plan) || plans[0];
+  const durationDays = Number(selectedPlan?.duration_days || 0);
+  const total = Number(selectedPlan?.price || 0);
   const now = new Date();
   const currentEnd = listing.expires_at && new Date(listing.expires_at) > now ? new Date(listing.expires_at) : now;
   const newEnd = new Date(currentEnd);
   newEnd.setDate(newEnd.getDate() + durationDays);
   const remainingAfterPay = Number(walletBalance || 0) - total;
   const formatMoney = (n) => new Intl.NumberFormat('vi-VN').format(Number(n || 0));
-
-  const planOptions = plans.length > 0 ? plans : [{ id: 'standard', label: 'Gia hạn thường', desc: 'Kéo dài thời hạn hiển thị', base_fee: 0, price_per_day: 10000, icon: 'RotateCw' }];
 
   return (
     <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-md">
@@ -173,45 +160,39 @@ const RenewalModal = ({ isOpen, onClose, listing, onConfirm, plans = [], walletB
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/75">Gia hạn tin đăng</p>
               <h3 className="mt-1 text-2xl font-bold leading-tight">{step === 'choose' ? 'Chọn gói gia hạn' : 'Xác nhận thanh toán'}</h3>
-              <p className="mt-1 text-sm text-white/80">Giao diện gọn hơn, dễ chọn gói và xác nhận trước khi thanh toán.</p>
             </div>
             <button onClick={onClose} className="rounded-full border border-white/20 bg-white/10 p-2.5 text-white transition-colors hover:bg-white/20"><X size={18} /></button>
           </div>
         </div>
 
-        {step === 'choose' ? (
+        {loadingPlans || !selectedPlan ? (
+          <p role="status" className="p-6 text-sm text-slate-600">
+            {loadingPlans ? 'Đang tải gói tin…' : 'Chưa có gói tin khả dụng.'}
+          </p>
+        ) : step === 'choose' ? (
           <div className="space-y-5 p-6">
             <div className="grid gap-4 md:grid-cols-[1.3fr_0.7fr]">
               <div className="rounded-3xl border border-slate-200 bg-slate-50 p-5">
                 <label className="mb-3 block text-sm font-semibold text-slate-900">Chọn gói</label>
                 <select
-                  value={plan}
+                  value={String(selectedPlan.package_id)}
                   onChange={(e) => setPlan(e.target.value)}
                   className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-900 outline-none transition-colors focus:border-[#004ac6]"
                 >
-                  {planOptions.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.label} — {p.duration_days ? `${formatMoney(p.base_fee)}đ / ${p.duration_days} ngày` : `${formatMoney(p.price_per_day)}đ/ngày`}
+                  {plans.map(item => (
+                    <option key={item.package_id} value={item.package_id}>
+                      {item.name} — {formatMoney(item.price)} đ · {item.duration_days} ngày
                     </option>
                   ))}
                 </select>
                 <div className="mt-3 rounded-2xl bg-white p-4 text-sm text-slate-600">
-                  <p className="font-semibold text-slate-900">{selectedPlan?.label}</p>
-                  <p className="mt-1">{selectedPlan?.desc}</p>
-                  <p className="mt-2 text-xs text-slate-500">Phí gói: <strong>{formatMoney(planFee)} đ</strong> · Giá/ngày: <strong>{formatMoney(basePerDay)} đ</strong></p>
+                  <p className="font-semibold text-slate-900">{selectedPlan.name}</p>
+                  <p className="mt-1">{selectedPlan.description}</p>
                 </div>
               </div>
 
               <div className="rounded-3xl border border-slate-200 bg-slate-50 p-5">
-                <label className="mb-3 block text-sm font-semibold text-slate-900">Số ngày</label>
-                <select
-                  value={durationDays}
-                  disabled={Boolean(selectedPlan.duration_days)}
-                  onChange={(e) => setDays(Number(e.target.value))}
-                  className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-900 outline-none transition-colors focus:border-[#004ac6]"
-                >
-                  {(selectedPlan.duration_days ? [durationDays] : [7, 15, 30, 60]).map((d) => <option key={d} value={d}>{d} ngày</option>)}
-                </select>
+                <p className="mb-3 text-sm font-semibold text-slate-900">Thời hạn gói · {durationDays} ngày</p>
                 <div className="mt-3 rounded-2xl bg-white p-4 text-sm text-slate-600">
                   <p><strong>Hiện tại:</strong> {currentEnd.toLocaleString('vi-VN')}</p>
                   <p className="mt-1"><strong>Mới:</strong> {newEnd.toLocaleString('vi-VN')}</p>
@@ -229,8 +210,6 @@ const RenewalModal = ({ isOpen, onClose, listing, onConfirm, plans = [], walletB
               <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
                 <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Tổng tiền</p>
                 <div className="mt-3 space-y-2 text-sm text-slate-700">
-                  <div className="flex justify-between"><span>Phí gói</span><strong>{formatMoney(planFee)} đ</strong></div>
-                  <div className="flex justify-between"><span>Tiền theo ngày</span><strong>{formatMoney(basePerDay * durationDays)} đ</strong></div>
                   <div className="flex justify-between border-t border-slate-200 pt-2 text-base"><span>Tổng cộng</span><strong className="text-[#004ac6]">{formatMoney(total)} đ</strong></div>
                   <div className="flex justify-between rounded-2xl bg-slate-50 px-3 py-2"><span className="text-slate-500">Số dư ví</span><strong className={walletBalance >= total ? 'text-emerald-600' : 'text-red-500'}>{formatMoney(walletBalance)} đ</strong></div>
                 </div>
@@ -249,7 +228,7 @@ const RenewalModal = ({ isOpen, onClose, listing, onConfirm, plans = [], walletB
                 <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Thông tin xác nhận</p>
                 <div className="mt-4 space-y-3 text-sm text-slate-700">
                   <div className="flex justify-between gap-4"><span className="text-slate-500">Tin</span><strong className="text-right text-slate-900">{listing.title}</strong></div>
-                  <div className="flex justify-between gap-4"><span className="text-slate-500">Gói</span><strong className="text-right text-slate-900">{selectedPlan?.label || 'Gói gia hạn'}</strong></div>
+                  <div className="flex justify-between gap-4"><span className="text-slate-500">Gói</span><strong className="text-right text-slate-900">{selectedPlan.name || 'Gói gia hạn'}</strong></div>
                   <div className="flex justify-between gap-4"><span className="text-slate-500">Số ngày</span><strong className="text-slate-900">{durationDays} ngày</strong></div>
                   <div className="flex justify-between gap-4"><span className="text-slate-500">Bắt đầu</span><strong className="text-right text-slate-900">{currentEnd.toLocaleString('vi-VN')}</strong></div>
                   <div className="flex justify-between gap-4"><span className="text-slate-500">Hết hạn mới</span><strong className="text-right text-slate-900">{newEnd.toLocaleString('vi-VN')}</strong></div>
@@ -259,15 +238,13 @@ const RenewalModal = ({ isOpen, onClose, listing, onConfirm, plans = [], walletB
               <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
                 <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Thanh toán</p>
                 <div className="mt-4 space-y-3 text-sm text-slate-700">
-                  <div className="flex justify-between"><span>Phí gói</span><strong>{formatMoney(planFee)} đ</strong></div>
-                  <div className="flex justify-between"><span>Tiền theo ngày</span><strong>{formatMoney(basePerDay * durationDays)} đ</strong></div>
                   <div className="flex justify-between border-t border-slate-200 pt-2 text-base"><span>Tổng cộng</span><strong className="text-[#004ac6]">{formatMoney(total)} đ</strong></div>
                   <div className="flex justify-between rounded-2xl bg-slate-50 px-3 py-2"><span className="text-slate-500">Số dư ví hiện tại</span><strong className={walletBalance >= total ? 'text-emerald-600' : 'text-red-500'}>{formatMoney(walletBalance)} đ</strong></div>
                   <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-3 text-xs text-slate-500">Sau khi xác nhận, hệ thống mới trừ ví và cộng thêm thời hạn hiển thị cho tin.</div>
                 </div>
               </div>
             </div>
-            <div className="flex justify-end gap-3"><button onClick={() => setStep('choose')} className="rounded-2xl border border-[#e2e8f0] px-5 py-3 font-semibold text-[#334155] transition-colors hover:bg-slate-50">Quay lại</button><button disabled={submitting} onClick={() => onConfirm({ packageId: selectedPlan.package_id, days: durationDays, total })} className="inline-flex items-center justify-center gap-2 rounded-2xl bg-blue-700 px-5 py-3 font-semibold text-white shadow-lg shadow-blue-700/15 transition-all hover:translate-y-[-1px] hover:bg-blue-800"><RotateCw size={16} /> Xác nhận & Thanh toán</button></div>
+            <div className="flex justify-end gap-3"><button onClick={() => setStep('choose')} className="rounded-2xl border border-[#e2e8f0] px-5 py-3 font-semibold text-[#334155] transition-colors hover:bg-slate-50">Quay lại</button><button disabled={submitting} onClick={() => onConfirm(selectedPlan)} className="inline-flex items-center justify-center gap-2 rounded-2xl bg-blue-700 px-5 py-3 font-semibold text-white shadow-lg shadow-blue-700/15 transition-all hover:translate-y-[-1px] hover:bg-blue-800"><RotateCw size={16} /> Xác nhận & Thanh toán</button></div>
           </div>
         )}
       </div>
@@ -501,33 +478,18 @@ const Listings = () => {
           monetizationService.getPackages(token),
           monetizationService.getWalletInfo(token),
         ]);
-        const normalizedPackages = Array.isArray(packages) ? packages.map((p) => ({
-          id: `package_${p.package_id}`,
-          package_id: p.package_id,
-          label: p.name,
-          desc: p.description || 'Gia hạn hiển thị tiêu chuẩn',
-          duration_days: Number(p.duration_days),
-          base_fee: Number(p.price),
-          price_per_day: 0,
-          icon: 'RotateCw',
-        })) : [];
-        const merged = [
-          { id: 'standard', label: 'Gia hạn thường', desc: 'Kéo dài thời hạn hiển thị', base_fee: 0, price_per_day: 10000, icon: 'RotateCw' },
-          ...normalizedPackages,
-        ];
-        setRenewalPlans(merged);
+        setRenewalPlans(Array.isArray(packages) ? packages : []);
         setWalletBalance(Number(wallet?.balance || 0));
       } catch (err) {
         console.error(err);
-        setRenewalPlans([
-          { id: 'standard', label: 'Gia hạn thường', desc: 'Kéo dài thời hạn hiển thị', base_fee: 0, price_per_day: 10000, icon: 'RotateCw' },
-        ]);
+        setRenewalPlans([]);
+        toast.error('Không tải được giá gói tin. Vui lòng mở lại để thử.');
       } finally {
         setPlansLoading(false);
       }
     };
-    loadRenewalData();
-  }, [token]);
+    if (showRenewalModal) loadRenewalData();
+  }, [token, showRenewalModal]);
 
   const stats = useMemo(() => {
     const totalListings = listings.length;
@@ -556,34 +518,26 @@ const Listings = () => {
   const handleRoomSelect = (room) => navigate(`/landlord/properties/${room.building_id}/rooms/${room.room_id}/edit-listing`);
 
   const handleOpenRenew = async (item) => {
+    setPlansLoading(true);
     setSelectedRenewListing(item);
     setShowRenewalModal(true);
   };
 
-  const handleConfirmRenew = async ({ packageId, days, total }) => {
+  const handleConfirmRenew = async (pack) => {
     if (renewingListing) return;
     try {
       setRenewingListing(selectedRenewListing.listing_id);
-      const { balance } = await monetizationService.getWalletInfo(token);
-      if (Number(balance || 0) < Number(total || 0)) {
-        toast.error('Số dư ví không đủ để gia hạn tin này');
-        return;
-      }
-      await monetizationService.processPayment({
-        listingId: selectedRenewListing.listing_id,
-        paymentType: packageId ? 'package' : 'listing_renewal',
-        referenceId: packageId || null,
-        amount: total,
-        paymentMethod: 'wallet',
-        durationDays: days,
-      }, token);
-      toast.success(`Đã gia hạn tin thêm ${days} ngày`);
+      const payment = await monetizationService.renewListing(token, selectedRenewListing.listing_id, pack);
+      toast.success(`Đã gia hạn tin thêm ${payment.durationDays} ngày`);
       setShowRenewalModal(false);
       setSelectedRenewListing(null);
       await fetchListings();
     } catch (err) {
-      console.error(err);
-      toast.error(err.response?.data?.message || 'Không thể gia hạn nhanh');
+      toast.error(err.response?.data?.message || 'Không thể gia hạn tin');
+      if (err.response?.status === 409) {
+        setShowRenewalModal(false);
+        setSelectedRenewListing(null);
+      }
     } finally {
       setRenewingListing(null);
     }

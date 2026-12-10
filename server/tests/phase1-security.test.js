@@ -428,11 +428,14 @@ for (const [name, listingStatus, body] of [
     });
 }
 
-for (const [label, owned, amount, grantError, expected] of [
-    ['another landlord', false, 70000, false, 404],
-    ['stale quote', true, 80000, false, 409],
-    ['grant failure', true, 70000, true, 500],
-    ['successful renewal', true, 70000, false, 200],
+for (const [label, owned, amount, grantError, expected, durationDays = 30, paymentType = 'package'] of [
+    ['another landlord', false, 50000, false, 404],
+    ['stale quote', true, 300000, false, 409],
+    ['grant failure', true, 50000, true, 500],
+    ['duration changed after confirmation', true, 50000, false, 409, 90],
+    ['legacy renewal uses configured duration price', true, 50000, false, 200, 30, 'listing_renewal'],
+    ['legacy renewal without a confirmed amount', true, undefined, false, 409, 30, 'listing_renewal'],
+    ['successful renewal', true, 50000, false, 200],
 ]) {
     test(`wallet renewal: ${label}`, async () => {
         const connection = { beginTransaction: spy(), commit: spy(), rollback: spy(), release: spy(),
@@ -441,8 +444,12 @@ for (const [label, owned, amount, grantError, expected] of [
                     assert.deepEqual(plain(params), [9, 17]);
                     return [owned ? [{status:'paused', room_status:'available'}] : []];
                 }
+                if (sql.includes('FROM listing_packages')) {
+                    assert.deepEqual(plain(params), [paymentType === 'package' ? 3 : 30]);
+                    return [[{ package_id: 3, price: '50000.00', duration_days: 30 }]];
+                }
                 if (sql.includes('SELECT wallet_balance')) return [[{wallet_balance:90000}]];
-                if (sql.includes('UPDATE users')) assert.deepEqual(plain(params), [70000, 17]);
+                if (sql.includes('UPDATE users')) assert.deepEqual(plain(params), [50000, 17]);
                 if (sql.includes('UPDATE room_listings') && grantError) throw Error('write failed');
                 return [{affectedRows:1, insertId:12}];
             }) };
@@ -452,9 +459,14 @@ for (const [label, owned, amount, grantError, expected] of [
             '../models/walletTopupModel':{}, '../middleware/ownershipMiddleware':ownershipWith(db),
         });
         const res = response();
-        await controller.processPayment({user:{user_id:17}, body:{listingId:9, paymentType:'listing_renewal',
-            durationDays:7, amount, paymentMethod:'wallet'}}, res);
+        await controller.processPayment({user:{user_id:17}, body:{listingId:9, paymentType, referenceId:3,
+            durationDays, amount, paymentMethod:'wallet'}}, res);
         assert.equal(res.statusCode, expected);
+        if (expected === 200) {
+            assert.equal(res.body.amount, 50000);
+            assert.equal(res.body.packageId, 3);
+            assert.equal(res.body.durationDays, 30);
+        }
         assert.equal(connection.commit.calls.length, expected === 200 ? 1 : 0);
         assert.equal(connection.rollback.calls.length, expected === 200 ? 0 : 1);
         assert.equal(connection.release.calls.length, 1);

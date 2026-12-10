@@ -8,13 +8,6 @@ import propertyService from '../../services/propertyService';
 import monetizationService from '../../services/monetizationService';
 import { getBuilding, getRooms } from '../../features/properties/propertySlice';
 
-const RENEWAL_OPTIONS = [
-  { id: 7, label: '7 ngày' },
-  { id: 15, label: '15 ngày' },
-  { id: 30, label: '30 ngày' },
-  { id: 60, label: '60 ngày' },
-];
-
 const formatCurrency = (value) => new Intl.NumberFormat('vi-VN').format(Number(value || 0));
 
 const EditListing = () => {
@@ -27,7 +20,11 @@ const EditListing = () => {
   const [saving, setSaving] = useState(false);
   const [room, setRoom] = useState(null);
   const [listing, setListing] = useState(null);
-  const [renewDays, setRenewDays] = useState(30);
+  const [packages, setPackages] = useState([]);
+  const [packageId, setPackageId] = useState('');
+  const [packagesLoading, setPackagesLoading] = useState(true);
+  const [priceRefresh, setPriceRefresh] = useState(0);
+  const selectedPackage = packages.find(item => String(item.package_id) === packageId) || packages[0];
   const [form, setForm] = useState({ title: '', description: '', rent_price: 0, deposit_amount: 0, electricity_price: 0, water_price: 0, service_price: 0 });
 
   useEffect(() => {
@@ -64,6 +61,23 @@ const EditListing = () => {
 
     load();
   }, [roomId, buildingId, dispatch]);
+
+  useEffect(() => {
+    if (!listing?.listing_id) return;
+    let ignore = false;
+    setPackagesLoading(true);
+    monetizationService.getPackages(token)
+      .then(data => {
+        if (!ignore) setPackages(Array.isArray(data) ? data : []);
+      })
+      .catch(() => {
+        if (ignore) return;
+        setPackages([]);
+        toast.error('Không tải được giá gói tin');
+      })
+      .finally(() => { if (!ignore) setPackagesLoading(false); });
+    return () => { ignore = true; };
+  }, [token, listing?.listing_id, priceRefresh]);
 
   const relatedRooms = useMemo(() => (Array.isArray(rooms) ? rooms : []).filter(r => String(r.building_id) === String(buildingId)), [rooms, buildingId]);
   const canSubmit = useMemo(() => 
@@ -116,32 +130,16 @@ const EditListing = () => {
   };
 
   const handleRenewListing = async () => {
-    if (!listing?.listing_id) {
-      toast.error('Chưa có tin đăng để gia hạn');
-      return;
-    }
+    if (!listing?.listing_id || !selectedPackage || packagesLoading || saving) return;
 
     try {
       setSaving(true);
-      const total = renewDays * 10000;
-      const wallet = await monetizationService.getWalletInfo(token);
-      if (Number(wallet?.balance || 0) < total) {
-        toast.error(`Số dư ví không đủ. Cần ${formatCurrency(total)} đ`);
-        return;
-      }
-      await monetizationService.processPayment({
-        listingId: listing.listing_id,
-        paymentType: 'listing_renewal',
-        referenceId: listing.listing_id,
-        paymentMethod: 'wallet',
-        durationDays: renewDays,
-      }, token);
-      const expiresAt = new Date(Math.max(Date.now(), new Date(listing.expires_at || 0).getTime()) + renewDays * 86400000).toISOString();
-      setListing(prev => ({ ...prev, status: 'active', expires_at: expiresAt }));
-      toast.success(`Đã gia hạn tin đăng ${renewDays} ngày`);
+      const payment = await monetizationService.renewListing(token, listing.listing_id, selectedPackage);
+      setListing(prev => ({ ...prev, status: 'active', package_id: payment.packageId, expires_at: payment.expiresAt }));
+      toast.success(`Đã gia hạn tin đăng ${payment.durationDays} ngày`);
     } catch (err) {
-      console.error(err);
       toast.error(err.response?.data?.message || 'Không thể gia hạn tin đăng');
+      if (err.response?.status === 409) setPriceRefresh(value => value + 1);
     } finally {
       setSaving(false);
     }
@@ -266,22 +264,31 @@ const EditListing = () => {
           <div className="space-y-6">
             <div className="rounded-3xl border border-[#e2e8f0] bg-white p-6 shadow-sm">
               <div className="flex items-center gap-2 text-sm font-semibold text-[#0f172a]"><ShieldCheck size={16} className="text-emerald-600" /> Gia hạn tin đăng</div>
-              <p className="mt-2 text-sm text-[#64748b]">Gia hạn thường: 10.000 đ/ngày. Phí được trừ từ ví khi bạn xác nhận.</p>
-              <div className="mt-4 grid grid-cols-2 gap-2">
-                {RENEWAL_OPTIONS.map(opt => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setRenewDays(opt.id)}
-                    className={`rounded-2xl border px-4 py-3 text-sm font-semibold transition-colors ${renewDays === opt.id ? 'border-indigo-500 bg-indigo-50 text-indigo-600' : 'border-[#e2e8f0] text-[#334155] hover:border-indigo-200'}`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-              <button onClick={handleRenewListing} disabled={!listing?.listing_id || saving} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-5 py-3 font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">
-                <RotateCw size={16} /> Thanh toán {formatCurrency(renewDays * 10000)} đ &amp; gia hạn
-              </button>
+              {listing?.listing_id ? (
+                packagesLoading ? <p role="status" className="mt-2 text-sm text-[#64748b]">Đang tải gói tin…</p> : selectedPackage ? (
+                  <>
+                    <label htmlFor="renewal-package" className="mt-4 block text-sm text-[#64748b]">Chọn gói gia hạn</label>
+                    <select
+                      id="renewal-package"
+                      value={String(selectedPackage.package_id)}
+                      onChange={event => setPackageId(event.target.value)}
+                      disabled={saving}
+                      className="mt-2 w-full rounded-2xl border border-[#e2e8f0] bg-white px-3 py-3 text-sm"
+                    >
+                      {packages.map(item => (
+                        <option key={item.package_id} value={item.package_id}>
+                          {item.name} — {formatCurrency(item.price)} đ · {item.duration_days} ngày
+                        </option>
+                      ))}
+                    </select>
+                    <button onClick={handleRenewListing} disabled={saving} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-5 py-3 font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">
+                      <RotateCw size={16} /> Thanh toán {formatCurrency(selectedPackage.price)} đ &amp; gia hạn
+                    </button>
+                  </>
+                ) : (
+                  <p role="status" className="mt-2 text-sm text-[#64748b]">Chưa có gói tin khả dụng. <button type="button" onClick={() => setPriceRefresh(value => value + 1)} className="font-medium text-indigo-600">Tải lại</button></p>
+                )
+              ) : <p className="mt-2 text-sm text-[#64748b]">Lưu tin đăng để chọn gói.</p>}
               {isPremium && (
                 <div className="mt-3 rounded-2xl bg-amber-50 p-4 text-sm text-amber-800">
                   Tin đang là premium đến: {new Date(listing.premium_until).toLocaleString('vi-VN')}
