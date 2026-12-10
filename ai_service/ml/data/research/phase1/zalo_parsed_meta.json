@@ -1,10 +1,10 @@
 {
-  "html_files": 11,
-  "blocks_seen": 775,
-  "records_valid": 85,
+  "html_files": 12,
+  "blocks_seen": 920,
+  "records_valid": 98,
   "type_counts": {
-    "room": 54,
-    "mini_apartment": 31
+    "room": 63,
+    "mini_apartment": 35
   },
   "unique_block_hashes": 13,
   "privacy_redacted": true,
