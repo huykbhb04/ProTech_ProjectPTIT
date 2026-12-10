@@ -2064,58 +2064,44 @@ const BuildingDetail = () => {
 
                                 {/* Tiện nghi cấu trúc nhanh (Toggle Badges) */}
                                 <div className="pt-2 border-t border-slate-200/60">
-                                    <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">Đặc điểm nổi bật của phòng</label>
+                                    <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">Tiện nghi phòng</label>
                                     <div className="flex flex-wrap gap-2 text-xs">
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                const nextVal = newRoom.has_ac ? 0 : 1;
-                                                setNewRoom(prev => {
-                                                    const nextAmenities = nextVal 
-                                                        ? [...new Set([...prev.selectedAmenities, 'air_conditioner'])]
-                                                        : prev.selectedAmenities.filter(id => id !== 'air_conditioner');
-                                                    return { ...prev, has_ac: nextVal, selectedAmenities: nextAmenities };
-                                                });
-                                            }}
-                                            className={`px-3 py-1.5 rounded-xl font-bold border transition ${newRoom.has_ac ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-300'}`}
-                                        >
-                                            ❄️ Có điều hòa
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() => setNewRoom(prev => ({ ...prev, has_private_bathroom: prev.has_private_bathroom ? 0 : 1 }))}
-                                            className={`px-3 py-1.5 rounded-xl font-bold border transition ${newRoom.has_private_bathroom ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-300'}`}
-                                        >
-                                            🚿 WC riêng khép kín
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() => setNewRoom(prev => ({ ...prev, has_balcony: prev.has_balcony ? 0 : 1 }))}
-                                            className={`px-3 py-1.5 rounded-xl font-bold border transition ${newRoom.has_balcony ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-300'}`}
-                                        >
-                                            🌿 Có ban công / Lô gia
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() => setNewRoom(prev => ({ ...prev, has_water_heater: prev.has_water_heater ? 0 : 1 }))}
-                                            className={`px-3 py-1.5 rounded-xl font-bold border transition ${newRoom.has_water_heater ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-300'}`}
-                                        >
-                                            🔥 Bình nóng lạnh
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() => setNewRoom(prev => ({ ...prev, has_parking: prev.has_parking ? 0 : 1 }))}
-                                            className={`px-3 py-1.5 rounded-xl font-bold border transition ${newRoom.has_parking ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-300'}`}
-                                        >
-                                            🛵 Chỗ để xe
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() => setNewRoom(prev => ({ ...prev, has_wifi: prev.has_wifi ? 0 : 1 }))}
-                                            className={`px-3 py-1.5 rounded-xl font-bold border transition ${newRoom.has_wifi ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-300'}`}
-                                        >
-                                            📶 Wifi Internet
-                                        </button>
+                                        {[
+                                            { key: 'has_ac', label: 'Điều hòa', amenityId: 'air_conditioner' },
+                                            { key: 'has_private_bathroom', label: 'WC riêng khép kín' },
+                                            { key: 'has_balcony', label: 'Ban công / Lô gia' },
+                                            { key: 'has_water_heater', label: 'Bình nóng lạnh' },
+                                            { key: 'has_parking', label: 'Chỗ để xe' },
+                                            { key: 'has_wifi', label: 'Wifi Internet' },
+                                            { key: 'has_elevator', label: 'Thang máy' },
+                                        ].map((item) => {
+                                            const active = Boolean(newRoom[item.key]);
+                                            return (
+                                                <button
+                                                    key={item.key}
+                                                    type="button"
+                                                    onClick={() => {
+                                                        const nextVal = active ? 0 : 1;
+                                                        setNewRoom(prev => {
+                                                            const updates = { [item.key]: nextVal };
+                                                            if (item.amenityId) {
+                                                                updates.selectedAmenities = nextVal
+                                                                    ? [...new Set([...prev.selectedAmenities, item.amenityId])]
+                                                                    : prev.selectedAmenities.filter(id => id !== item.amenityId);
+                                                            }
+                                                            return { ...prev, ...updates };
+                                                        });
+                                                    }}
+                                                    className={`px-3 py-1.5 rounded-xl font-semibold border transition ${
+                                                        active
+                                                            ? 'bg-slate-900 text-white border-slate-900'
+                                                            : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
+                                                    }`}
+                                                >
+                                                    {active ? '✓ ' : ''}{item.label}
+                                                </button>
+                                            );
+                                        })}
                                     </div>
                                 </div>
                             </div>
@@ -2142,11 +2128,10 @@ const BuildingDetail = () => {
 
                                 {/* Giao diện xem lại và xác nhận trích xuất từ description */}
                                 {Object.keys(extractedDescData).length > 0 && (
-                                    <div className="mt-2 p-3 bg-indigo-50/70 border border-indigo-100 rounded-2xl">
+                                    <div className="mt-2 p-3 bg-slate-50 border border-slate-200 rounded-2xl">
                                         <div className="flex items-center justify-between mb-2">
-                                            <span className="text-xs font-bold text-indigo-900 flex items-center gap-1.5">
-                                                <Sparkles size={13} className="text-indigo-600" />
-                                                AI phát hiện từ mô tả:
+                                            <span className="text-xs font-bold text-slate-800">
+                                                Thông số nhận diện từ mô tả:
                                             </span>
                                             <button
                                                 type="button"
@@ -2168,14 +2153,14 @@ const BuildingDetail = () => {
                                                     setNewRoom(prev => ({ ...prev, ...updates }));
                                                     setExtractedDescData({});
                                                 }}
-                                                className="text-[11px] font-bold text-indigo-700 bg-white px-2.5 py-1 rounded-lg border border-indigo-200 shadow-xs hover:bg-indigo-600 hover:text-white transition"
+                                                className="text-[11px] font-bold text-slate-700 bg-white px-2.5 py-1 rounded-lg border border-slate-200 shadow-2xs hover:bg-slate-900 hover:text-white transition"
                                             >
                                                 Áp dụng vào form
                                             </button>
                                         </div>
                                         <div className="flex flex-wrap gap-1.5">
                                             {Object.entries(extractedDescData).map(([key, item]) => (
-                                                <span key={key} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white text-[11px] font-medium text-slate-700 border border-indigo-100">
+                                                <span key={key} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white text-[11px] font-medium text-slate-700 border border-slate-200">
                                                     ✓ {item.label}: <strong>{item.display}</strong>
                                                 </span>
                                             ))}
@@ -2184,8 +2169,9 @@ const BuildingDetail = () => {
                                 )}
                             </div>
 
-                            {/* Widget Gợi ý giá thuê thông minh từ dữ liệu phòng đang nhập */}
+                            {/* Widget tham khảo giá thuê theo thị trường từ dữ liệu phòng đang nhập */}
                             <AiPriceSuggestionWidget
+                                variant="market"
                                 initialData={{
                                     address_full: currentBuilding?.address_full || currentBuilding?.address,
                                     address: currentBuilding?.address_full || currentBuilding?.address,

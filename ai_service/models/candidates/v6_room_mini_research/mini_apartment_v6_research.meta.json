@@ -1,8 +1,0 @@
-{
-  "artifact_sha256": "1353ee28fde9dc1f53d30269c34b13b75f6ef7e6ac9842c5865473a660fe744d",
-  "dataset_sha256": "dab50488d8ecee71278c2bc045b833a7b07e06f8dbb7463bf0dc54b1a9146903",
-  "final_holdout_used": false,
-  "research_only": true,
-  "dev_rows": 425,
-  "contract_fingerprint": "690d148afaf29d2849173581f45ad7b12c0bc608d9c401ba6aebfc53f88249ff"
-}

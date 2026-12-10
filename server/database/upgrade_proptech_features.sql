@@ -61,6 +61,13 @@ SET @query = (SELECT IF(
 ));
 PREPARE stmt FROM @query; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
+SET @query = (SELECT IF(
+    (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = @dbname AND TABLE_NAME = 'rooms' AND COLUMN_NAME = 'has_elevator') = 0,
+    'ALTER TABLE rooms ADD COLUMN has_elevator TINYINT(1) NULL DEFAULT NULL COMMENT "Có thang máy"',
+    'SELECT 1'
+));
+PREPARE stmt FROM @query; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
 -- 2. Upgrade buildings table
 SET @query = (SELECT IF(
     (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = @dbname AND TABLE_NAME = 'buildings' AND COLUMN_NAME = 'district') = 0,
