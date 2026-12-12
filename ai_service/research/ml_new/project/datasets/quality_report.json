@@ -1,0 +1,76 @@
+{
+  "source": "D:\\DA\\ProTech_ProjectPTIT-hieu\\ai_service\\smart_proptech_ml_new\\extracted_v6\\unique_listings_with_extracted_features.csv",
+  "source_sha256": "a7dd37592540f434c094edb54a35a3611db494dc3ad575b6c022647597776f14",
+  "source_rows": 6653,
+  "clean_rows": 5549,
+  "quarantine_rows": 1104,
+  "minimum_rent_vnd": 1500000,
+  "quarantine_reasons": {
+    "price_below_1500000": 249,
+    "segment_scope_mismatch": 499,
+    "price_conflict_with_rent_text": 288,
+    "unverified_monthly_rent": 208,
+    "from_price": 66,
+    "missing_or_invalid_area": 14,
+    "invalid_exact_price": 33,
+    "missing_price": 37,
+    "sale_price": 4,
+    "unverified_monthly_price_range": 3,
+    "wide_price_range": 1,
+    "non_monthly_price": 3,
+    "price_range_min_below_1500000": 3,
+    "whole_building_listing": 6
+  },
+  "partition_total_check": true,
+  "clean_hash_duplicates": 0,
+  "clean_id_duplicates": 0,
+  "clean_target_invalid": 0,
+  "url_duplicate_warnings": 0,
+  "segments": [
+    {
+      "segment": "room",
+      "rows_before": 4862,
+      "rows_clean": 3895,
+      "quarantine": 967,
+      "min_target_vnd": 1500000.0,
+      "max_target_vnd": 13200000.0,
+      "range_midpoint_rows": 0,
+      "feature_count": 15
+    },
+    {
+      "segment": "mini_apartment",
+      "rows_before": 1193,
+      "rows_clean": 1094,
+      "quarantine": 99,
+      "min_target_vnd": 1500000.0,
+      "max_target_vnd": 18000000.0,
+      "range_midpoint_rows": 0,
+      "feature_count": 25
+    },
+    {
+      "segment": "house",
+      "rows_before": 370,
+      "rows_clean": 349,
+      "quarantine": 21,
+      "min_target_vnd": 2000000.0,
+      "max_target_vnd": 80000000.0,
+      "range_midpoint_rows": 0,
+      "feature_count": 16
+    },
+    {
+      "segment": "apartment",
+      "rows_before": 228,
+      "rows_clean": 211,
+      "quarantine": 17,
+      "min_target_vnd": 1500000.0,
+      "max_target_vnd": 35000000.0,
+      "range_midpoint_rows": 0,
+      "feature_count": 20
+    }
+  ],
+  "feature_dictionary": "feature_dictionary.json",
+  "training_performed": false,
+  "trusted_v6_changed": false,
+  "source_extracted_changed": false,
+  "final_holdout_used": false
+}

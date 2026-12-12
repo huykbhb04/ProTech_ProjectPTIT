@@ -1,0 +1,38 @@
+{
+  "manifest_version": "ml_new_catboost_deployment_1",
+  "created_at": "2026-12-12",
+  "tier": "ml_new_catboost",
+  "status": "candidate_not_promoted",
+  "model_root": "smart_proptech_ml_new/models",
+  "runtime_module": "smart_proptech_ml_new.inference.MLNewCatBoostRuntime",
+  "segments": {
+    "room": {
+      "artifact": "smart_proptech_ml_new/models/room/model.cbm",
+      "metadata": "smart_proptech_ml_new/models/room/metadata.json",
+      "selected_candidate": "baseline_log",
+      "dataset_rows": 3895
+    },
+    "mini_apartment": {
+      "artifact": "smart_proptech_ml_new/models/mini_apartment/model.cbm",
+      "metadata": "smart_proptech_ml_new/models/mini_apartment/metadata.json",
+      "selected_candidate": "baseline_raw",
+      "dataset_rows": 1094
+    },
+    "house": {
+      "artifact": "smart_proptech_ml_new/models/house/model.cbm",
+      "metadata": "smart_proptech_ml_new/models/house/metadata.json",
+      "selected_candidate": "baseline_log",
+      "dataset_rows": 349
+    },
+    "apartment": {
+      "artifact": "smart_proptech_ml_new/models/apartment/model.cbm",
+      "metadata": "smart_proptech_ml_new/models/apartment/metadata.json",
+      "selected_candidate": "baseline_log",
+      "dataset_rows": 211
+    }
+  },
+  "fallback_tier": "v6_unified",
+  "tabpfn_in_production": false,
+  "frontend_backend_changed": false,
+  "source_datasets_changed": false
+}

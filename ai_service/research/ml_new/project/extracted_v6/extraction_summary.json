@@ -1,0 +1,238 @@
+{
+  "workbooks": [
+    {
+      "file": "01_phong_tro_ha_noi.xlsx",
+      "rows": 4862,
+      "extracted_rows": 4862,
+      "sha256": "57e931b748728f5a3d0d0b8210a56f17492d67665d46cfe7a4416560795d7832"
+    },
+    {
+      "file": "02_can_ho_mini_ha_noi.xlsx",
+      "rows": 1193,
+      "extracted_rows": 1193,
+      "sha256": "2ad9cb315158e120364ee7fcd4f06be13020cd1236916fd8e40cf707b90a66d3"
+    },
+    {
+      "file": "03_nha_nguyen_can_ha_noi.xlsx",
+      "rows": 370,
+      "extracted_rows": 370,
+      "sha256": "4662baade818063bc153056d551d2fd18ce96b15eda067c99812b4704dd9b6b3"
+    },
+    {
+      "file": "04_can_ho_chung_cu_ha_noi.xlsx",
+      "rows": 228,
+      "extracted_rows": 228,
+      "sha256": "1b077026543e33e12845e16f2b9a70ec4c9625b07d6dba707efeed3726ef83b1"
+    }
+  ],
+  "total_rows": 6653,
+  "unique_record_hashes": 6653,
+  "duplicate_rows_by_record_hash": 0,
+  "property_type_counts": {
+    "room": 4862,
+    "mini_apartment": 1193,
+    "house": 370,
+    "apartment": 228
+  },
+  "layout_counts": {
+    "unknown": 2671,
+    "studio_enclosed": 2006,
+    "1n1k": 663,
+    "compact_loft": 557,
+    "2n1k_or_2n2k": 507,
+    "3n1k_or_3n2k": 249
+  },
+  "district_counts": {
+    "Cầu Giấy": 971,
+    "Ba Đình": 775,
+    "Hoàng Mai": 687,
+    "Long Biên": 560,
+    "Nam Từ Liêm": 531,
+    "NaN": 494,
+    "Thanh Xuân": 466,
+    "Hà Đông": 429,
+    "Đống Đa": 379,
+    "Hai Bà Trưng": 346,
+    "Bắc Từ Liêm": 327,
+    "Tây Hồ": 319,
+    "Thanh Trì": 154,
+    "Hoài Đức": 81,
+    "Hoàn Kiếm": 47,
+    "Gia Lâm": 35,
+    "Đông Anh": 24,
+    "Thường Tín": 5,
+    "Đan Phượng": 5,
+    "Thạch Thất": 4,
+    "Thanh Oai": 4,
+    "Chương Mỹ": 3,
+    "Quốc Oai": 3,
+    "Mê Linh": 2,
+    "Sóc Sơn": 1,
+    "Ứng Hòa": 1
+  },
+  "utility_coverage": [
+    {
+      "feature": "has_ac",
+      "present_1": 3810,
+      "absent_or_unmentioned_0": 2843,
+      "coverage": 1.0,
+      "rule": "any_positive_evidence_is_1_else_0"
+    },
+    {
+      "feature": "has_water_heater",
+      "present_1": 3196,
+      "absent_or_unmentioned_0": 3457,
+      "coverage": 1.0,
+      "rule": "any_positive_evidence_is_1_else_0"
+    },
+    {
+      "feature": "has_parking",
+      "present_1": 2183,
+      "absent_or_unmentioned_0": 4470,
+      "coverage": 1.0,
+      "rule": "any_positive_evidence_is_1_else_0"
+    },
+    {
+      "feature": "has_wifi",
+      "present_1": 1449,
+      "absent_or_unmentioned_0": 5204,
+      "coverage": 1.0,
+      "rule": "any_positive_evidence_is_1_else_0"
+    },
+    {
+      "feature": "has_elevator",
+      "present_1": 1383,
+      "absent_or_unmentioned_0": 5270,
+      "coverage": 1.0,
+      "rule": "any_positive_evidence_is_1_else_0"
+    },
+    {
+      "feature": "has_balcony",
+      "present_1": 1622,
+      "absent_or_unmentioned_0": 5031,
+      "coverage": 1.0,
+      "rule": "any_positive_evidence_is_1_else_0"
+    },
+    {
+      "feature": "has_private_bathroom",
+      "present_1": 2157,
+      "absent_or_unmentioned_0": 4496,
+      "coverage": 1.0,
+      "rule": "any_positive_evidence_is_1_else_0"
+    },
+    {
+      "feature": "has_fingerprint",
+      "present_1": 1399,
+      "absent_or_unmentioned_0": 5254,
+      "coverage": 1.0,
+      "rule": "any_positive_evidence_is_1_else_0"
+    },
+    {
+      "feature": "has_loft",
+      "present_1": 585,
+      "absent_or_unmentioned_0": 6068,
+      "coverage": 1.0,
+      "rule": "any_positive_evidence_is_1_else_0"
+    },
+    {
+      "feature": "free_hours",
+      "present_1": 2474,
+      "absent_or_unmentioned_0": 4179,
+      "coverage": 1.0,
+      "rule": "any_positive_evidence_is_1_else_0"
+    },
+    {
+      "feature": "has_washing_machine",
+      "present_1": 2647,
+      "absent_or_unmentioned_0": 4006,
+      "coverage": 1.0,
+      "rule": "any_positive_evidence_is_1_else_0"
+    },
+    {
+      "feature": "has_fridge",
+      "present_1": 1724,
+      "absent_or_unmentioned_0": 4929,
+      "coverage": 1.0,
+      "rule": "any_positive_evidence_is_1_else_0"
+    },
+    {
+      "feature": "has_private_kitchen",
+      "present_1": 1424,
+      "absent_or_unmentioned_0": 5229,
+      "coverage": 1.0,
+      "rule": "any_positive_evidence_is_1_else_0"
+    },
+    {
+      "feature": "has_pccc",
+      "present_1": 1003,
+      "absent_or_unmentioned_0": 5650,
+      "coverage": 1.0,
+      "rule": "any_positive_evidence_is_1_else_0"
+    },
+    {
+      "feature": "has_security",
+      "present_1": 2507,
+      "absent_or_unmentioned_0": 4146,
+      "coverage": 1.0,
+      "rule": "any_positive_evidence_is_1_else_0"
+    },
+    {
+      "feature": "has_tv",
+      "present_1": 219,
+      "absent_or_unmentioned_0": 6434,
+      "coverage": 1.0,
+      "rule": "any_positive_evidence_is_1_else_0"
+    },
+    {
+      "feature": "has_sofa",
+      "present_1": 241,
+      "absent_or_unmentioned_0": 6412,
+      "coverage": 1.0,
+      "rule": "any_positive_evidence_is_1_else_0"
+    },
+    {
+      "feature": "has_wardrobe",
+      "present_1": 1260,
+      "absent_or_unmentioned_0": 5393,
+      "coverage": 1.0,
+      "rule": "any_positive_evidence_is_1_else_0"
+    },
+    {
+      "feature": "has_induction_stove",
+      "present_1": 571,
+      "absent_or_unmentioned_0": 6082,
+      "coverage": 1.0,
+      "rule": "any_positive_evidence_is_1_else_0"
+    },
+    {
+      "feature": "has_hood",
+      "present_1": 439,
+      "absent_or_unmentioned_0": 6214,
+      "coverage": 1.0,
+      "rule": "any_positive_evidence_is_1_else_0"
+    },
+    {
+      "feature": "has_water_filter",
+      "present_1": 155,
+      "absent_or_unmentioned_0": 6498,
+      "coverage": 1.0,
+      "rule": "any_positive_evidence_is_1_else_0"
+    },
+    {
+      "feature": "has_drying_area",
+      "present_1": 620,
+      "absent_or_unmentioned_0": 6033,
+      "coverage": 1.0,
+      "rule": "any_positive_evidence_is_1_else_0"
+    }
+  ],
+  "price_range_observed": {
+    "min": 530000.0,
+    "max": 80000000.0
+  },
+  "area_coverage": 0.997895686156621,
+  "original_columns_preserved": true,
+  "source_pii_raw_fields_preserved_in_prefixed_columns": true,
+  "trusted_dataset_changed": false,
+  "final_holdout_used": false
+}

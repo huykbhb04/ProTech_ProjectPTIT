@@ -1,0 +1,38 @@
+﻿{
+    "purpose":  "Minimal archive of trusted V6 data and release evidence",
+    "created":  "2026-12-12",
+    "source_dataset":  "ai_service/data/processed/clean_dataset_v6_trusted.csv",
+    "files":  [
+                  {
+                      "file":  "clean_dataset_v6_audit.json",
+                      "sha256":  "9e699169125b2d3ca50036456ecce1564ced36d9856ea7d24719ec9b002b68c9",
+                      "bytes":  1229
+                  },
+                  {
+                      "file":  "clean_dataset_v6_trusted.csv",
+                      "sha256":  "dab50488d8ecee71278c2bc045b833a7b07e06f8dbb7463bf0dc54b1a9146903",
+                      "bytes":  2133180
+                  },
+                  {
+                      "file":  "dataset_schema.md",
+                      "sha256":  "5aee78127c0690bc884207ac71ff8bf04260d785757d49bf40d569e26701879c",
+                      "bytes":  2547
+                  },
+                  {
+                      "file":  "FINAL_CATBOOST_PRODUCT_REPORT.md",
+                      "sha256":  "dc3e918ca909727f9dcb3a8d821083f7384b85b6ba4d4c59c4629dc802e25da8",
+                      "bytes":  4014
+                  },
+                  {
+                      "file":  "FINAL_MODEL_SELECTION.md",
+                      "sha256":  "957dbf12302831b10e8d04888a62e8d7347191b2090b5a4eb863c9b256457934",
+                      "bytes":  7644
+                  },
+                  {
+                      "file":  "ml_v6_five_model_benchmark.json",
+                      "sha256":  "d188bca8c7473d7e15e8ef6f5abe31f1871d3584d3a9d8c9f45082b356f9e937",
+                      "bytes":  114452
+                  }
+              ],
+    "runtime_note":  "Production runtime is kept under ai_service/models/final_production and ai_service/ml/inference; this archive is not imported at runtime."
+}

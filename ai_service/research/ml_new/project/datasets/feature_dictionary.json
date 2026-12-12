@@ -1,0 +1,696 @@
+{
+  "target": "monthly_total_rent_vnd",
+  "target_unit": "VND/month/property",
+  "minimum_rent_vnd": 1500000,
+  "range_policy": {
+    "maximum_ratio": 1.5,
+    "target": "interval_midpoint"
+  },
+  "utility_convention": "1 means evidence found; 0 means not detected, not proof of absence.",
+  "segments": {
+    "room": {
+      "features": [
+        "district_observed",
+        "ward_observed",
+        "area_m2",
+        "bathrooms_extracted",
+        "floor_extracted",
+        "has_ac",
+        "has_water_heater",
+        "has_parking",
+        "has_wifi",
+        "has_private_bathroom",
+        "has_loft",
+        "free_hours",
+        "has_washing_machine",
+        "has_fridge",
+        "has_security"
+      ],
+      "identity_columns": [
+        "record_hash",
+        "listing_id_observed",
+        "source_url_observed",
+        "research_source_file",
+        "research_row_number"
+      ],
+      "excluded_from_model": [
+        "raw text",
+        "title",
+        "description",
+        "source metadata"
+      ],
+      "stats": {
+        "district_observed": {
+          "missing_rate": 0.07368421052631578,
+          "zero_rate": null,
+          "unique_values": 21,
+          "dtype": "str",
+          "near_constant": false
+        },
+        "ward_observed": {
+          "missing_rate": 0.014120667522464698,
+          "zero_rate": null,
+          "unique_values": 73,
+          "dtype": "str",
+          "near_constant": false
+        },
+        "area_m2": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.0,
+          "unique_values": 56,
+          "dtype": "float64",
+          "near_constant": false
+        },
+        "bathrooms_extracted": {
+          "missing_rate": 0.9532734274711168,
+          "zero_rate": 0.0,
+          "unique_values": 8,
+          "dtype": "float64",
+          "near_constant": false
+        },
+        "floor_extracted": {
+          "missing_rate": 0.7994865211810013,
+          "zero_rate": 0.0,
+          "unique_values": 11,
+          "dtype": "float64",
+          "near_constant": false
+        },
+        "has_ac": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.420795892169448,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_water_heater": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.5078305519897304,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_parking": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.6693196405648267,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_wifi": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.7612323491655969,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_private_bathroom": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.6449293966623877,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_loft": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.9057766367137355,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "free_hours": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.5961489088575096,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_washing_machine": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.6187419768934531,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_fridge": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.7789473684210526,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_security": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.6105263157894737,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        }
+      }
+    },
+    "mini_apartment": {
+      "features": [
+        "district_observed",
+        "ward_observed",
+        "area_m2",
+        "bedrooms_extracted",
+        "bathrooms_extracted",
+        "floor_extracted",
+        "total_floors_extracted",
+        "unit_layout_type_research",
+        "has_ac",
+        "has_water_heater",
+        "has_parking",
+        "has_wifi",
+        "has_elevator",
+        "has_balcony",
+        "has_private_bathroom",
+        "has_fingerprint",
+        "has_loft",
+        "has_washing_machine",
+        "has_fridge",
+        "has_private_kitchen",
+        "has_pccc",
+        "has_security",
+        "has_wardrobe",
+        "has_induction_stove",
+        "has_hood"
+      ],
+      "identity_columns": [
+        "record_hash",
+        "listing_id_observed",
+        "source_url_observed",
+        "research_source_file",
+        "research_row_number"
+      ],
+      "excluded_from_model": [
+        "raw text",
+        "title",
+        "description",
+        "source metadata"
+      ],
+      "stats": {
+        "district_observed": {
+          "missing_rate": 0.09963436928702012,
+          "zero_rate": null,
+          "unique_values": 15,
+          "dtype": "str",
+          "near_constant": false
+        },
+        "ward_observed": {
+          "missing_rate": 0.03016453382084095,
+          "zero_rate": null,
+          "unique_values": 90,
+          "dtype": "str",
+          "near_constant": false
+        },
+        "area_m2": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.0,
+          "unique_values": 47,
+          "dtype": "float64",
+          "near_constant": false
+        },
+        "bedrooms_extracted": {
+          "missing_rate": 0.8519195612431444,
+          "zero_rate": 0.0,
+          "unique_values": 3,
+          "dtype": "float64",
+          "near_constant": false
+        },
+        "bathrooms_extracted": {
+          "missing_rate": 0.9186471663619744,
+          "zero_rate": 0.0,
+          "unique_values": 2,
+          "dtype": "float64",
+          "near_constant": false
+        },
+        "floor_extracted": {
+          "missing_rate": 0.8171846435100548,
+          "zero_rate": 0.0,
+          "unique_values": 9,
+          "dtype": "float64",
+          "near_constant": false
+        },
+        "total_floors_extracted": {
+          "missing_rate": 0.9414990859232175,
+          "zero_rate": 0.0,
+          "unique_values": 9,
+          "dtype": "float64",
+          "near_constant": false
+        },
+        "unit_layout_type_research": {
+          "missing_rate": 0.0,
+          "zero_rate": null,
+          "unique_values": 6,
+          "dtype": "str",
+          "near_constant": false
+        },
+        "has_ac": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.39488117001828155,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_water_heater": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.5018281535648994,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_parking": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.6517367458866545,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_wifi": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.7815356489945156,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_elevator": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.5493601462522852,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_balcony": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.6215722120658135,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_private_bathroom": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.7111517367458866,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_fingerprint": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.7047531992687386,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_loft": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.906764168190128,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_washing_machine": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.4835466179159049,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_fridge": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.6023765996343693,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_private_kitchen": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.6444241316270567,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_pccc": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.7330895795246801,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_security": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.6224862888482633,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_wardrobe": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.726691042047532,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_induction_stove": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.8491773308957953,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_hood": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.8656307129798904,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        }
+      }
+    },
+    "house": {
+      "features": [
+        "district_observed",
+        "ward_observed",
+        "area_m2",
+        "bedrooms_extracted",
+        "bathrooms_extracted",
+        "floor_extracted",
+        "total_floors_extracted",
+        "has_ac",
+        "has_water_heater",
+        "has_parking",
+        "has_wifi",
+        "has_balcony",
+        "has_security",
+        "has_wardrobe",
+        "has_fridge",
+        "has_pccc"
+      ],
+      "identity_columns": [
+        "record_hash",
+        "listing_id_observed",
+        "source_url_observed",
+        "research_source_file",
+        "research_row_number"
+      ],
+      "excluded_from_model": [
+        "raw text",
+        "title",
+        "description",
+        "source metadata"
+      ],
+      "stats": {
+        "district_observed": {
+          "missing_rate": 0.014326647564469915,
+          "zero_rate": null,
+          "unique_values": 21,
+          "dtype": "str",
+          "near_constant": false
+        },
+        "ward_observed": {
+          "missing_rate": 0.025787965616045846,
+          "zero_rate": null,
+          "unique_values": 67,
+          "dtype": "str",
+          "near_constant": false
+        },
+        "area_m2": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.0,
+          "unique_values": 77,
+          "dtype": "float64",
+          "near_constant": false
+        },
+        "bedrooms_extracted": {
+          "missing_rate": 0.47277936962750716,
+          "zero_rate": 0.0,
+          "unique_values": 6,
+          "dtype": "float64",
+          "near_constant": false
+        },
+        "bathrooms_extracted": {
+          "missing_rate": 0.6905444126074498,
+          "zero_rate": 0.0,
+          "unique_values": 5,
+          "dtype": "float64",
+          "near_constant": false
+        },
+        "floor_extracted": {
+          "missing_rate": 0.6389684813753582,
+          "zero_rate": 0.0,
+          "unique_values": 12,
+          "dtype": "float64",
+          "near_constant": false
+        },
+        "total_floors_extracted": {
+          "missing_rate": 0.32664756446991405,
+          "zero_rate": 0.0,
+          "unique_values": 7,
+          "dtype": "float64",
+          "near_constant": false
+        },
+        "has_ac": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.5071633237822349,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_water_heater": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.5959885386819485,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_parking": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.7363896848137536,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_wifi": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.9426934097421203,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_balcony": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.8997134670487106,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_security": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.7277936962750716,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_wardrobe": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.9340974212034384,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_fridge": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.8653295128939829,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_pccc": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.9828080229226361,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        }
+      }
+    },
+    "apartment": {
+      "features": [
+        "district_observed",
+        "ward_observed",
+        "area_m2",
+        "bedrooms_extracted",
+        "bathrooms_extracted",
+        "floor_extracted",
+        "total_floors_extracted",
+        "has_ac",
+        "has_water_heater",
+        "has_parking",
+        "has_wifi",
+        "has_elevator",
+        "has_balcony",
+        "has_private_bathroom",
+        "has_fingerprint",
+        "has_washing_machine",
+        "has_fridge",
+        "has_security",
+        "has_pccc",
+        "has_wardrobe"
+      ],
+      "identity_columns": [
+        "record_hash",
+        "listing_id_observed",
+        "source_url_observed",
+        "research_source_file",
+        "research_row_number"
+      ],
+      "excluded_from_model": [
+        "raw text",
+        "title",
+        "description",
+        "source metadata"
+      ],
+      "stats": {
+        "district_observed": {
+          "missing_rate": 0.052132701421800945,
+          "zero_rate": null,
+          "unique_values": 16,
+          "dtype": "str",
+          "near_constant": false
+        },
+        "ward_observed": {
+          "missing_rate": 0.13270142180094788,
+          "zero_rate": null,
+          "unique_values": 80,
+          "dtype": "str",
+          "near_constant": false
+        },
+        "area_m2": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.0,
+          "unique_values": 73,
+          "dtype": "float64",
+          "near_constant": false
+        },
+        "bedrooms_extracted": {
+          "missing_rate": 0.3033175355450237,
+          "zero_rate": 0.0,
+          "unique_values": 4,
+          "dtype": "float64",
+          "near_constant": false
+        },
+        "bathrooms_extracted": {
+          "missing_rate": 0.6066350710900474,
+          "zero_rate": 0.0,
+          "unique_values": 2,
+          "dtype": "float64",
+          "near_constant": false
+        },
+        "floor_extracted": {
+          "missing_rate": 0.7677725118483413,
+          "zero_rate": 0.0,
+          "unique_values": 18,
+          "dtype": "float64",
+          "near_constant": false
+        },
+        "total_floors_extracted": {
+          "missing_rate": 0.9620853080568721,
+          "zero_rate": 0.0,
+          "unique_values": 4,
+          "dtype": "float64",
+          "near_constant": false
+        },
+        "has_ac": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.5213270142180095,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_water_heater": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.6492890995260664,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_parking": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.7488151658767772,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_wifi": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.933649289099526,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_elevator": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.8815165876777251,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_balcony": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.7298578199052133,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_private_bathroom": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.8909952606635071,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_fingerprint": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.9383886255924171,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_washing_machine": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.7677725118483413,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_fridge": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.7535545023696683,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_security": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.7061611374407583,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_pccc": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.9478672985781991,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        },
+        "has_wardrobe": {
+          "missing_rate": 0.0,
+          "zero_rate": 0.8957345971563981,
+          "unique_values": 2,
+          "dtype": "int64",
+          "near_constant": false
+        }
+      }
+    }
+  }
+}

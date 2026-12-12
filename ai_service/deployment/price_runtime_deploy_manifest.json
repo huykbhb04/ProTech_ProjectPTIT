@@ -1,0 +1,22 @@
+{
+  "version": "price_runtime_deploy_1",
+  "service": "Smart PropTech Price API",
+  "entrypoint": "app.price_api.app:app",
+  "working_directory": "ai_service",
+  "host": "0.0.0.0",
+  "port": 8001,
+  "primary_tier": "ml_new_catboost",
+  "fallback_tier": "v6_unified",
+  "model_new_root": "artifacts/ml_new_catboost/models",
+  "v6_model_root": "artifacts/v6_fallback/bundle/models",
+  "readiness": {
+    "ml_new_segments": ["room", "mini_apartment", "house", "apartment"],
+    "v6_segments": ["Phòng trọ", "Căn hộ mini", "Căn hộ chung cư", "Nhà nguyên căn"]
+  },
+  "source_of_truth": {
+    "ml_new_models": "smart_proptech_ml_new/models",
+    "ml_new_runtime": "smart_proptech_ml_new/inference",
+    "v6_runtime": "fallback_v6",
+    "api_source": "api/price_api.py"
+  }
+}

@@ -1,0 +1,37 @@
+[
+  {
+    "path": "source\\excel\\01_phong_tro_ha_noi.xlsx",
+    "bytes": 1909083,
+    "sha256": "57e931b748728f5a3d0d0b8210a56f17492d67665d46cfe7a4416560795d7832"
+  },
+  {
+    "path": "source\\excel\\02_can_ho_mini_ha_noi.xlsx",
+    "bytes": 503453,
+    "sha256": "2ad9cb315158e120364ee7fcd4f06be13020cd1236916fd8e40cf707b90a66d3"
+  },
+  {
+    "path": "source\\excel\\03_nha_nguyen_can_ha_noi.xlsx",
+    "bytes": 156566,
+    "sha256": "4662baade818063bc153056d551d2fd18ce96b15eda067c99812b4704dd9b6b3"
+  },
+  {
+    "path": "source\\excel\\04_can_ho_chung_cu_ha_noi.xlsx",
+    "bytes": 96656,
+    "sha256": "1b077026543e33e12845e16f2b9a70ec4c9625b07d6dba707efeed3726ef83b1"
+  },
+  {
+    "path": "extracted_v2\\all_extracted.csv",
+    "bytes": 24347447,
+    "sha256": "e04015ed84296224de640a5799135e8ce1851abb51706be17a74014141a0e31f"
+  },
+  {
+    "path": "extracted_v2\\summary.json",
+    "bytes": 4205,
+    "sha256": "c72e5a72630b01d560ffde1e259e3b97451673dcd07779e7bd161d654ee0e3fc"
+  },
+  {
+    "path": "extracted_v2\\unique_extracted.csv",
+    "bytes": 24347447,
+    "sha256": "e04015ed84296224de640a5799135e8ce1851abb51706be17a74014141a0e31f"
+  }
+]
