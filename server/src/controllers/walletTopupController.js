@@ -4,8 +4,10 @@ const db = require('../config/database');
 const WalletTopup = require('../models/walletTopupModel');
 const gateway = require('../services/paymentGateway');
 
+// Only used by the legacy heuristic reconciliation fallback below
+// (pollWalletTopups/debugWalletTopupReconciliation) — new 'vietqr' top-ups
+// go through SePay's own checkout + order lookup instead (see sepayReturn).
 const TECHCOMBANK_ACCOUNT = gateway.TECHCOMBANK_ACCOUNT;
-const TECHCOMBANK_ACCOUNT_NAME = gateway.TECHCOMBANK_ACCOUNT_NAME;
 const TECHCOMBANK_BANK_CODE = gateway.TECHCOMBANK_BANK_CODE;
 const VNPAY_RETURN_URL = process.env.VNPAY_RETURN_URL || 'http://localhost:5000/api/wallet-topups/vnpay-return';
 const TOPUP_EXPIRE_MINUTES = Number(process.env.WALLET_TOPUP_EXPIRE_MINUTES || 30);
@@ -13,6 +15,8 @@ const TOPUP_MATCH_WINDOW_MINUTES = Number(process.env.WALLET_TOPUP_MATCH_WINDOW_
 const WALLET_WEBHOOK_SECRET = process.env.WALLET_WEBHOOK_SECRET || '';
 const MOMO_REDIRECT_URL = process.env.MOMO_REDIRECT_URL || 'http://localhost:5173/landlord/wallet';
 const MOMO_IPN_URL = process.env.MOMO_IPN_URL || 'http://localhost:5000/api/wallet-topups/topup/momo-ipn';
+const SERVER_BASE_URL = process.env.SERVER_BASE_URL || 'http://localhost:5000';
+const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:5173';
 
 const isValidWebhookSignature = (req) => {
     if (!WALLET_WEBHOOK_SECRET) return false;
@@ -30,7 +34,6 @@ const buildReferenceCode = (userId) => {
     return `TOPUP-${userId}-${Date.now()}-${suffix}`;
 };
 
-const buildVietQrUrl = gateway.buildVietQrUrl;
 const buildVnpayUrl = ({ amount, referenceCode, orderInfo, ipAddr }) =>
     gateway.buildVnpayUrl({ amount, referenceCode, orderInfo, ipAddr, returnUrl: VNPAY_RETURN_URL });
 
@@ -49,6 +52,8 @@ exports.createWalletTopup = async (req, res) => {
         let qrCodeUrl = null;
         let payUrl = null;
         let bank = null;
+        let checkoutUrl = null;
+        let formFields = null;
 
         let momoRaw = null;
         if (method === 'vnpay') {
@@ -68,8 +73,18 @@ exports.createWalletTopup = async (req, res) => {
             qrCodeUrl = momo.qrCodeUrl || null;
             momoRaw = momo;
         } else {
-            qrCodeUrl = buildVietQrUrl(amount, referenceCode);
-            bank = gateway.bankInfo();
+            // 'vietqr' — SePay's hosted BANK_TRANSFER checkout replaces our own
+            // static QR image + heuristic bank-statement matching below.
+            const checkout = gateway.buildSepayCheckout({
+                orderInvoiceNumber: referenceCode,
+                amount,
+                orderDescription: orderInfo,
+                successUrl: `${SERVER_BASE_URL}/api/wallet-topups/topup/sepay-return?ref=${encodeURIComponent(referenceCode)}`,
+                errorUrl: `${FRONTEND_URL}/payment/vnpay-return?scope=wallet&provider=sepay&status=failed&txnRef=${encodeURIComponent(referenceCode)}`,
+                cancelUrl: `${FRONTEND_URL}/payment/vnpay-return?scope=wallet&provider=sepay&status=failed&txnRef=${encodeURIComponent(referenceCode)}`,
+            });
+            checkoutUrl = checkout.checkoutUrl;
+            formFields = checkout.formFields;
         }
 
         const topupId = await WalletTopup.create({
@@ -77,10 +92,10 @@ exports.createWalletTopup = async (req, res) => {
             amount,
             payment_method: ['vnpay', 'momo'].includes(method) ? method : 'vietqr',
             reference_code: referenceCode,
-            bank_code: method === 'vnpay' ? 'VNPAY' : method === 'momo' ? 'MOMO' : TECHCOMBANK_BANK_CODE,
-            bank_account: ['vnpay', 'momo'].includes(method) ? '' : TECHCOMBANK_ACCOUNT,
-            bank_name: method === 'vnpay' ? 'VNPAY' : method === 'momo' ? 'MOMO' : 'Techcombank',
-            account_name: method === 'vnpay' ? 'VNPAY' : method === 'momo' ? 'MOMO' : TECHCOMBANK_ACCOUNT_NAME,
+            bank_code: method === 'vnpay' ? 'VNPAY' : method === 'momo' ? 'MOMO' : 'SEPAY',
+            bank_account: ['vnpay', 'momo'].includes(method) ? '' : '',
+            bank_name: method === 'vnpay' ? 'VNPAY' : method === 'momo' ? 'MOMO' : 'SePay',
+            account_name: method === 'vnpay' ? 'VNPAY' : method === 'momo' ? 'MOMO' : 'SePay',
             qr_code_url: qrCodeUrl,
         });
 
@@ -92,6 +107,8 @@ exports.createWalletTopup = async (req, res) => {
             qrCodeUrl,
             payUrl,
             bank,
+            checkoutUrl,
+            formFields,
             transferContent: referenceCode,
             expiresAt,
             status: 'pending',
@@ -460,5 +477,39 @@ exports.momoIpn = async (req, res) => {
     } catch (error) {
         console.error('[momoIpn]', error);
         return res.status(500).json({ message: 'IPN error' });
+    }
+};
+
+/**
+ * GET /api/wallet-topups/topup/sepay-return
+ * SePay redirects the browser here after a hosted checkout completes.
+ * We confirm the real status server-side via order.retrieve() before
+ * crediting — the redirect itself carries no verifiable signature.
+ */
+exports.sepayReturn = async (req, res) => {
+    const referenceCode = String(req.query.ref || '');
+    try {
+        const topup = await WalletTopup.findByReference(referenceCode);
+        if (!topup || topup.payment_method !== 'vietqr') {
+            return res.redirect(`${FRONTEND_URL}/payment/vnpay-return?scope=wallet&provider=sepay&status=error&txnRef=${encodeURIComponent(referenceCode)}`);
+        }
+        if (topup.status === 'credited') {
+            return res.redirect(`${FRONTEND_URL}/payment/vnpay-return?scope=wallet&provider=sepay&status=success&txnRef=${encodeURIComponent(referenceCode)}&amount=${topup.amount}`);
+        }
+
+        const orderData = await gateway.retrieveSepayOrder(referenceCode);
+        const orderAmount = gateway.sepayOrderAmount(orderData);
+        if (gateway.isSepayOrderPaid(orderData) && orderAmount === Number(topup.amount)) {
+            await applyTopupMatch({
+                topupId: topup.topup_id,
+                bankRef: String(orderData.transaction_id || orderData.id || referenceCode),
+                description: `SEPAY ${referenceCode}`,
+            });
+            return res.redirect(`${FRONTEND_URL}/payment/vnpay-return?scope=wallet&provider=sepay&status=success&txnRef=${encodeURIComponent(referenceCode)}&amount=${topup.amount}`);
+        }
+        return res.redirect(`${FRONTEND_URL}/payment/vnpay-return?scope=wallet&provider=sepay&status=failed&txnRef=${encodeURIComponent(referenceCode)}`);
+    } catch (error) {
+        console.error('[sepayReturn]', error);
+        return res.redirect(`${FRONTEND_URL}/payment/vnpay-return?scope=wallet&provider=sepay&status=error&txnRef=${encodeURIComponent(referenceCode)}`);
     }
 };

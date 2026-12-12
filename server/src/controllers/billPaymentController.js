@@ -12,6 +12,8 @@ const BILLPAY_WEBHOOK_SECRET = process.env.BILLPAY_WEBHOOK_SECRET || process.env
 const VNPAY_RETURN_URL = process.env.BILLPAY_VNPAY_RETURN_URL || 'http://localhost:5000/api/bill-payments/vnpay-return';
 const MOMO_REDIRECT_URL = process.env.BILLPAY_MOMO_REDIRECT_URL || 'http://localhost:5173/tenant/bills';
 const MOMO_IPN_URL = process.env.BILLPAY_MOMO_IPN_URL || 'http://localhost:5000/api/bill-payments/momo-ipn';
+const SERVER_BASE_URL = process.env.SERVER_BASE_URL || 'http://localhost:5000';
+const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:5173';
 
 // Tenant rent money for gateway-confirmed methods (VietQR/VNPay/MoMo here all
 // settle to the platform's own merchant accounts, same as wallet top-up) is
@@ -68,6 +70,8 @@ exports.createBillPayment = async (req, res) => {
         let payUrl = null;
         let bank = null;
         let momoRaw = null;
+        let checkoutUrl = null;
+        let formFields = null;
 
         if (method === 'vnpay') {
             payUrl = gateway.buildVnpayUrl({
@@ -92,8 +96,18 @@ exports.createBillPayment = async (req, res) => {
             qrCodeUrl = momo.qrCodeUrl || null;
             momoRaw = momo;
         } else {
-            qrCodeUrl = gateway.buildVietQrUrl(totalAmount, referenceCode);
-            bank = gateway.bankInfo();
+            // 'vietqr' — SePay's hosted BANK_TRANSFER checkout replaces our own
+            // static QR image + heuristic bank-statement matching.
+            const checkout = gateway.buildSepayCheckout({
+                orderInvoiceNumber: referenceCode,
+                amount: totalAmount,
+                orderDescription: orderInfo,
+                successUrl: `${SERVER_BASE_URL}/api/bill-payments/sepay-return?ref=${encodeURIComponent(referenceCode)}`,
+                errorUrl: `${FRONTEND_URL}/payment/vnpay-return?scope=bill&provider=sepay&status=failed&txnRef=${encodeURIComponent(referenceCode)}`,
+                cancelUrl: `${FRONTEND_URL}/payment/vnpay-return?scope=bill&provider=sepay&status=failed&txnRef=${encodeURIComponent(referenceCode)}`,
+            });
+            checkoutUrl = checkout.checkoutUrl;
+            formFields = checkout.formFields;
         }
 
         const expiresAt = new Date(Date.now() + BILLPAY_EXPIRE_MINUTES * 60 * 1000);
@@ -116,6 +130,8 @@ exports.createBillPayment = async (req, res) => {
             qrCodeUrl,
             payUrl,
             bank,
+            checkoutUrl,
+            formFields,
             transferContent: referenceCode,
             expiresAt,
             status: 'pending',
@@ -387,5 +403,39 @@ exports.momoIpn = async (req, res) => {
     } catch (error) {
         console.error('[billPayments/momoIpn]', error);
         return res.status(500).json({ message: 'IPN error' });
+    }
+};
+
+/**
+ * GET /api/bill-payments/sepay-return
+ * SePay redirects the browser here after a hosted checkout completes.
+ * We confirm the real status server-side via order.retrieve() before
+ * crediting — the redirect itself carries no verifiable signature.
+ */
+exports.sepayReturn = async (req, res) => {
+    const referenceCode = String(req.query.ref || '');
+    try {
+        const intent = await BillPaymentIntent.findByReference(referenceCode);
+        if (!intent || intent.method !== 'vietqr') {
+            return res.redirect(`${FRONTEND_URL}/payment/vnpay-return?scope=bill&provider=sepay&status=error&txnRef=${encodeURIComponent(referenceCode)}`);
+        }
+        if (intent.status === 'credited') {
+            return res.redirect(`${FRONTEND_URL}/payment/vnpay-return?scope=bill&provider=sepay&status=success&txnRef=${encodeURIComponent(referenceCode)}&amount=${intent.amount}`);
+        }
+
+        const orderData = await gateway.retrieveSepayOrder(referenceCode);
+        const orderAmount = gateway.sepayOrderAmount(orderData);
+        if (gateway.isSepayOrderPaid(orderData) && orderAmount === Number(intent.amount)) {
+            await applyBillPaymentMatch({
+                intentId: intent.intent_id,
+                bankRef: String(orderData.transaction_id || orderData.id || referenceCode),
+                description: `SEPAY ${referenceCode}`,
+            });
+            return res.redirect(`${FRONTEND_URL}/payment/vnpay-return?scope=bill&provider=sepay&status=success&txnRef=${encodeURIComponent(referenceCode)}&amount=${intent.amount}`);
+        }
+        return res.redirect(`${FRONTEND_URL}/payment/vnpay-return?scope=bill&provider=sepay&status=failed&txnRef=${encodeURIComponent(referenceCode)}`);
+    } catch (error) {
+        console.error('[billPayments/sepayReturn]', error);
+        return res.redirect(`${FRONTEND_URL}/payment/vnpay-return?scope=bill&provider=sepay&status=error&txnRef=${encodeURIComponent(referenceCode)}`);
     }
 };

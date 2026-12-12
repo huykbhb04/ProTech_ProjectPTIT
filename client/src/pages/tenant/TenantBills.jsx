@@ -22,6 +22,7 @@ import {
 import { toast } from 'react-hot-toast';
 import billService from '../../services/billService';
 import { Spinner } from '../../components/ui';
+import { submitCheckoutForm } from '../../utils/checkoutForm';
 
 const FONT = { fontFamily: "'Be Vietnam Pro', sans-serif" };
 
@@ -68,49 +69,32 @@ const AUTO_METHODS = [
     ['momo', 'MoMo'],
 ];
 
-const AutoPaymentPanel = ({ qrData, onPaid }) => {
+const AUTO_METHOD_LABEL = { vietqr: 'VietQR (SePay)', vnpay: 'VNPAY', momo: 'MoMo' };
+
+const AutoPaymentPanel = ({ qrData }) => {
     const [autoMethod, setAutoMethod] = useState('vietqr');
     const [creating, setCreating] = useState(false);
-    const [intent, setIntent] = useState(null);
 
-    const copyText = (text) => {
-        navigator.clipboard?.writeText(String(text || ''))
-            .then(() => toast.success('Đã sao chép!'))
-            .catch(() => toast.error('Không sao chép được.'));
-    };
-
-    const startPayment = async (selectedMethod) => {
+    // All 3 methods now redirect to a hosted checkout page (VietQR via SePay,
+    // VNPAY/MoMo via their own gateway) — payment is confirmed server-side
+    // when the tenant lands back on /payment/vnpay-return after paying.
+    const startPayment = async () => {
         try {
             setCreating(true);
-            const res = await billService.createBillPayment({ method: selectedMethod, billIds: qrData?.billIds });
-            if ((selectedMethod === 'vnpay' || selectedMethod === 'momo') && res.payUrl) {
+            const res = await billService.createBillPayment({ method: autoMethod, billIds: qrData?.billIds });
+            if (res.checkoutUrl && res.formFields) {
+                submitCheckoutForm(res.checkoutUrl, res.formFields);
+            } else if (res.payUrl) {
                 window.location.href = res.payUrl;
-                return;
+            } else {
+                toast.error('Không tạo được yêu cầu thanh toán.');
             }
-            setIntent(res);
         } catch (err) {
             toast.error(err.response?.data?.message || 'Không tạo được yêu cầu thanh toán.');
         } finally {
             setCreating(false);
         }
     };
-
-    // Auto-poll while a VietQR request is pending so the tenant does not
-    // have to click a "refresh" button to see it get confirmed.
-    useEffect(() => {
-        if (!intent?.intentId || intent.method !== 'vietqr' || intent.status === 'credited' || intent.status === 'expired') return;
-        const interval = setInterval(async () => {
-            try {
-                const status = await billService.getBillPaymentStatus(intent.intentId);
-                setIntent((prev) => ({ ...prev, ...status }));
-                if (status.status === 'credited') {
-                    toast.success('Thanh toán thành công! Hóa đơn đã được xác nhận.');
-                    onPaid();
-                }
-            } catch { /* keep polling */ }
-        }, 4000);
-        return () => clearInterval(interval);
-    }, [intent?.intentId, intent?.method, intent?.status, onPaid]);
 
     return (
         <div className="space-y-4">
@@ -121,7 +105,7 @@ const AutoPaymentPanel = ({ qrData, onPaid }) => {
                         <button
                             key={val}
                             type="button"
-                            onClick={() => { setAutoMethod(val); setIntent(null); }}
+                            onClick={() => setAutoMethod(val)}
                             className={`py-2 px-3 rounded-lg border text-sm font-medium transition-colors ${
                                 autoMethod === val
                                     ? 'bg-[#2563eb] text-white border-[#2563eb]'
@@ -134,50 +118,16 @@ const AutoPaymentPanel = ({ qrData, onPaid }) => {
                 </div>
             </div>
 
-            {!intent ? (
-                <button
-                    type="button"
-                    onClick={() => startPayment(autoMethod)}
-                    disabled={creating || !qrData?.billIds?.length}
-                    className="w-full flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-[#2563eb] hover:bg-[#004ac6] text-white text-sm font-semibold disabled:opacity-60"
-                >
-                    {creating && <Loader2 size={16} className="animate-spin" />}
-                    {autoMethod === 'vietqr' ? 'Tạo mã QR thanh toán' : `Thanh toán qua ${autoMethod === 'vnpay' ? 'VNPAY' : 'MoMo'}`}
-                </button>
-            ) : intent.method === 'vietqr' ? (
-                <div className="flex flex-col items-center gap-3 p-4 rounded-xl bg-[#f3f3fe] border border-[#c3c6d7]">
-                    <img src={intent.qrCodeUrl} alt="VietQR" className="w-52 h-52 object-contain bg-white rounded-lg p-2 border border-[#c3c6d7]" />
-                    <div className="w-full space-y-2 text-sm">
-                        {[
-                            ['Ngân hàng', intent.bank?.bankName],
-                            ['Số tài khoản', intent.bank?.accountNumber, true],
-                            ['Chủ tài khoản', intent.bank?.accountName],
-                            ['Nội dung CK', intent.transferContent, true],
-                        ].map(([label, val, canCopy]) => (
-                            <div key={label} className="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-lg border border-[#c3c6d7]">
-                                <div className="min-w-0">
-                                    <p className="text-[11px] font-semibold text-[#737686]">{label}</p>
-                                    <p className="font-semibold text-[#191b23] truncate">{val || '—'}</p>
-                                </div>
-                                {canCopy && val && (
-                                    <button type="button" onClick={() => copyText(val)} className="p-1.5 text-[#2563eb] hover:bg-[#f3f3fe] rounded-lg" aria-label={`Sao chép ${label}`}>
-                                        <Copy size={15} />
-                                    </button>
-                                )}
-                            </div>
-                        ))}
-                    </div>
-                    {intent.status === 'credited' ? (
-                        <p className="text-sm font-semibold text-emerald-600">Đã thanh toán thành công!</p>
-                    ) : (
-                        <p className="text-xs text-[#737686]">Hệ thống tự động kiểm tra mỗi vài giây sau khi bạn chuyển khoản — không cần làm gì thêm.</p>
-                    )}
-                </div>
-            ) : (
-                <div className="flex items-center justify-center gap-2 p-4 rounded-xl bg-[#f3f3fe] border border-[#c3c6d7] text-sm text-[#434655]">
-                    <Loader2 size={16} className="animate-spin" /> Đang chuyển hướng...
-                </div>
-            )}
+            <button
+                type="button"
+                onClick={startPayment}
+                disabled={creating || !qrData?.billIds?.length}
+                className="w-full flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-[#2563eb] hover:bg-[#004ac6] text-white text-sm font-semibold disabled:opacity-60"
+            >
+                {creating && <Loader2 size={16} className="animate-spin" />}
+                {creating ? 'Đang chuyển hướng...' : `Thanh toán qua ${AUTO_METHOD_LABEL[autoMethod]}`}
+            </button>
+            <p className="text-xs text-[#737686] text-center">Bạn sẽ được chuyển sang trang thanh toán, hóa đơn tự động xác nhận sau khi thanh toán thành công.</p>
         </div>
     );
 };
@@ -263,7 +213,7 @@ const PayAllModal = ({ qrData, loadingQr, onClose, onSubmitted }) => {
                     ) : !qrData ? (
                         <p className="text-sm text-[#ba1a1a] text-center py-6">Không tải được thông tin thanh toán.</p>
                     ) : mode === 'auto' ? (
-                        <AutoPaymentPanel qrData={qrData} onPaid={onSubmitted} />
+                        <AutoPaymentPanel qrData={qrData} />
                     ) : (
                         <>
                             {qrData.qrUrl ? (

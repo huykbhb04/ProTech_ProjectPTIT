@@ -35,11 +35,13 @@ export default function VnpayReturn() {
     const transactionNo = params.get('transactionNo') || '';
     const responseCode = params.get('responseCode') || '';
     const scope = params.get('scope') === 'bill' ? 'bill' : 'wallet'; // 'wallet' | 'bill'
+    const provider = params.get('provider') === 'sepay' ? 'sepay' : 'vnpay'; // 'vnpay' | 'sepay'
 
     const isSuccess = status === 'success';
     const isFailed = status === 'failed';
     const homePath = scope === 'bill' ? '/tenant/bills' : '/landlord/wallet';
     const homeLabel = scope === 'bill' ? 'Hóa đơn' : 'Ví';
+    const providerLabel = provider === 'sepay' ? 'SEPAY' : 'VNPAY';
 
     const errorLabel = RESPONSE_CODES[responseCode] || RESPONSE_CODES['99'];
 
@@ -91,10 +93,10 @@ export default function VnpayReturn() {
                                 : 'linear-gradient(135deg, #1e3a5f, #2563eb)',
                         }}
                     >
-                        {/* VNPAY logo text */}
+                        {/* Gateway logo text */}
                         <div className="mb-5 flex items-center gap-2">
                             <div className="rounded-xl bg-white/20 px-4 py-1.5">
-                                <span className="text-[15px] font-black tracking-widest text-white">VNPAY</span>
+                                <span className="text-[15px] font-black tracking-widest text-white">{providerLabel}</span>
                             </div>
                             <span className="text-white/70 text-sm">Sandbox</span>
                         </div>
@@ -127,7 +129,7 @@ export default function VnpayReturn() {
                         {isSuccess && (
                             <>
                                 <DetailRow label="Trạng thái" value="Thành công ✓" valueClass="text-emerald-600 font-bold" />
-                                {transactionNo && <DetailRow label="Mã giao dịch VNPAY" value={transactionNo} />}
+                                {transactionNo && <DetailRow label={`Mã giao dịch ${providerLabel}`} value={transactionNo} />}
                                 {txnRef && <DetailRow label="Mã đơn hàng" value={txnRef} mono />}
                                 {amount > 0 && (
                                     <DetailRow
@@ -201,7 +203,7 @@ export default function VnpayReturn() {
                     <div className="border-t border-gray-100 px-8 py-4 text-center">
                         <p className="text-xs text-gray-400">
                             Được xử lý bởi{' '}
-                            <span className="font-semibold text-[#0066b2]">VNPAY</span> · Sandbox Environment
+                            <span className="font-semibold text-[#0066b2]">{providerLabel}</span> · Sandbox Environment
                         </p>
                     </div>
                 </div>

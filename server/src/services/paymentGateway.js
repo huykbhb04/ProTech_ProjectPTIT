@@ -1,8 +1,9 @@
-// Shared VietQR / VNPay / MoMo helpers — used by both wallet top-up
+// Shared VietQR / VNPay / MoMo / SePay helpers — used by both wallet top-up
 // (walletTopupController.js) and bill payment (billPaymentController.js)
 // so the signing/verification logic exists in exactly one place.
 const crypto = require('crypto');
 const axios = require('axios');
+const { SePayPgClient } = require('sepay-pg-node');
 
 const TECHCOMBANK_ACCOUNT = process.env.TECHCOMBANK_ACCOUNT || '1080938386';
 const TECHCOMBANK_ACCOUNT_NAME = process.env.TECHCOMBANK_ACCOUNT_NAME || 'BUI DUC HUY';
@@ -117,6 +118,72 @@ const verifyMomoIpnSignature = (body) => {
     return expected === body.signature;
 };
 
+// ─── SePay Payment Gateway (official sepay-pg-node SDK) ──────────────────────
+// Replaces the homemade "VietQR" flow (static QR image + heuristic bank-
+// statement description matching) with SePay's own hosted checkout + Open
+// API order lookup — SePay does the bank-side reconciliation, we only need
+// to confirm the order server-side before crediting.
+const SEPAY_ENV = (process.env.SEPAY_ENV || 'sandbox').trim();
+const SEPAY_MERCHANT_ID = (process.env.SEPAY_MERCHANT_ID || '').trim();
+const SEPAY_SECRET_KEY = (process.env.SEPAY_SECRET_KEY || '').trim();
+
+const isSepayConfigured = () => Boolean(SEPAY_MERCHANT_ID && SEPAY_SECRET_KEY);
+
+let sepayClient = null;
+const getSepayClient = () => {
+    if (!isSepayConfigured()) throw new Error('SePay chưa được cấu hình');
+    if (!sepayClient) {
+        sepayClient = new SePayPgClient({
+            env: SEPAY_ENV === 'production' ? 'production' : 'sandbox',
+            merchant_id: SEPAY_MERCHANT_ID,
+            secret_key: SEPAY_SECRET_KEY,
+        });
+    }
+    return sepayClient;
+};
+
+// Builds the hidden-field set + checkout URL for a one-time BANK_TRANSFER
+// (VietQR-style) order. The caller renders these as an auto-submitting
+// <form method="POST" action={checkoutUrl}>, never redirects via a GET URL
+// (SePay's checkout needs the signed POST fields).
+const buildSepayCheckout = ({ orderInvoiceNumber, amount, orderDescription, successUrl, errorUrl, cancelUrl, customData }) => {
+    const client = getSepayClient();
+    const formFields = client.checkout.initOneTimePaymentFields({
+        payment_method: 'BANK_TRANSFER',
+        order_invoice_number: orderInvoiceNumber,
+        order_amount: amount,
+        currency: 'VND',
+        order_description: orderDescription || `Thanh toan ${orderInvoiceNumber}`,
+        ...(successUrl ? { success_url: successUrl } : {}),
+        ...(errorUrl ? { error_url: errorUrl } : {}),
+        ...(cancelUrl ? { cancel_url: cancelUrl } : {}),
+        ...(customData ? { custom_data: customData } : {}),
+    });
+    return { checkoutUrl: client.checkout.initCheckoutUrl(), formFields };
+};
+
+// SePay's Payment Gateway order-detail schema is not publicly documented
+// beyond the SDK's own `AxiosResponse<any, any>` typing (checked against
+// docs.sepay.vn — only the older simple bank-webhook product is covered
+// there). This logs the raw payload so a field-name mismatch is visible
+// immediately in server logs instead of silently mis-crediting (or never
+// crediting) a real payment — verify isSepayOrderPaid() against the real
+// sandbox response once SEPAY_MERCHANT_ID/SEPAY_SECRET_KEY are set.
+const retrieveSepayOrder = async (orderInvoiceNumber) => {
+    const client = getSepayClient();
+    const response = await client.order.retrieve(orderInvoiceNumber);
+    console.log('[sepay] order detail raw response:', JSON.stringify(response.data));
+    return response.data;
+};
+
+const isSepayOrderPaid = (orderData) => {
+    if (!orderData) return false;
+    const status = String(orderData.status || orderData.order_status || orderData.payment_status || '').toLowerCase();
+    return ['paid', 'completed', 'success', 'successful'].includes(status);
+};
+
+const sepayOrderAmount = (orderData) => Number(orderData?.order_amount ?? orderData?.amount ?? NaN);
+
 module.exports = {
     TECHCOMBANK_ACCOUNT,
     TECHCOMBANK_ACCOUNT_NAME,
@@ -130,4 +197,9 @@ module.exports = {
     verifyMomoIpnSignature,
     isVnpayConfigured: () => Boolean(VNPAY_TMNCODE && VNPAY_HASH_SECRET),
     isMomoConfigured: () => Boolean(MOMO_PARTNER_CODE && MOMO_ACCESS_KEY && MOMO_SECRET_KEY),
+    isSepayConfigured,
+    buildSepayCheckout,
+    retrieveSepayOrder,
+    isSepayOrderPaid,
+    sepayOrderAmount,
 };
