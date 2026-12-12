@@ -1,0 +1,419 @@
+{
+  "segment": "room",
+  "dataset": "D:\\DA\\ProTech_ProjectPTIT-hieu\\ai_service\\smart_proptech_ml_new\\datasets\\room_dataset.csv",
+  "rows": 3895,
+  "split": {
+    "train_rows": 2725,
+    "validation_rows": 585,
+    "test_rows": 585,
+    "seed": 20261212
+  },
+  "feature_columns": [
+    "district_observed",
+    "ward_observed",
+    "area_m2",
+    "bathrooms_extracted",
+    "floor_extracted",
+    "has_ac",
+    "has_water_heater",
+    "has_parking",
+    "has_wifi",
+    "has_private_bathroom",
+    "has_loft",
+    "free_hours",
+    "has_washing_machine",
+    "has_fridge",
+    "has_security"
+  ],
+  "categorical_features": [
+    "district_observed",
+    "ward_observed"
+  ],
+  "target": "monthly_total_rent_vnd",
+  "selected_candidate": "baseline_log",
+  "selected_config": {
+    "name": "baseline_log",
+    "log_target": true,
+    "depth": 6,
+    "learning_rate": 0.05,
+    "iterations": 1200,
+    "l2_leaf_reg": 5,
+    "random_strength": 1.0,
+    "bagging_temperature": 1.0
+  },
+  "validation_candidates": [
+    {
+      "config": {
+        "name": "baseline_raw",
+        "log_target": false,
+        "depth": 6,
+        "learning_rate": 0.05,
+        "iterations": 1200,
+        "l2_leaf_reg": 5,
+        "random_strength": 1.0,
+        "bagging_temperature": 1.0
+      },
+      "validation": {
+        "mae_vnd": 647741.2953704011,
+        "rmse_vnd": 875882.5757030107,
+        "wape_pct": 19.580245454527535,
+        "r2": 0.4106933933506711
+      },
+      "validation_by_target_band": [
+        {
+          "mae_vnd": 641875.1049868221,
+          "rmse_vnd": 845993.5770192038,
+          "wape_pct": 28.253033100130992,
+          "r2": -3.174042697045696,
+          "band": "<3m",
+          "rows": 234
+        },
+        {
+          "mae_vnd": 499494.78412247717,
+          "rmse_vnd": 625486.7218120875,
+          "wape_pct": 13.486659396890786,
+          "r2": -0.4964051422461411,
+          "band": "3m-5m",
+          "rows": 301
+        },
+        {
+          "mae_vnd": 1567639.064078052,
+          "rmse_vnd": 1808636.4543264979,
+          "wape_pct": 27.135867475818802,
+          "r2": -3.1275446630672574,
+          "band": "5m-10m",
+          "rows": 50
+        }
+      ],
+      "best_iteration": 197,
+      "feature_columns": [
+        "district_observed",
+        "ward_observed",
+        "area_m2",
+        "bathrooms_extracted",
+        "floor_extracted",
+        "has_ac",
+        "has_water_heater",
+        "has_parking",
+        "has_wifi",
+        "has_private_bathroom",
+        "has_loft",
+        "free_hours",
+        "has_washing_machine",
+        "has_fridge",
+        "has_security"
+      ],
+      "categorical_features": [
+        "district_observed",
+        "ward_observed"
+      ]
+    },
+    {
+      "config": {
+        "name": "regularized_raw",
+        "log_target": false,
+        "depth": 5,
+        "learning_rate": 0.04,
+        "iterations": 1600,
+        "l2_leaf_reg": 10,
+        "random_strength": 1.0,
+        "bagging_temperature": 1.0
+      },
+      "validation": {
+        "mae_vnd": 649162.6825979528,
+        "rmse_vnd": 878813.6868815377,
+        "wape_pct": 19.62321185330481,
+        "r2": 0.406742604867383
+      },
+      "validation_by_target_band": [
+        {
+          "mae_vnd": 644110.8653478727,
+          "rmse_vnd": 847432.5756865978,
+          "wape_pct": 28.3514432285095,
+          "r2": -3.188254507611565,
+          "band": "<3m",
+          "rows": 234
+        },
+        {
+          "mae_vnd": 494212.4882294608,
+          "rmse_vnd": 620607.7997997134,
+          "wape_pct": 13.344034232810518,
+          "r2": -0.473151667120727,
+          "band": "3m-5m",
+          "rows": 301
+        },
+        {
+          "mae_vnd": 1605605.3574266501,
+          "rmse_vnd": 1832085.1937355164,
+          "wape_pct": 27.793064868039643,
+          "r2": -3.2352646265586715,
+          "band": "5m-10m",
+          "rows": 50
+        }
+      ],
+      "best_iteration": 285,
+      "feature_columns": [
+        "district_observed",
+        "ward_observed",
+        "area_m2",
+        "bathrooms_extracted",
+        "floor_extracted",
+        "has_ac",
+        "has_water_heater",
+        "has_parking",
+        "has_wifi",
+        "has_private_bathroom",
+        "has_loft",
+        "free_hours",
+        "has_washing_machine",
+        "has_fridge",
+        "has_security"
+      ],
+      "categorical_features": [
+        "district_observed",
+        "ward_observed"
+      ]
+    },
+    {
+      "config": {
+        "name": "deep_raw",
+        "log_target": false,
+        "depth": 7,
+        "learning_rate": 0.035,
+        "iterations": 1600,
+        "l2_leaf_reg": 8,
+        "random_strength": 0.5,
+        "bagging_temperature": 0.5
+      },
+      "validation": {
+        "mae_vnd": 629468.3442224305,
+        "rmse_vnd": 865275.0462061879,
+        "wape_pct": 19.02788161542529,
+        "r2": 0.42488076261963703
+      },
+      "validation_by_target_band": [
+        {
+          "mae_vnd": 603589.0916258508,
+          "rmse_vnd": 817681.710443508,
+          "wape_pct": 26.567820518499886,
+          "r2": -2.8993419603126154,
+          "band": "<3m",
+          "rows": 234
+        },
+        {
+          "mae_vnd": 496584.85265574424,
+          "rmse_vnd": 633009.9333270044,
+          "wape_pct": 13.408089498249966,
+          "r2": -0.5326184620833716,
+          "band": "3m-5m",
+          "rows": 301
+        },
+        {
+          "mae_vnd": 1550541.865605874,
+          "rmse_vnd": 1794021.542014606,
+          "wape_pct": 26.839914585526643,
+          "r2": -3.0611078989862284,
+          "band": "5m-10m",
+          "rows": 50
+        }
+      ],
+      "best_iteration": 523,
+      "feature_columns": [
+        "district_observed",
+        "ward_observed",
+        "area_m2",
+        "bathrooms_extracted",
+        "floor_extracted",
+        "has_ac",
+        "has_water_heater",
+        "has_parking",
+        "has_wifi",
+        "has_private_bathroom",
+        "has_loft",
+        "free_hours",
+        "has_washing_machine",
+        "has_fridge",
+        "has_security"
+      ],
+      "categorical_features": [
+        "district_observed",
+        "ward_observed"
+      ]
+    },
+    {
+      "config": {
+        "name": "baseline_log",
+        "log_target": true,
+        "depth": 6,
+        "learning_rate": 0.05,
+        "iterations": 1200,
+        "l2_leaf_reg": 5,
+        "random_strength": 1.0,
+        "bagging_temperature": 1.0
+      },
+      "validation": {
+        "mae_vnd": 618506.0139544292,
+        "rmse_vnd": 863995.3490733377,
+        "wape_pct": 18.696506853718425,
+        "r2": 0.4265806480035619
+      },
+      "validation_by_target_band": [
+        {
+          "mae_vnd": 513181.32612776983,
+          "rmse_vnd": 716429.3692066227,
+          "wape_pct": 22.588395905702974,
+          "r2": -1.9934328310477327,
+          "band": "<3m",
+          "rows": 234
+        },
+        {
+          "mae_vnd": 535970.5984387009,
+          "rmse_vnd": 676828.0184430678,
+          "wape_pct": 14.471528307526937,
+          "r2": -0.7521434525266255,
+          "band": "3m-5m",
+          "rows": 301
+        },
+        {
+          "mae_vnd": 1608288.754387878,
+          "rmse_vnd": 1890518.916826956,
+          "wape_pct": 27.83951452982306,
+          "r2": -3.5097376282528376,
+          "band": "5m-10m",
+          "rows": 50
+        }
+      ],
+      "best_iteration": 1086,
+      "feature_columns": [
+        "district_observed",
+        "ward_observed",
+        "area_m2",
+        "bathrooms_extracted",
+        "floor_extracted",
+        "has_ac",
+        "has_water_heater",
+        "has_parking",
+        "has_wifi",
+        "has_private_bathroom",
+        "has_loft",
+        "free_hours",
+        "has_washing_machine",
+        "has_fridge",
+        "has_security"
+      ],
+      "categorical_features": [
+        "district_observed",
+        "ward_observed"
+      ]
+    },
+    {
+      "config": {
+        "name": "regularized_log",
+        "log_target": true,
+        "depth": 5,
+        "learning_rate": 0.04,
+        "iterations": 1600,
+        "l2_leaf_reg": 10,
+        "random_strength": 1.0,
+        "bagging_temperature": 1.0
+      },
+      "validation": {
+        "mae_vnd": 635776.8060189812,
+        "rmse_vnd": 874432.0134584535,
+        "wape_pct": 19.21857693051453,
+        "r2": 0.41264369603454865
+      },
+      "validation_by_target_band": [
+        {
+          "mae_vnd": 542312.6909453624,
+          "rmse_vnd": 731972.3251701249,
+          "wape_pct": 23.870653790529857,
+          "r2": -2.1247269872471866,
+          "band": "<3m",
+          "rows": 234
+        },
+        {
+          "mae_vnd": 531567.3079323232,
+          "rmse_vnd": 659343.1519161548,
+          "wape_pct": 14.352636817219567,
+          "r2": -0.6627846333828651,
+          "band": "3m-5m",
+          "rows": 301
+        },
+        {
+          "mae_vnd": 1700530.0430451976,
+          "rmse_vnd": 1954897.7010160398,
+          "wape_pct": 29.43621331218968,
+          "r2": -3.82211199632287,
+          "band": "5m-10m",
+          "rows": 50
+        }
+      ],
+      "best_iteration": 531,
+      "feature_columns": [
+        "district_observed",
+        "ward_observed",
+        "area_m2",
+        "bathrooms_extracted",
+        "floor_extracted",
+        "has_ac",
+        "has_water_heater",
+        "has_parking",
+        "has_wifi",
+        "has_private_bathroom",
+        "has_loft",
+        "free_hours",
+        "has_washing_machine",
+        "has_fridge",
+        "has_security"
+      ],
+      "categorical_features": [
+        "district_observed",
+        "ward_observed"
+      ]
+    }
+  ],
+  "test_metrics": {
+    "mae_vnd": 613221.7052632142,
+    "rmse_vnd": 868338.0443839405,
+    "wape_pct": 18.478715607723547,
+    "r2": 0.4636067493422754
+  },
+  "test_by_target_band": [
+    {
+      "mae_vnd": 509972.7161784961,
+      "rmse_vnd": 696580.6130980807,
+      "wape_pct": 22.448008951423642,
+      "r2": -1.483495415550137,
+      "band": "<3m",
+      "rows": 234
+    },
+    {
+      "mae_vnd": 519873.72686858894,
+      "rmse_vnd": 646155.7484042387,
+      "wape_pct": 14.068051905167094,
+      "r2": -0.5909934710571683,
+      "band": "3m-5m",
+      "rows": 297
+    },
+    {
+      "mae_vnd": 1469006.4379936107,
+      "rmse_vnd": 1696577.455644581,
+      "wape_pct": 25.84905086774946,
+      "r2": -2.406002284036322,
+      "band": "5m-10m",
+      "rows": 53
+    },
+    {
+      "mae_vnd": 7141243.899579931,
+      "rmse_vnd": 7141243.899579931,
+      "wape_pct": 64.92039908709029,
+      "r2": NaN,
+      "band": ">=10m",
+      "rows": 1
+    }
+  ],
+  "test_rows": 585,
+  "seed": 20261212,
+  "selection_rule": "lowest validation MAE, WAPE tie-break; test held out until final evaluation"
+}

@@ -1,0 +1,12 @@
+# Runtime deployment dependencies for ML-new CatBoost + V6 fallback
+# Install this file in the API runtime environment only.
+# OCR/amenity dependencies used by main.py remain in requirements.txt.
+
+fastapi
+uvicorn
+python-multipart
+pydantic
+numpy
+pandas
+scikit-learn
+catboost==1.2.10

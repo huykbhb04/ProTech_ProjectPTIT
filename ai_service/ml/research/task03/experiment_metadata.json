@@ -1,7 +1,0 @@
-{
-  "task": "TASK_03_GEOGRAPHIC_FEATURE_ENGINEERING",
-  "dataset_sha256": "dab50488d8ecee71278c2bc045b833a7b07e06f8dbb7463bf0dc54b1a9146903",
-  "final_holdout_used": false,
-  "total_evals": 450,
-  "elapsed_seconds": 299.57
-}

@@ -14,9 +14,11 @@ shapely
 pyyaml
 scikit-learn
 geopy
-# ML Price Prediction (added)
+# ML price prediction runtime
 pandas
-joblib
+catboost==1.2.10
+
+# Historical/research packages retained for compatibility; do not install unless needed
 xgboost==3.2.0
 lightgbm==4.7.0
-tabpfn==2.2.1
+# TabPFN remains isolated under smart_proptech_ml_new/tabpfn_experiment

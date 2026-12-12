@@ -142,3 +142,6 @@ playwright-report/
 # CatBoost training logs
 catboost_info/
 
+# Exclude tabpfn experiment from Git
+ai_service/research/ml_new/project/tabpfn_experiment/
+
