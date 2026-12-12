@@ -28,15 +28,18 @@ import {
     WashingMachine,
     TriangleAlert,
     Calculator,
-    User,
-    LogOut,
     Copy,
     X,
 } from 'lucide-react';
+import api from '../../services/api';
 import listingService from '../../services/listingService';
 import bookingService from '../../services/bookingService';
+import chatService from '../../services/chatService';
 import BookingModal from '../../components/tenant/BookingModal';
-import { toggleSaveListing, fetchSavedIds } from '../../features/savedListings/savedListingsSlice';
+import { getRoleBasePath } from '../../utils/rolePaths';
+import TenantSiteNavbar from '../../components/layout/TenantSiteNavbar';
+import { toggleSaveListing } from '../../features/savedListings/savedListingsSlice';
+import { resolveQuickCategoryTabs } from '../../utils/quickCategories';
 
 const AMENITY_MAP = {
     fridge: { label: 'Tủ lạnh', icon: Refrigerator },
@@ -149,6 +152,7 @@ const RoomDetail = () => {
     const dispatch = useDispatch();
     const { user } = useSelector(state => state.auth);
     const { savedIds } = useSelector(state => state.savedListings);
+    const basePath = getRoleBasePath(user?.role);
 
     const [listing, setListing] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -158,7 +162,7 @@ const RoomDetail = () => {
     const [hasBooking, setHasBooking] = useState(false);
     const [vipListings, setVipListings] = useState([]);
     const [allActiveListings, setAllActiveListings] = useState([]);
-    const [systemConfigs, setSystemConfigs] = useState({ viewing_deposit_amount: 200000 });
+    const [categories, setCategories] = useState([]);
 
     // Modals & form states
     const [isShareModalOpen, setIsShareModalOpen] = useState(false);
@@ -211,7 +215,7 @@ const RoomDetail = () => {
             // If the listing was auto-hidden, we can redirect or reload
             if (res.autoHidden) {
                 setTimeout(() => {
-                    navigate('/tenant/discover');
+                    navigate('/guest/discover');
                 }, 2000);
             }
         } catch (err) {
@@ -307,23 +311,17 @@ const RoomDetail = () => {
     }, [listing, allActiveListings]);
 
     useEffect(() => {
-        if (user && (user.role === 'tenant' || user.role === 'guest')) {
-            dispatch(fetchSavedIds());
-        }
-    }, [dispatch, user]);
-
-    useEffect(() => {
         const load = async () => {
             setLoading(true);
             try {
-                const [data, configs, allListings] = await Promise.all([
+                const [data, allListings, categoriesRes] = await Promise.all([
                     listingService.getListingByRoom(id),
-                    listingService.getPublicSystemConfigs().catch(() => null),
                     listingService.getActiveListings().catch(() => []),
+                    api.get('/categories').catch(() => null),
                 ]);
 
                 setListing(data);
-                if (configs) setSystemConfigs(configs);
+                if (Array.isArray(categoriesRes?.data)) setCategories(categoriesRes.data);
                 if (data?.listing_id) listingService.incrementView(data.listing_id).catch(() => {});
                 if (Array.isArray(allListings)) {
                     setAllActiveListings(allListings);
@@ -369,6 +367,8 @@ const RoomDetail = () => {
         return imgs.length > 0 ? imgs : ['https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?q=80&w=2670&auto=format&fit=crop'];
     }, [listing]);
 
+    const quickCategoryTabs = useMemo(() => resolveQuickCategoryTabs(categories), [categories]);
+
     const amenities = useMemo(() => {
         try {
             return typeof listing?.amenities === 'string' ? JSON.parse(listing.amenities) : (listing?.amenities || {});
@@ -390,6 +390,24 @@ const RoomDetail = () => {
         setIsBookingModalOpen(true);
     };
 
+    const handleMessageLandlord = async () => {
+        if (!user) {
+            toast.error('Vui lòng đăng nhập để nhắn tin với chủ nhà');
+            navigate('/login', { state: { from: location } });
+            return;
+        }
+        if (user.role !== 'tenant' && user.role !== 'guest') {
+            toast.error('Chức năng này chỉ dành cho người thuê hoặc khách đang tìm phòng.');
+            return;
+        }
+        try {
+            const { conversationId } = await chatService.createDirectWithLandlord(listing.landlord_id, listing.room_id);
+            navigate(`${basePath}/messages`, { state: { conversationId } });
+        } catch (error) {
+            toast.error(error.response?.data?.message || 'Không thể bắt đầu cuộc trò chuyện.');
+        }
+    };
+
     const handleToggleSave = async () => {
         if (!user) {
             toast.error('Vui lòng đăng nhập để lưu tin');
@@ -404,7 +422,7 @@ const RoomDetail = () => {
     };
 
     if (loading) return <div className="flex min-h-[400px] items-center justify-center bg-[#faf8ff]"><div className="h-10 w-10 animate-spin rounded-full border-2 border-[#004ac6] border-t-transparent" /></div>;
-    if (!listing) return <div className="flex min-h-[400px] flex-col items-center justify-center gap-4 bg-[#faf8ff] px-4 text-center"><TriangleAlert size={40} className="text-amber-500" /><h2 className="text-[24px] font-semibold text-[#191b23]">Không tìm thấy phòng trọ này</h2><Link to="/tenant/discover" className="rounded-[8px] bg-[#004ac6] px-5 py-3 text-[14px] font-semibold text-white">Quay lại tìm kiếm</Link></div>;
+    if (!listing) return <div className="flex min-h-[400px] flex-col items-center justify-center gap-4 bg-[#faf8ff] px-4 text-center"><TriangleAlert size={40} className="text-amber-500" /><h2 className="text-[24px] font-semibold text-[#191b23]">Không tìm thấy phòng trọ này</h2><Link to="/guest/discover" className="rounded-[8px] bg-[#004ac6] px-5 py-3 text-[14px] font-semibold text-white">Quay lại tìm kiếm</Link></div>;
 
     const isVip = listing.premium_until && new Date(listing.premium_until) > new Date();
     const tags = [listing.category_name || 'Master Suite', listing.building_name || 'Vinhomes Central Park', listing.address || 'District 1, HCMC'];
@@ -438,58 +456,14 @@ const RoomDetail = () => {
     return (
         <div className="min-h-screen bg-[#faf8ff] text-[#191b23]">
             <style>{`.no-scrollbar::-webkit-scrollbar { display: none; } .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }`}</style>
-            <header className="sticky top-0 z-50 border-b border-[#c3c6d7] bg-[#faf8ff]">
-                <nav className="mx-auto flex h-16 max-w-[1280px] items-center justify-between px-4 md:px-8">
-                    <div className="flex items-center gap-8">
-                        <Link to="/" className="flex flex-col items-start min-w-fit group shrink-0">
-                            <div className="flex items-center">
-                                <span className="text-2xl font-black tracking-tighter uppercase text-indigo-600">PropTech</span>
-                            </div>
-                            <span className="text-[10px] font-bold text-gray-500 uppercase tracking-tight -mt-1 hidden md:block">Nền tảng thuê phòng thông minh</span>
-                        </Link>
-                    </div>
-                    <div className="flex items-center gap-2 md:gap-3">
-                        {(!user || user.role === 'tenant' || user.role === 'guest') && (
-                            <>
-                                <Link to="/tenant/saved" className="hidden sm:flex items-center gap-2 rounded-[8px] border border-[#e2e8f0] px-4 py-2 text-[14px] font-medium text-[#191b23] transition-colors hover:border-[#004ac6] hover:text-[#004ac6]">
-                                    <Heart size={16} className="text-[#ba1a1a]" />
-                                    <span className="hidden md:inline">Tin đã lưu</span>
-                                    {savedIds.length > 0 && <span className="ml-1 rounded-full bg-[#ba1a1a] px-2 py-0.5 text-[11px] font-bold text-white">{savedIds.length}</span>}
-                                </Link>
-                                <Link to="/tenant/bookings" className="hidden sm:flex items-center gap-2 rounded-[8px] border border-[#e2e8f0] px-4 py-2 text-[14px] font-medium text-[#191b23] transition-colors hover:border-[#004ac6] hover:text-[#004ac6]">
-                                    <Calendar size={16} className="text-[#737686]" />
-                                    <span className="hidden md:inline">Lịch hẹn</span>
-                                </Link>
-                            </>
-                        )}
-                        {user ? (
-                            <>
-                                <Link to={`/${user.role === 'guest' ? 'tenant' : user.role}/profile`} className="flex items-center gap-2 rounded-[8px] border border-[#e2e8f0] bg-white px-4 py-2 text-[14px] font-medium text-[#191b23] hover:border-[#004ac6] hover:text-[#004ac6]">
-                                    <User size={16} /> <span className="hidden md:inline">{user.full_name || user.fullName || 'Tài khoản'}</span>
-                                </Link>
-                                <button onClick={async () => { await dispatch(logout()); dispatch(reset()); navigate('/'); }} className="rounded-[8px] bg-[#0c1a3a] px-6 py-2 text-[14px] font-medium text-white hover:opacity-90">
-                                    Đăng xuất
-                                </button>
-                            </>
-                        ) : (
-                            <>
-                                <Link to="/login" className="rounded-[8px] px-4 py-2 text-[14px] font-medium text-[#191b23] hover:bg-[#f3f3fe]">Đăng nhập</Link>
-                                <Link to="/register" className="rounded-[8px] bg-[#2563eb] px-6 py-2 text-[14px] font-medium text-white shadow-sm transition-opacity hover:opacity-90">Đăng ký</Link>
-                            </>
-                        )}
-                    </div>
-                </nav>
+            <TenantSiteNavbar>
                 <div className="border-t border-[#c3c6d7]/40 bg-white">
                     <div className="mx-auto max-w-[1280px] px-4 md:px-8 py-2.5 flex items-center gap-6 overflow-x-auto no-scrollbar scroll-smooth">
                         {[
-                            { id: '1', name: 'Phòng trọ' },
-                            { id: '3', name: 'Nhà nguyên căn' },
-                            { id: '2', name: 'Căn hộ chung cư' },
-                            { id: '8', name: 'Căn hộ mini' },
-                            { id: '5', name: 'Ở ghép' },
+                            ...quickCategoryTabs,
                             { id: 'roommates', name: 'Tìm bạn cùng phòng' }
-                        ].filter(cat => cat.id !== 'roommates' || user?.role === 'tenant').map(cat => {
-                            const targetUrl = cat.id === 'roommates' ? '/tenant/roommates' : `/tenant/discover?category=${cat.id}`;
+                        ].map(cat => {
+                            const targetUrl = cat.id === 'roommates' ? `${basePath}/roommates` : `/guest/discover?category=${cat.id}`;
                             return (
                                 <Link
                                     key={cat.id}
@@ -502,11 +476,11 @@ const RoomDetail = () => {
                         })}
                     </div>
                 </div>
-            </header>
+            </TenantSiteNavbar>
 
             <main className="mx-auto max-w-[1280px] px-4 py-8 md:px-8">
                 <div className="mb-6 flex items-center justify-between">
-                    <button onClick={() => navigate('/tenant/discover')} className="flex items-center gap-2 text-[#434655] hover:text-[#004ac6]">
+                    <button onClick={() => navigate('/guest/discover')} className="flex items-center gap-2 text-[#434655] hover:text-[#004ac6]">
                         <ArrowLeft size={18} />
                         <span className="text-[14px] font-medium">Quay lại danh sách</span>
                     </button>
@@ -601,7 +575,7 @@ const RoomDetail = () => {
                                     const vipImages = splitImages(vip.images);
                                     const cover = vipImages[0] || images[0];
                                     return (
-                                        <Link key={vip.listing_id} to={`/tenant/room/${vip.room_id}`} className="flex gap-3 rounded-[14px] border border-[#c3c6d7] bg-white p-2 hover:shadow-[0_10px_15px_-3px_rgba(0,0,0,0.05)] hover:border-[#004ac6] transition-all block">
+                                        <Link key={vip.listing_id} to={`/guest/room/${vip.room_id}`} className="flex gap-3 rounded-[14px] border border-[#c3c6d7] bg-white p-2 hover:shadow-[0_10px_15px_-3px_rgba(0,0,0,0.05)] hover:border-[#004ac6] transition-all block">
                                             <img alt="Featured property" className="h-16 w-16 rounded-[8px] object-cover shrink-0" src={cover} />
                                             <div className="min-w-0 flex-1">
                                                 <div className="flex items-start justify-between gap-2">
@@ -647,8 +621,8 @@ const RoomDetail = () => {
                                     <a href={`tel:${listing.landlord_phone || ''}`} className="flex items-center justify-center gap-2 rounded-[14px] border border-[#c3c6d7] px-4 py-3 text-[14px] font-semibold text-[#004ac6] hover:bg-[#f3f3fe]">
                                         <Phone size={18} /> Gọi điện
                                     </a>
-                                    <button className="flex items-center justify-center gap-2 rounded-[14px] border border-[#c3c6d7] px-4 py-3 text-[14px] font-semibold text-[#004ac6] hover:bg-[#f3f3fe]">
-                                        <MessageCircle size={18} /> Zalo
+                                    <button onClick={handleMessageLandlord} className="flex items-center justify-center gap-2 rounded-[14px] border border-[#c3c6d7] px-4 py-3 text-[14px] font-semibold text-[#004ac6] hover:bg-[#f3f3fe]">
+                                        <MessageCircle size={18} /> Nhắn tin
                                     </button>
                                 </div>
                             </div>
@@ -687,7 +661,7 @@ const RoomDetail = () => {
                                     const cover = itemImages[0] || 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?q=80&w=600';
                                     return (
                                         <div key={item.listing_id} className="w-[calc((100%-72px)/4)] min-w-[260px] lg:min-w-[calc((100%-72px)/4)] flex-shrink-0 group">
-                                            <Link to={`/tenant/room/${item.room_id}`} className="block">
+                                            <Link to={`/guest/room/${item.room_id}`} className="block">
                                                 <div className="relative aspect-[4/3] rounded-xl overflow-hidden bg-slate-100 mb-3 shadow-sm border border-gray-100">
                                                     <img src={cover} alt={item.title} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
                                                     <div className="absolute bottom-2 left-2 bg-black/60 text-white text-[10px] font-bold px-2 py-0.5 rounded flex items-center gap-1">
@@ -743,7 +717,7 @@ const RoomDetail = () => {
                                     const cover = itemImages[0] || 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?q=80&w=600';
                                     return (
                                         <div key={item.listing_id} className="w-[calc((100%-72px)/4)] min-w-[260px] lg:min-w-[calc((100%-72px)/4)] flex-shrink-0 group">
-                                            <Link to={`/tenant/room/${item.room_id}`} className="block">
+                                            <Link to={`/guest/room/${item.room_id}`} className="block">
                                                 <div className="relative aspect-[4/3] rounded-xl overflow-hidden bg-slate-100 mb-3 shadow-sm border border-gray-100">
                                                     <img src={cover} alt={item.title} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
                                                     <div className="absolute bottom-2 left-2 bg-black/60 text-white text-[10px] font-bold px-2 py-0.5 rounded flex items-center gap-1">
@@ -798,6 +772,10 @@ const RoomDetail = () => {
                     roomId={listing.room_id}
                     roomNumber={listing.room_number}
                     buildingName={listing.building_name}
+                    title={listing.title}
+                    image={images[0]}
+                    address={listing.address}
+                    rentPrice={listing.rent_price}
                     onSuccess={async () => {
                         try {
                             const result = await bookingService.checkRoomBookingStatus(listing.room_id);

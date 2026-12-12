@@ -5,6 +5,10 @@ const bookingService = {
         const response = await api.post('/bookings', bookingData);
         return response.data;
     },
+    createByLandlord: async (bookingData) => {
+        const response = await api.post('/bookings/landlord-create', bookingData);
+        return response.data;
+    },
     getLandlordBookings: async () => {
         const response = await api.get('/bookings/landlord');
         return response.data;
@@ -27,14 +31,6 @@ const bookingService = {
     },
     rejectBooking: async (id, data = {}) => {
         const response = await api.put(`/bookings/${id}/reject`, data);
-        return response.data;
-    },
-    createReservation: async (reservationData) => {
-        const response = await api.post('/bookings/reserve', reservationData);
-        return response.data;
-    },
-    payDeposit: async (id) => {
-        const response = await api.post(`/bookings/${id}/pay-deposit`);
         return response.data;
     },
     cancelBooking: async (id) => {

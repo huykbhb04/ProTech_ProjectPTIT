@@ -8,6 +8,7 @@ router.get('/premium-services', protect, monetizationController.getPremiumServic
 router.get('/wallet', protect, landlordOnly, monetizationController.getWalletInfo);
 router.get('/wallet/paginated', protect, landlordOnly, monetizationController.getWalletHistoryPaginated);
 router.get('/listing-renewal-quote/:listingId', protect, landlordOnly, monetizationController.getRenewalQuote);
+router.get('/standard-renewal-price', protect, landlordOnly, monetizationController.getStandardRenewalPrice);
 router.post('/wallet/topup', protect, landlordOnly, monetizationController.topUpWallet);
 router.post('/wallet/topup/momo/ipn', monetizationController.handleMomoIpn);
 router.post('/pay', protect, landlordOnly, monetizationController.processPayment);

@@ -142,6 +142,9 @@ playwright-report/
 # CatBoost training logs
 catboost_info/
 
+# Firebase service account keys
+firebase-service-account.json
+*firebase-adminsdk*.json
+
 # Exclude tabpfn experiment from Git
 ai_service/research/ml_new/project/tabpfn_experiment/
-

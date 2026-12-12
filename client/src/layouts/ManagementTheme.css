@@ -1,11 +1,11 @@
 /* White/blue management theme aligned with tenant DiscoverRooms. */
 .management-shell {
-  --management-primary: #004ac6;
-  --management-primary-hover: #003b9e;
+  --management-primary: #2563eb;
+  --management-primary-hover: #1d4ed8;
   --management-soft: #eff4ff;
   --management-border: #e2e8f0;
-  --color-admin: #004ac6;
-  --color-landlord: #004ac6;
+  --color-admin: #2563eb;
+  --color-landlord: #2563eb;
   background-color: #faf8ff;
   color: #0c1a3a;
 }

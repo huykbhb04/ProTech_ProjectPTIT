@@ -6,11 +6,14 @@ const { uploadMultiple } = require('../middleware/uploadMiddleware');
 
 router.get('/landlord/list', protect, landlordOnly, contractController.getLandlordContracts);
 router.get('/tenant/draft', protect, contractController.getTenantDraftForBooking);
+router.get('/tenant/list', protect, contractController.getTenantContracts);
+router.get('/tenant/current', protect, contractController.getCurrentTenantContract);
 router.put('/:id/claim', protect, contractController.claimDraftContract);
 router.get('/templates', protect, landlordOnly, contractController.getContractTemplates);
 router.get('/landlord/options', protect, landlordOnly, contractController.getLandlordCreationOptions);
 router.post('/landlord/create', protect, landlordOnly, contractController.createLandlordContract);
 router.post('/create', protect, contractController.createContractFromBooking);
+router.get('/:id/document', protect, contractController.getContractDocument);
 router.get('/:id', protect, contractController.getContractDetail);
 router.put('/:id/draft', protect, landlordOnly, contractController.updateDraftContract);
 router.put('/:id/tenant-signature', protect, contractController.saveTenantSignature);

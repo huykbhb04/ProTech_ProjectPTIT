@@ -1,9 +1,28 @@
 const db = require('../config/database');
 const { validateProfile, scoreProfiles } = require('../utils/roommateMatching');
+const SavedRoommate = require('../models/savedRoommateModel');
 
 function decodeProfile(row) {
     const lifestyle = typeof row.lifestyle_vector === 'string' ? JSON.parse(row.lifestyle_vector) : row.lifestyle_vector;
     return { ...row, budget_min: Number(row.budget_min), budget_max: Number(row.budget_max), lifestyle_vector: lifestyle };
+}
+const CLEANLINESS_LABELS = ['Rất gọn gàng', 'Khá gọn gàng', 'Bình thường', 'Khá thoải mái'];
+function buildHabitTags(v) {
+    const tags = [];
+    tags.push(v.smoking === 'allowed_has' ? 'Có hút thuốc' : 'Không hút thuốc');
+    tags.push(v.pets === 'allowed_has' ? 'Có nuôi thú cưng' : 'Không nuôi thú cưng');
+    if (Number.isInteger(v.cleanliness) && CLEANLINESS_LABELS[v.cleanliness - 1]) tags.push(CLEANLINESS_LABELS[v.cleanliness - 1]);
+    return tags;
+}
+function computeAge(dob) {
+    if (!dob) return null;
+    const birth = new Date(dob);
+    if (Number.isNaN(birth.getTime())) return null;
+    const now = new Date();
+    let age = now.getFullYear() - birth.getFullYear();
+    const hadBirthdayThisYear = now.getMonth() > birth.getMonth() || (now.getMonth() === birth.getMonth() && now.getDate() >= birth.getDate());
+    if (!hadBirthdayThisYear) age--;
+    return age >= 0 ? age : null;
 }
 
 module.exports = {
@@ -62,11 +81,12 @@ module.exports = {
             const validation = validateProfile(mine);
             if (validation) return res.status(400).json({ message: validation });
             const [others] = await db.execute(
-                `SELECT p.user_id, p.budget_min, p.budget_max, p.lifestyle_vector, u.full_name, u.avatar_url
+                `SELECT p.user_id, p.budget_min, p.budget_max, p.lifestyle_vector, p.updated_at, u.full_name, u.avatar_url, u.date_of_birth, u.is_verified
                  FROM roommate_profiles p JOIN users u ON p.user_id = u.user_id
-                 WHERE p.user_id != ? AND p.status = 'active' AND u.role = 'tenant'`,
+                 WHERE p.user_id != ? AND p.status = 'active' AND u.role = 'guest'`,
                 [req.user.user_id]
             );
+            const savedIds = new Set(await SavedRoommate.getSavedIds(req.user.user_id));
             const matches = [];
             for (const row of others) {
                 let candidate;
@@ -75,8 +95,18 @@ module.exports = {
                 if (!result) continue;
                 matches.push({
                     user_id: candidate.user_id, full_name: candidate.full_name,
-                    avatar_url: candidate.avatar_url,
+                    avatar_url: candidate.avatar_url, age: computeAge(row.date_of_birth),
+                    is_verified: !!row.is_verified,
+                    is_saved: savedIds.has(candidate.user_id),
+                    gender: candidate.lifestyle_vector?.gender || null,
+                    location_label: candidate.lifestyle_vector?.area?.label || null,
+                    habit_tags: buildHabitTags(candidate.lifestyle_vector),
+                    sleep_start: candidate.lifestyle_vector?.sleep_start || null,
+                    sleep_end: candidate.lifestyle_vector?.sleep_end || null,
                     budget_min: candidate.budget_min, budget_max: candidate.budget_max,
+                    move_in: candidate.lifestyle_vector?.move_in || null,
+                    lease_months: candidate.lifestyle_vector?.lease_months || null,
+                    updated_at: row.updated_at,
                     match_score: result.score, match_details: result.details,
                     match_reasoning: 'Điểm tương đồng theo hồ sơ; không phải xác suất sống chung thành công.',
                 });
@@ -86,6 +116,19 @@ module.exports = {
         } catch (error) {
             console.error('Roommate matching failed:', error.message);
             res.status(500).json({ message: 'Không thể tìm bạn lúc này. Vui lòng thử lại.' });
+        }
+    },
+    toggleSave: async (req, res) => {
+        const targetUserId = Number(req.body?.targetUserId);
+        if (!Number.isInteger(targetUserId) || targetUserId === req.user.user_id) {
+            return res.status(400).json({ message: 'Người dùng không hợp lệ.' });
+        }
+        try {
+            const result = await SavedRoommate.toggle(req.user.user_id, targetUserId);
+            res.json({ message: result.saved ? 'Đã lưu hồ sơ vào danh sách quan tâm' : 'Đã bỏ lưu hồ sơ', isSaved: result.saved });
+        } catch (error) {
+            console.error('Roommate save toggle failed:', error.message);
+            res.status(500).json({ message: 'Không lưu được hồ sơ. Vui lòng thử lại.' });
         }
     },
 };

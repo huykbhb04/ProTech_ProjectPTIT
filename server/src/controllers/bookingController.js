@@ -15,7 +15,7 @@ const parseConfirmLog = (value) => {
 
 exports.createBooking = async (req, res) => {
     try {
-        const { roomId, bookingDate, bookingTime } = req.body;
+        const { roomId, bookingDate, bookingTime, leadPersonName, leadPersonPhone, note } = req.body;
         const tenantId = getUserId(req.user);
         const room = await Property.getRoomById(roomId);
         if (!room) return res.status(404).json({ message: 'Không tìm thấy phòng.' });
@@ -67,7 +67,10 @@ exports.createBooking = async (req, res) => {
             type: 'viewing',
             depositAmount,
             commissionRate,
-            commissionAmount
+            commissionAmount,
+            leadPersonName: leadPersonName ? String(leadPersonName).trim().slice(0, 100) : null,
+            leadPersonPhone: leadPersonPhone ? String(leadPersonPhone).trim().slice(0, 15) : null,
+            tenantNote: note ? String(note).trim().slice(0, 1000) : null
         });
 
         // 3. Notify landlord
@@ -92,16 +95,39 @@ exports.createBooking = async (req, res) => {
     }
 };
 
-exports.adminConfirmPayment = async (req, res) => {
-    res.status(400).json({ success: false, message: 'Chức năng đặt cọc đã bị bãi bỏ.' });
-};
+exports.createByLandlord = async (req, res) => {
+    try {
+        const landlordId = getUserId(req.user);
+        const { roomId, tenantId, bookingDate, bookingTime } = req.body;
+        if (!roomId || !tenantId || !bookingDate || !bookingTime) {
+            return res.status(400).json({ message: 'Thiếu thông tin phòng, người thuê, ngày hoặc giờ hẹn.' });
+        }
+        const room = await Property.getRoomById(roomId);
+        if (!room) return res.status(404).json({ message: 'Không tìm thấy phòng.' });
+        const building = await Property.getBuildingById(room.building_id);
+        if (!building || Number(building.landlord_id) !== Number(landlordId)) {
+            return res.status(403).json({ message: 'Phòng này không thuộc quyền quản lý của bạn.' });
+        }
+        const tenant = await db.execute("SELECT user_id, full_name FROM users WHERE user_id = ? AND role = 'tenant' LIMIT 1", [tenantId]);
+        if (!tenant[0][0]) return res.status(404).json({ message: 'Không tìm thấy người thuê.' });
+        if (await Booking.hasExistingBooking(tenantId, roomId)) {
+            return res.status(400).json({ message: 'Người thuê đã có lịch hẹn đang chờ hoặc đã xác nhận cho phòng này.' });
+        }
 
-exports.adminPayoutLandlord = async (req, res) => {
-    res.status(400).json({ success: false, message: 'Chức năng đặt cọc đã bị bãi bỏ.' });
-};
+        const bookingId = await Booking.create({ roomId, tenantId, bookingDate, bookingTime, type: 'viewing' });
+        await Booking.updateStatus(bookingId, 'confirmed');
 
-exports.getAllBookingDeposits = async (req, res) => {
-    res.json([]);
+        await Notification.create(
+            tenantId,
+            'Lịch hẹn xem phòng mới',
+            `Chủ trọ đã tạo lịch hẹn xem phòng ${room.room_number} tại ${building.name} vào ngày ${bookingDate} lúc ${bookingTime}.`,
+            'booking'
+        );
+
+        res.status(201).json({ success: true, bookingId });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
 };
 
 exports.getLandlordBookings = async (req, res) => {
@@ -268,10 +294,6 @@ exports.rejectBooking = async (req, res) => {
         connection.release();
         res.status(500).json({ message: error.message });
     }
-};
-
-exports.payDeposit = async (req, res) => {
-    res.status(400).json({ success: false, message: 'Chức năng đặt cọc đã bị bãi bỏ.' });
 };
 
 exports.cancelBooking = async (req, res) => {

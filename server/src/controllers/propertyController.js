@@ -115,7 +115,10 @@ exports.getBuilding = async (req, res) => {
 // --- Room Controllers ---
 exports.createRoom = async (req, res) => {
     try {
-        const { buildingId, roomNumber, floor, area, basePrice, electricityPrice, waterPrice, servicePrice, description, amenities, images } = req.body;
+        const {
+            buildingId, roomNumber, floor, area, basePrice, electricityPrice, waterPrice, servicePrice, description, amenities, images, status,
+            bedrooms, bathrooms, max_occupants, has_ac, has_wifi, has_balcony, has_elevator, has_parking, has_private_bathroom, has_water_heater, has_window
+        } = req.body;
         const landlordId = getUserId(req.user);
         const hasNumericBuildingId = Number.isInteger(Number(buildingId)) && Number(buildingId) > 0;
         if (!hasNumericBuildingId) {
@@ -132,6 +135,7 @@ exports.createRoom = async (req, res) => {
             validatePositiveNumber(servicePrice ?? 0, 'Phí dịch vụ', { allowZero: true });
         if (numberError) return res.status(400).json({ message: numberError });
         if (!Number.isInteger(Number(floor ?? 1)) || Number(floor ?? 1) < 1) return res.status(400).json({ message: 'Tầng không hợp lệ' });
+        if (status !== undefined && !ALLOWED_ROOM_STATUSES.has(status)) return res.status(400).json({ message: 'Trạng thái phòng không hợp lệ' });
 
         if (hasNumericBuildingId) {
             const building = await getBuildingForLandlord(buildingId, landlordId);
@@ -155,7 +159,10 @@ exports.createRoom = async (req, res) => {
             servicePrice,
             description,
             amenities,
-            images
+            images,
+            status,
+            bedrooms, bathrooms, max_occupants,
+            has_ac, has_wifi, has_balcony, has_elevator, has_parking, has_private_bathroom, has_water_heater, has_window
         });
 
         res.status(201).json({ message: 'Room created successfully', roomId });
@@ -186,7 +193,10 @@ exports.updateRoom = async (req, res) => {
         const room = await getRoomForLandlord(roomId, landlordId);
         if (!room) return res.status(404).json({ message: 'Room not found' });
         const requestedUpdates = req.body;
-        const allowed = ['roomNumber', 'floor', 'area', 'basePrice', 'electricityPrice', 'waterPrice', 'servicePrice', 'description', 'amenities', 'images', 'status'];
+        const allowed = [
+            'roomNumber', 'floor', 'area', 'basePrice', 'electricityPrice', 'waterPrice', 'servicePrice', 'description', 'amenities', 'images', 'status',
+            'bedrooms', 'bathrooms', 'max_occupants', 'has_ac', 'has_wifi', 'has_balcony', 'has_elevator', 'has_parking', 'has_private_bathroom', 'has_water_heater', 'has_window'
+        ];
         const updates = Object.fromEntries(Object.entries(requestedUpdates).filter(([key]) => allowed.includes(key)));
         const protectedWhenOccupied = ['roomNumber', 'floor', 'area', 'basePrice', 'electricityPrice', 'waterPrice', 'servicePrice', 'status'];
         if (room.status === 'occupied' && protectedWhenOccupied.some(field => updates[field] !== undefined)) {

@@ -67,6 +67,18 @@ const VNPAY_URL = (process.env.VNPAY_URL || 'https://sandbox.vnpayment.vn/paymen
 const VNPAY_RETURN_URL = (process.env.VNPAY_RETURN_URL || 'http://localhost:3000/api/wallet-topups/topup/vnpay-return').trim();
 console.log('[VNPAY CONFIG] TmnCode:', VNPAY_TMNCODE, '| SecretLen:', VNPAY_HASH_SECRET.length, '| ReturnUrl:', VNPAY_RETURN_URL);
 
+const DEFAULT_STANDARD_RENEWAL_PRICE_PER_DAY = 10000;
+
+// "Gia hạn thường" (no package) has no row in listing_packages, so its price
+// lives in system_configs instead — admin edits it in Cài đặt chung.
+const getStandardRenewalPricePerDay = async () => {
+    const [rows] = await db.execute(
+        "SELECT config_value FROM system_configs WHERE config_key = 'standard_renewal_price_per_day'"
+    );
+    const value = Number(rows[0]?.config_value);
+    return Number.isFinite(value) && value > 0 ? value : DEFAULT_STANDARD_RENEWAL_PRICE_PER_DAY;
+};
+
 const buildVietQrUrl = (amount, content) => {
     const params = new URLSearchParams({
         accountNo: TECHCOMBANK_ACCOUNT,
@@ -295,7 +307,7 @@ exports.processPayment = async (req, res) => {
             if (!serviceData) throw new Error('Dịch vụ quảng cáo không tồn tại hoặc đã ngừng bán');
             computedAmount = Number(serviceData.price_per_day) * days;
         } else {
-            computedAmount = 10000 * days;
+            computedAmount = (await getStandardRenewalPricePerDay()) * days;
         }
 
         if (!Number.isFinite(computedAmount) || computedAmount <= 0) {
@@ -373,6 +385,15 @@ exports.processPayment = async (req, res) => {
     }
 };
 
+exports.getStandardRenewalPrice = async (req, res) => {
+    try {
+        res.json({ pricePerDay: await getStandardRenewalPricePerDay() });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ message: 'Không thể tải giá gia hạn tin thường' });
+    }
+};
+
 exports.getRenewalQuote = async (req, res) => {
     try {
         const { listingId } = req.params;
@@ -380,7 +401,7 @@ exports.getRenewalQuote = async (req, res) => {
         const days = Number(durationDays || 30);
         if (!Number.isInteger(days) || days < 1 || days > 365) return res.status(400).json({ message: 'Thời hạn không hợp lệ' });
         if (!await getListingForLandlord(listingId, req.user.user_id)) return res.status(404).json({ message: 'Không tìm thấy tin đăng' });
-        const pricePerDay = 10000;
+        const pricePerDay = await getStandardRenewalPricePerDay();
         const amount = pricePerDay * days;
         res.json({ listingId, durationDays: days, amount });
     } catch (error) {

@@ -37,19 +37,22 @@ function emitMessage(message, participantIds, senderId) {
     }
 }
 
-async function sendDirectMessage({ conversationId, senderId, body, clientMessageId = null }) {
+async function sendDirectMessage({ conversationId, senderId, body, clientMessageId = null, kind = 'text', attachment = null }) {
     const conversation = await Chat.getConversationForMember(conversationId, senderId);
     if (!conversation || conversation.kind !== 'direct') {
         throw Object.assign(new Error('Conversation not found'), { statusCode: 404 });
     }
 
-    const result = await Chat.createMessage(conversationId, senderId, body, 'text', clientMessageId);
+    const result = await Chat.createMessage(conversationId, senderId, body, kind, clientMessageId, attachment);
     if (!result.created) return result;
 
     const participantIds = await Chat.getMemberIds(conversationId);
     const recipients = participantIds.filter(userId => userId !== Number(senderId));
     await notifyRecipients(recipients);
     emitMessage(result.message, participantIds, senderId);
+    require('./firebaseService').syncMessage(conversationId, result.message, participantIds, senderId).catch((err) => {
+        console.error('[Chat] Firebase syncMessage failed:', err.message);
+    });
     return result;
 }
 

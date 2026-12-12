@@ -47,7 +47,11 @@ api.interceptors.request.use(
 api.interceptors.response.use(
     (response) => response,
     (error) => {
-        if (error.response && error.response.status === 401) {
+        const requestUrl = error.config?.url || '';
+        const isLoginRequest = requestUrl.includes('/auth/login');
+        const isOnLoginPage = typeof window !== 'undefined' && window.location.pathname === '/login';
+
+        if (error.response && error.response.status === 401 && !isLoginRequest && !isOnLoginPage) {
             console.warn('Unauthorized request! Clearing user storage and redirecting to login...');
             localStorage.removeItem('user');
             if (typeof window !== 'undefined') {

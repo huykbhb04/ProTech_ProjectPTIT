@@ -13,7 +13,7 @@ const parseDate = value => {
     return Number.isNaN(date.getTime()) ? null : date;
 };
 
-const validateDraftPayload = ({ start_date, end_date, monthly_price, deposit_amount, contract_content, allowMissingDates = false }) => {
+const validateDraftPayload = ({ start_date, end_date, monthly_price, deposit_amount, contract_content, payment_day, management_fee, internet_fee, allowMissingDates = false }) => {
     if (!allowMissingDates && (!parseDate(start_date) || !parseDate(end_date) || parseDate(end_date) <= parseDate(start_date))) {
         return 'Ngày bắt đầu và ngày kết thúc không hợp lệ.';
     }
@@ -27,6 +27,15 @@ const validateDraftPayload = ({ start_date, end_date, monthly_price, deposit_amo
     if (contract_content.sections.some(section => !String(section.heading || '').trim() || !String(section.body || '').trim())) {
         return 'Tiêu đề và nội dung điều khoản không được để trống.';
     }
+    return validateBillingTerms({ payment_day, management_fee, internet_fee });
+};
+
+const validateBillingTerms = ({ payment_day, management_fee, internet_fee }) => {
+    if (payment_day !== undefined && (!Number.isInteger(Number(payment_day)) || Number(payment_day) < 1 || Number(payment_day) > 28)) {
+        return 'Ngày thanh toán định kỳ phải từ 1 đến 28.';
+    }
+    if (management_fee !== undefined && (!Number.isFinite(Number(management_fee)) || Number(management_fee) < 0)) return 'Phí quản lý không hợp lệ.';
+    if (internet_fee !== undefined && (!Number.isFinite(Number(internet_fee)) || Number(internet_fee) < 0)) return 'Phí internet không hợp lệ.';
     return null;
 };
 
@@ -89,9 +98,13 @@ exports.createLandlordContract = async (req, res) => {
         const template = templateKey ? getTemplates().find(item => item.key === templateKey) : null;
         if (templateKey && !template) return res.status(400).json({ message: 'Mẫu hợp đồng không hợp lệ.' });
         const content = contract_content || (template ? cloneTemplate(template) : null);
-        const validationError = validateDraftPayload({ monthly_price, deposit_amount, contract_content: content, allowMissingDates: true });
+        const billing = {};
+        for (const key of ['payment_day', 'management_fee', 'internet_fee']) {
+            if (req.body[key] !== undefined && req.body[key] !== '') billing[key] = req.body[key];
+        }
+        const validationError = validateDraftPayload({ monthly_price, deposit_amount, contract_content: content, ...billing, allowMissingDates: true });
         if (validationError) return res.status(400).json({ message: validationError });
-        const contractId = await Contract.createDraft({ bookingId: null, tenantId: null, roomId, buildingId, start_date: null, end_date: null, monthly_price, deposit_amount, contract_content: content, template_key: templateKey });
+        const contractId = await Contract.createDraft({ bookingId: null, tenantId: null, roomId, buildingId, start_date: null, end_date: null, monthly_price, deposit_amount, contract_content: content, template_key: templateKey, ...billing });
         res.status(201).json({ success: true, contractId, message: 'Đã tạo bản dự thảo hợp đồng.' });
     } catch (error) {
         res.status(500).json({ message: error.message });
@@ -517,6 +530,95 @@ exports.getUtilityConfigs = async (req, res) => {
 
         const configs = await Contract.getUtilityConfigs(contract.landlord_id);
         res.json(configs);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+exports.getCurrentTenantContract = async (req, res) => {
+    try {
+        const contractId = await Contract.getCurrentContractId(getUserId(req.user));
+        if (!contractId) return res.json(null);
+        res.json(await Contract.getById(contractId));
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+exports.getTenantContracts = async (req, res) => {
+    try {
+        const contracts = await Contract.getTenantContracts(getUserId(req.user));
+        res.json(contracts);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+const formatDate = value => {
+    if (!value) return '';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return String(value);
+    return date.toLocaleDateString('vi-VN');
+};
+const formatMoney = value => new Intl.NumberFormat('vi-VN').format(Number(value) || 0);
+
+// Fills the {{placeholders}} in the stored template with the contract's real data.
+const renderContractText = (text, contract) => {
+    const values = {
+        contract_date: formatDate(contract.tenant_signed_at || contract.start_date || new Date()),
+        building_name: contract.building_name,
+        building_address: contract.building_address,
+        room_number: contract.room_number,
+        landlord_name: contract.landlord_name,
+        landlord_phone: contract.landlord_phone,
+        landlord_address: contract.building_address,
+        tenant_name: contract.tenant_full_name || contract.tenant_name,
+        tenant_id_number: contract.tenant_id_number,
+        tenant_dob: formatDate(contract.tenant_dob),
+        tenant_address: contract.tenant_address,
+        start_date: formatDate(contract.start_date),
+        end_date: formatDate(contract.end_date),
+        monthly_price: formatMoney(contract.monthly_price),
+        deposit_amount: formatMoney(contract.deposit_amount),
+        payment_day: contract.payment_day,
+    };
+    return String(text || '').replace(/\{\{\s*(\w+)\s*\}\}/g, (_, key) => {
+        const value = values[key];
+        return value === undefined || value === null || value === '' ? '……' : value;
+    });
+};
+
+exports.getContractDocument = async (req, res) => {
+    try {
+        const contract = await Contract.getById(req.params.id);
+        if (!contract) return res.status(404).json({ message: 'Không tìm thấy hợp đồng.' });
+
+        const actorId = getUserId(req.user);
+        if (contract.tenant_id !== actorId && contract.landlord_id !== actorId) {
+            return res.status(403).json({ message: 'Bạn không có quyền xem hợp đồng này.' });
+        }
+
+        let content = contract.contract_content;
+        if (typeof content === 'string') {
+            try { content = JSON.parse(content); } catch { content = null; }
+        }
+        let sections = Array.isArray(content?.sections) ? content.sections : [];
+        // Legacy contracts stored a flat { key: text } "terms" object instead of sections.
+        if (!sections.length && content?.terms && typeof content.terms === 'object') {
+            sections = Object.entries(content.terms).map(([heading, body]) => ({ heading: heading.replace(/_/g, ' '), body: String(body) }));
+        }
+
+        res.json({
+            contract_id: contract.contract_id,
+            contract_code: contract.contract_code,
+            status: contract.status,
+            sections: sections.map(section => ({
+                heading: renderContractText(section.heading, contract),
+                body: renderContractText(section.body, contract),
+            })),
+            landlord: { name: contract.landlord_name, signature: contract.landlord_signature_data, signed_at: contract.landlord_signed_at },
+            tenant: { name: contract.tenant_full_name || contract.tenant_name, signature: contract.tenant_signature_data, signed_at: contract.tenant_signed_at },
+        });
     } catch (error) {
         res.status(500).json({ message: error.message });
     }

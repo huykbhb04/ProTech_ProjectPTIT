@@ -2,20 +2,51 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Bell, Calendar, Info, TriangleAlert, CircleCheck, ChevronRight } from 'lucide-react';
 import notificationService from '../../services/notificationService';
 import { Link } from 'react-router-dom';
+import { getRoleBasePath } from '../../utils/rolePaths';
+import { isFirebaseConfigured } from '../../services/firebase';
+import { ensureFirebaseAuth, subscribeNotifications } from '../../services/firebaseClientService';
 
 const NotificationDropdown = ({ user }) => {
     const [notifications, setNotifications] = useState([]);
     const [isOpen, setIsOpen] = useState(false);
     const [unreadCount, setUnreadCount] = useState(0);
     const dropdownRef = useRef(null);
+    const userId = user?.user_id || user?.id || null;
 
     useEffect(() => {
-        if (user) {
-            fetchNotifications();
-            const interval = setInterval(fetchNotifications, 30000); // Poll every 30s
-            return () => clearInterval(interval);
+        if (!userId) return undefined;
+        let active = true;
+        let unsubFirestore = null;
+
+        // Initial REST load so existing MySQL notifications show immediately.
+        fetchNotifications();
+
+        if (isFirebaseConfigured) {
+            ensureFirebaseAuth(userId).then((authed) => {
+                if (!active || !authed) return;
+                unsubFirestore = subscribeNotifications(userId, (fbItems) => {
+                    if (!active || !fbItems.length) return;
+                    setNotifications((prev) => {
+                        const map = new Map();
+                        prev.forEach((n) => map.set(Number(n.noti_id), n));
+                        fbItems.forEach((n) => map.set(Number(n.noti_id), n));
+                        const merged = [...map.values()]
+                            .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+                            .slice(0, 50);
+                        setUnreadCount(merged.filter((n) => !n.is_read).length);
+                        return merged;
+                    });
+                });
+            });
         }
-    }, [user]);
+
+        const interval = setInterval(fetchNotifications, 60000);
+        return () => {
+            active = false;
+            clearInterval(interval);
+            if (unsubFirestore) unsubFirestore();
+        };
+    }, [userId]);
 
     useEffect(() => {
         const handleClickOutside = (event) => {
@@ -125,7 +156,7 @@ const NotificationDropdown = ({ user }) => {
 
                     <div className="p-3 border-t border-gray-50 text-center bg-gray-50/10">
                         <Link
-                            to={user.role === 'landlord' ? '/landlord/notifications' : '/tenant/bookings'}
+                            to={user.role === 'landlord' ? '/landlord/notifications' : `${getRoleBasePath(user.role)}/bookings`}
                             className="text-[10px] font-black text-gray-400 hover:text-indigo-600 uppercase tracking-widest flex items-center justify-center gap-2 group/all"
                             onClick={() => setIsOpen(false)}
                         >

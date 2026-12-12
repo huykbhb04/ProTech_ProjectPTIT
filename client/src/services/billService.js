@@ -38,6 +38,28 @@ const billService = {
     getVietQR: async (id) => {
         const response = await api.get(`/bills/${id}/vietqr`);
         return response.data;
+    },
+
+    getTenantSummary: async () => {
+        const response = await api.get('/bills/tenant/summary');
+        return response.data;
+    },
+
+    getTenantHistory: async (params = {}) => {
+        const response = await api.get('/bills/tenant/history', { params });
+        return response.data;
+    },
+
+    getPayAllQR: async () => {
+        const response = await api.get('/bills/tenant/pay-all/qr');
+        return response.data;
+    },
+
+    payAllTenantBills: async (formData) => {
+        const response = await api.put('/bills/tenant/pay-all', formData, {
+            headers: { 'Content-Type': 'multipart/form-data' }
+        });
+        return response.data;
     }
 };
 

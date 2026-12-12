@@ -146,6 +146,22 @@ exports.updateBannerStatus = async (req, res) => {
             const currentEndDate = endDate && new Date(endDate) > new Date() ? new Date(endDate) : new Date();
             currentEndDate.setDate(currentEndDate.getDate() + (endDate && new Date(endDate) > new Date() ? 0 : bannerReq.duration_days));
             endDate = currentEndDate;
+
+            // Duyệt banner = quảng bá tin đăng thật: gắn badge "Nổi bật" lên chính tin đăng
+            // (room_listings.premium_service_id/premium_until) để nó xuất hiện ở các khu vực
+            // hiển thị tin nổi bật trên toàn hệ thống, không chỉ ở ô banner trang chủ/sidebar.
+            // Chỉ nâng premium_until, không hạ xuống, để không ghi đè gói VIP dài hơn đang có.
+            const [services] = await connection.query(
+                'SELECT service_id FROM premium_services WHERE badge_type = ? AND is_active = 1',
+                [bannerReq.type]
+            );
+            if (services[0]) {
+                await connection.query(
+                    `UPDATE room_listings SET premium_service_id = ?, premium_until = ?
+                     WHERE listing_id = ? AND (premium_until IS NULL OR premium_until < ?)`,
+                    [services[0].service_id, endDate, bannerReq.listing_id, endDate]
+                );
+            }
         }
 
         if (status === 'rejected' && bannerReq.status === 'pending') {

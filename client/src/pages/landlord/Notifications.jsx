@@ -1,11 +1,31 @@
 import React, { useState, useEffect } from 'react';
-import { Bell, Calendar, Info, TriangleAlert, Check, Search, Loader, CircleCheck, ReceiptText, CalendarClock, AlertTriangle } from 'lucide-react';
+import { Bell, Check, Loader, ReceiptText, CalendarClock, AlertTriangle, Search } from 'lucide-react';
 import notificationService from '../../services/notificationService';
+
+const TopAppBar = ({ search, onSearch }) => (
+    <header
+        className="fixed top-16 md:top-0 left-0 md:left-[260px] right-0 h-20 flex items-center justify-between px-4 md:px-6 z-30 border-b gap-6"
+        style={{ backgroundColor: '#faf8ff', borderColor: '#e2e8f0' }}
+    >
+        <h2 className="text-[20px] font-semibold text-[#0c1a3a] whitespace-nowrap">Thông báo</h2>
+        <div className="relative w-full max-w-sm">
+            <Search style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', width: 18, height: 18, color: '#737686' }} />
+            <input
+                type="text"
+                value={search}
+                onChange={(e) => onSearch(e.target.value)}
+                placeholder="Tìm thông báo..."
+                className="w-full pl-10 pr-4 py-2 rounded-lg border text-sm focus:outline-none focus:border-[#2563eb]"
+                style={{ borderColor: '#e2e8f0', backgroundColor: 'white' }}
+            />
+        </div>
+    </header>
+);
 
 /* ── Icon by type ── */
 const NotiIcon = ({ type }) => {
     const map = {
-        booking: { icon: CalendarClock, bg: '#eff4ff', color: '#004ac6' },
+        booking: { icon: CalendarClock, bg: '#eff4ff', color: '#2563eb' },
         bill: { icon: ReceiptText, bg: 'rgba(160, 243, 212, 0.3)', color: '#003b9e' },
         alert: { icon: AlertTriangle, bg: '#fee2e2', color: '#ba1a1a' },
     };
@@ -25,7 +45,7 @@ const FilterTab = ({ active, label, onClick }) => (
     <button
         onClick={onClick}
         className={`px-4 py-2 rounded-full text-sm font-semibold transition-all ${
-            active ? 'bg-[#004ac6] text-white' : 'text-[#434655] hover:bg-[#f1f4fb]'
+            active ? 'bg-[#2563eb] text-white' : 'text-[#434655] hover:bg-[#f1f4fb]'
         }`}
     >
         {label}
@@ -108,25 +128,25 @@ const Notifications = () => {
 
     return (
         <div
-            className="min-h-screen pb-20"
+            className="min-h-screen pb-20 pt-20"
             style={{
                 backgroundColor: '#faf8ff',
                 fontFamily: "'Be Vietnam Pro', sans-serif",
-                paddingTop: '80px',
                 paddingLeft: '24px',
                 paddingRight: '24px',
                 maxWidth: '1280px',
                 margin: '0 auto'
             }}
         >
+            <TopAppBar search={search} onSearch={(v) => { setSearch(v); setPage(1); }} />
             {/* Header */}
-            <div className="flex items-center justify-between mb-6">
+            <div className="flex items-center justify-between mb-6 mt-2">
                 <div className="flex items-center gap-2">
                     <h3 className="text-[20px] font-semibold text-[#0c1a3a]">Tất cả thông báo</h3>
                     {unreadCount > 0 && (
                         <span
                             className="px-3 py-1 rounded-full text-[11.5px] font-semibold text-white"
-                            style={{ backgroundColor: '#004ac6' }}
+                            style={{ backgroundColor: '#2563eb' }}
                         >
                             {unreadCount} chưa đọc
                         </span>
@@ -203,18 +223,6 @@ const Notifications = () => {
                                     </button>
                                 </div>
                             )}
-                            {noti.is_read && (
-                                <div className="flex flex-col items-center gap-2">
-                                    <div className="w-2 h-2 rounded-full bg-transparent" />
-                                    <button
-                                        onClick={(e) => { e.stopPropagation(); }}
-                                        className="opacity-0 group-hover:opacity-100 p-1 text-[#737686] hover:text-[#ba1a1a] transition-all"
-                                        title="Xóa"
-                                    >
-                                        <Info style={{ width: 20, height: 20 }} />
-                                    </button>
-                                </div>
-                            )}
                         </div>
                     ))
                 )}
@@ -233,13 +241,13 @@ const Notifications = () => {
                         >
                             <span style={{ color: '#737686' }}>‹</span>
                         </button>
-                        {[1, 2, 3].map(p => (
+                        {Array.from({ length: totalPages }, (_, i) => i + 1).map(p => (
                             <button
                                 key={p}
                                 onClick={() => setPage(p)}
                                 className="w-10 h-10 rounded-lg text-[14px] font-semibold flex items-center justify-center transition-colors"
                                 style={page === p
-                                    ? { backgroundColor: '#004ac6', color: 'white' }
+                                    ? { backgroundColor: '#2563eb', color: 'white' }
                                     : { border: '1px solid #e2e8f0', color: '#737686' }
                                 }
                             >

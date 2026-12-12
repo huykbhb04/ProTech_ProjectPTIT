@@ -6,6 +6,10 @@ const { upload } = require('../middleware/uploadMiddleware');
 
 // Tenant routes
 router.get('/tenant/list', protect, billController.getTenantBills);
+router.get('/tenant/summary', protect, billController.getTenantSummary);
+router.get('/tenant/history', protect, billController.getTenantHistory);
+router.get('/tenant/pay-all/qr', protect, billController.getPayAllQR);
+router.put('/tenant/pay-all', protect, upload.single('proof'), billController.payAllTenantBills);
 router.get('/:id', protect, billController.getBillDetail);
 router.put('/:id/meter-reading', protect, upload.single('image'), billController.uploadMeterReading);
 router.put('/:id/payment-proof', protect, upload.single('proof'), billController.submitPaymentProof);

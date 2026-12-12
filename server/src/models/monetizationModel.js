@@ -59,12 +59,23 @@ class Monetization {
 
     static async getPaymentHistory(userId) {
         const [rows] = await db.execute(
-            `SELECT p.*, COALESCE(l.title, CONCAT('Listing #', p.listing_id)) AS listing_title
-            FROM listing_payments p
-            LEFT JOIN room_listings l ON p.listing_id = l.listing_id
-            WHERE p.user_id = ?
-            ORDER BY p.created_at DESC`,
-            [userId]
+            `SELECT * FROM (
+                SELECT p.payment_id, p.user_id, p.listing_id, p.amount, p.payment_method, p.payment_type,
+                       p.reference_id, p.transaction_ref, p.status, p.created_at,
+                       COALESCE(l.title, CONCAT('Listing #', p.listing_id)) AS listing_title
+                FROM listing_payments p
+                LEFT JOIN room_listings l ON p.listing_id = l.listing_id
+                WHERE p.user_id = ?
+                UNION ALL
+                SELECT -t.topup_id AS payment_id, t.user_id, NULL AS listing_id, t.amount, t.payment_method,
+                       'wallet_topup' AS payment_type, NULL AS reference_id, t.reference_code AS transaction_ref,
+                       'completed' AS status, t.credited_at AS created_at,
+                       'Nạp tiền vào ví' AS listing_title
+                FROM wallet_topups t
+                WHERE t.user_id = ? AND t.status = 'credited'
+            ) combined
+            ORDER BY created_at DESC`,
+            [userId, userId]
         );
         return rows;
     }
@@ -73,19 +84,33 @@ class Monetization {
         const offset = (page - 1) * limit;
 
         const [countRows] = await db.execute(
-            'SELECT COUNT(*) as total FROM listing_payments WHERE user_id = ?',
-            [userId]
+            `SELECT (
+                (SELECT COUNT(*) FROM listing_payments WHERE user_id = ?) +
+                (SELECT COUNT(*) FROM wallet_topups WHERE user_id = ? AND status = 'credited')
+            ) AS total`,
+            [userId, userId]
         );
         const total = countRows[0]?.total || 0;
 
         const [rows] = await db.execute(
-            `SELECT p.*, COALESCE(l.title, CONCAT('Listing #', p.listing_id)) AS listing_title
-            FROM listing_payments p
-            LEFT JOIN room_listings l ON p.listing_id = l.listing_id
-            WHERE p.user_id = ?
-            ORDER BY p.created_at DESC
+            `SELECT * FROM (
+                SELECT p.payment_id, p.user_id, p.listing_id, p.amount, p.payment_method, p.payment_type,
+                       p.reference_id, p.transaction_ref, p.status, p.created_at,
+                       COALESCE(l.title, CONCAT('Listing #', p.listing_id)) AS listing_title
+                FROM listing_payments p
+                LEFT JOIN room_listings l ON p.listing_id = l.listing_id
+                WHERE p.user_id = ?
+                UNION ALL
+                SELECT -t.topup_id AS payment_id, t.user_id, NULL AS listing_id, t.amount, t.payment_method,
+                       'wallet_topup' AS payment_type, NULL AS reference_id, t.reference_code AS transaction_ref,
+                       'completed' AS status, t.credited_at AS created_at,
+                       'Nạp tiền vào ví' AS listing_title
+                FROM wallet_topups t
+                WHERE t.user_id = ? AND t.status = 'credited'
+            ) combined
+            ORDER BY created_at DESC
             LIMIT ? OFFSET ?`,
-            [userId, limit, offset]
+            [userId, userId, limit, offset]
         );
 
         return {

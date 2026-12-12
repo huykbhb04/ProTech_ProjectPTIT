@@ -89,6 +89,7 @@ const LandlordBillDetail = () => {
         switch (status) {
             case 'paid': return 'bg-green-100 text-green-700';
             case 'pending': return 'bg-yellow-100 text-yellow-700';
+            case 'pending_approval': return 'bg-amber-100 text-amber-700';
             case 'overdue': return 'bg-red-100 text-red-700';
             case 'confirmed': return 'bg-blue-100 text-blue-700';
             default: return 'bg-gray-100 text-gray-700';
@@ -122,7 +123,8 @@ const LandlordBillDetail = () => {
                                 {bill.status === 'paid' ? 'Đã hoàn tất thanh toán' :
                                     bill.status === 'pending_approval' ? 'Chờ xác nhận thanh toán' :
                                         bill.status === 'confirmed' ? 'Chờ thanh toán' :
-                                            bill.status === 'overdue' ? 'Đã quá hạn thanh toán' : 'Đang dự thảo'}
+                                            bill.status === 'overdue' ? 'Đã quá hạn thanh toán' :
+                                                bill.status === 'pending' ? 'Chờ xác nhận hóa đơn' : 'Đang dự thảo'}
                             </h3>
                         </div>
                         <p className="opacity-80">
@@ -224,31 +226,45 @@ const LandlordBillDetail = () => {
                         <div className="space-y-3 mb-6">
                             <div className="flex justify-between text-sm">
                                 <span className="text-gray-500">Tiền phòng</span>
-                                <span className="font-medium">{bill.room_rent?.toLocaleString('vi-VN')} ₫</span>
+                                <span className="font-medium">{Number(bill.rent_price || 0).toLocaleString('vi-VN')} ₫</span>
                             </div>
                             <div className="flex justify-between text-sm">
                                 <span className="text-gray-500">Điện ({bill.electricity_consumption} kWh)</span>
-                                <span className="font-medium">{bill.electricity_cost?.toLocaleString('vi-VN')} ₫</span>
+                                <span className="font-medium">{Number(bill.electric_cost || 0).toLocaleString('vi-VN')} ₫</span>
                             </div>
                             <div className="flex justify-between text-sm">
                                 <span className="text-gray-500">Nước ({bill.water_consumption} m³)</span>
-                                <span className="font-medium">{bill.water_cost?.toLocaleString('vi-VN')} ₫</span>
+                                <span className="font-medium">{Number(bill.water_cost || 0).toLocaleString('vi-VN')} ₫</span>
                             </div>
                             <div className="flex justify-between text-sm">
                                 <span className="text-gray-500">Dịch vụ</span>
-                                <span className="font-medium">{bill.service_cost?.toLocaleString('vi-VN')} ₫</span>
+                                <span className="font-medium">{Number(bill.service_price || 0).toLocaleString('vi-VN')} ₫</span>
                             </div>
                             <div className="h-px bg-gray-100 my-2"></div>
                             <div className="flex justify-between items-end">
                                 <span className="font-bold text-gray-900">Tổng thanh toán</span>
                                 <span className="text-2xl font-black text-indigo-600">
-                                    {bill.total_amount?.toLocaleString('vi-VN')} ₫
+                                    {Number(bill.total_amount || 0).toLocaleString('vi-VN')} ₫
                                 </span>
                             </div>
                         </div>
 
                         <div className="space-y-3">
-                            {bill.status === 'confirmed' && (
+                            {(bill.status === 'pending' || bill.status === 'overdue') && (
+                                <button
+                                    onClick={handleConfirmBill}
+                                    disabled={processing}
+                                    className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-lg shadow-indigo-200 transition-all flex items-center justify-center gap-2"
+                                >
+                                    {processing ? 'Đang xử lý...' : (
+                                        <>
+                                            <CircleCheck size={18} /> Xác nhận hóa đơn
+                                        </>
+                                    )}
+                                </button>
+                            )}
+
+                            {(bill.status === 'confirmed' || bill.status === 'overdue') && (
                                 <button
                                     onClick={handleMarkAsPaid}
                                     disabled={processing}
@@ -256,7 +272,7 @@ const LandlordBillDetail = () => {
                                 >
                                     {processing ? 'Đang xử lý...' : (
                                         <>
-                                            <CircleCheck size={18} /> Xác nhận đã nhận tiền
+                                            <CircleCheck size={18} /> Xác nhận đã nhận tiền (tiền mặt)
                                         </>
                                     )}
                                 </button>

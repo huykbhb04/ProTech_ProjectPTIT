@@ -1,6 +1,7 @@
 const jwt = require('jsonwebtoken');
+const User = require('../models/userModel');
 
-const protect = (req, res, next) => {
+const protect = async (req, res, next) => {
     let token = req.header('Authorization')?.replace('Bearer ', '');
 
     if (!token) {
@@ -14,12 +15,28 @@ const protect = (req, res, next) => {
         // Normalize IDs to ensure consistency
         if (!req.user.user_id && req.user.userId) req.user.user_id = req.user.userId;
         if (!req.user.userId && req.user.user_id) req.user.userId = req.user.user_id;
-
-        next();
     } catch (error) {
-        console.error('[JWT Verification Error]:', error.message, 'Token:', token);
-        res.status(401).json({ message: 'Token is not valid' });
+        console.error('[JWT Verification Error]:', error.message);
+        return res.status(401).json({ message: 'Token is not valid' });
     }
+
+    // Re-check the account status on every request so an admin blocking a
+    // user takes effect immediately, instead of waiting for the JWT to expire.
+    try {
+        const user = await User.findById(req.user.user_id);
+        if (!user) {
+            return res.status(401).json({ message: 'Token is not valid' });
+        }
+        if (user.status === 'blocked') {
+            return res.status(403).json({ message: 'Tài khoản của bạn đã bị khóa. Vui lòng liên hệ Admin.' });
+        }
+    } catch (error) {
+        // DB hiccup on the status check shouldn't take down every authenticated
+        // request; fall through and let the request proceed.
+        console.error('[Account status check error]:', error.message);
+    }
+
+    next();
 };
 
 const landlordOnly = (req, res, next) => {
