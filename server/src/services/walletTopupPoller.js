@@ -3,7 +3,6 @@ const db = require('../config/database');
 const WalletTopup = require('../models/walletTopupModel');
 
 const TECHCOMBANK_ACCOUNT = process.env.TECHCOMBANK_ACCOUNT || '1080938386';
-const TECHCOMBANK_BANK_CODE = process.env.TECHCOMBANK_BANK_CODE || 'TCB';
 const POLL_INTERVAL_MS = Number(process.env.WALLET_TOPUP_POLL_INTERVAL_MS || 300000);
 
 const reconcileTopups = async () => {
@@ -51,13 +50,11 @@ const reconcileTopups = async () => {
             }
 
             await connection.execute('UPDATE users SET wallet_balance = wallet_balance + ? WHERE user_id = ?', [locked.amount, locked.user_id]);
+            // wallet_topups itself (matched_bank_ref/matched_description/matched_at/credited_at)
+            // is the full audit trail for this match — no separate transactions row needed.
             await connection.execute(
                 `UPDATE wallet_topups SET status = 'credited', matched_bank_ref = ?, matched_description = ?, matched_at = NOW(), credited_at = NOW() WHERE topup_id = ?`,
                 [bankRef, String(hit.description || hit.transferContent || hit.memo || ''), locked.topup_id]
-            );
-            await connection.execute(
-                `INSERT INTO transactions (bill_id, gateway_ref_id, amount, bank_code, status) VALUES (NULL, ?, ?, ?, 'success')`,
-                [String(hit.id || hit.transactionId || hit.ref || locked.topup_id), locked.amount, TECHCOMBANK_BANK_CODE]
             );
             await connection.commit();
             matchedCount += 1;

@@ -456,15 +456,12 @@ class Contract {
                 const b = bookingInfo[0];
 
                 if (b.type === 'reservation' && b.status === 'deposited') {
+                    // `transactions` is the bill-payment-gateway ledger (bill_id NOT NULL,
+                    // no user_id/description) and can't represent a wallet credit from a
+                    // booking deposit, so only the balance itself is updated here.
                     await connection.execute(
                         "UPDATE users SET wallet_balance = wallet_balance + ? WHERE user_id = ?",
                         [b.deposit_amount, b.landlord_id]
-                    );
-
-                    await connection.execute(
-                        `INSERT INTO transactions (user_id, amount, type, reference_id, description, status) 
-                         VALUES (?, ?, 'deposit_receive', ?, ?, 'completed')`,
-                        [b.landlord_id, b.deposit_amount, b.booking_id, `Nhận tiền cọc giữ chỗ phòng ${contract[0].room_number}`, 'completed']
                     );
                 }
             }

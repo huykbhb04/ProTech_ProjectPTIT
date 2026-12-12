@@ -45,18 +45,6 @@ CREATE TABLE IF NOT EXISTS roommate_profiles (
     FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
 );
 
--- 3. Roommate_Matches (Kết quả ghép đôi do AI tạo ra)
-CREATE TABLE IF NOT EXISTS roommate_matches (
-    match_id INT AUTO_INCREMENT PRIMARY KEY,
-    user_a_id INT NOT NULL,
-    user_b_id INT NOT NULL,
-    compatibility_score FLOAT, -- 0.0 - 1.0
-    ai_reasoning TEXT,
-    status ENUM('pending', 'accepted', 'rejected') DEFAULT 'pending',
-    FOREIGN KEY (user_a_id) REFERENCES users(user_id) ON DELETE CASCADE,
-    FOREIGN KEY (user_b_id) REFERENCES users(user_id) ON DELETE CASCADE
-);
-
 -- ========================================================
 -- NHÓM 2: QUẢN LÝ TÀI SẢN & THỊ GIÁC MÁY TÍNH (PROPERTY & AI VISION)
 -- ========================================================
@@ -70,7 +58,7 @@ CREATE TABLE IF NOT EXISTS buildings (
     coordinates JSON, -- {lat: 10.762, lng: 106.681}
     security_rating INT CHECK (security_rating BETWEEN 1 AND 10),
     flood_risk ENUM('none', 'low', 'high') DEFAULT 'none',
-    type VARCHAR(50) DEFAULT 'apartment',
+    type VARCHAR(50) DEFAULT 'room', -- room | mini_apartment | apartment | house
     description TEXT,
     total_floors INT DEFAULT 1,
     FOREIGN KEY (landlord_id) REFERENCES users(user_id) ON DELETE CASCADE
@@ -179,18 +167,6 @@ CREATE TABLE IF NOT EXISTS bills (
     FOREIGN KEY (contract_id) REFERENCES contracts(contract_id)
 );
 
--- 12. Transactions (Lịch sử giao dịch ngân hàng)
-CREATE TABLE IF NOT EXISTS transactions (
-    transaction_id INT AUTO_INCREMENT PRIMARY KEY,
-    bill_id INT NULL,
-    gateway_ref_id VARCHAR(255),
-    amount DECIMAL(15,2) NOT NULL,
-    bank_code VARCHAR(50),
-    payment_time DATETIME DEFAULT CURRENT_TIMESTAMP,
-    status ENUM('success', 'failed') DEFAULT 'success',
-    FOREIGN KEY (bill_id) REFERENCES bills(bill_id)
-);
-
 -- 12.1 Wallet_Topups (Nạp tiền vào ví landlord)
 CREATE TABLE IF NOT EXISTS wallet_topups (
     topup_id INT AUTO_INCREMENT PRIMARY KEY,
@@ -212,6 +188,26 @@ CREATE TABLE IF NOT EXISTS wallet_topups (
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
     UNIQUE KEY uniq_wallet_topup_reference (reference_code)
+);
+
+-- 12.2 Bill_Payment_Intents (Thanh toán hóa đơn thuê qua VietQR/VNPay/MoMo, hỗ trợ trả gộp nhiều hóa đơn)
+CREATE TABLE IF NOT EXISTS bill_payment_intents (
+    intent_id INT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id INT NOT NULL,
+    bill_ids JSON NOT NULL,
+    method ENUM('vietqr', 'vnpay', 'momo') NOT NULL DEFAULT 'vietqr',
+    amount DECIMAL(12,2) NOT NULL,
+    reference_code VARCHAR(64) NOT NULL UNIQUE,
+    status ENUM('pending', 'matched', 'credited', 'expired', 'failed') NOT NULL DEFAULT 'pending',
+    matched_bank_ref VARCHAR(255) NULL,
+    matched_description VARCHAR(255) NULL,
+    matched_at DATETIME NULL,
+    credited_at DATETIME NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    expires_at DATETIME NULL,
+    FOREIGN KEY (tenant_id) REFERENCES users(user_id),
+    INDEX idx_bill_payment_intents_status (status),
+    INDEX idx_bill_payment_intents_tenant (tenant_id)
 );
 
 -- ========================================================
@@ -259,15 +255,6 @@ CREATE TABLE IF NOT EXISTS notifications (
 -- ========================================================
 -- NHÓM 6: AI MARKETING & THỊ TRƯỜNG (ADVANCED)
 -- ========================================================
-
--- 16. Market_Insights (Dữ liệu thị trường cho Yield Management)
-CREATE TABLE IF NOT EXISTS market_insights (
-    insight_id INT AUTO_INCREMENT PRIMARY KEY,
-    district VARCHAR(100) NOT NULL,
-    avg_price DECIMAL(12,2),
-    demand_level FLOAT,
-    updated_at DATE
-);
 
 -- 17. Room_Listings (Tin đăng cho thuê)
 CREATE TABLE IF NOT EXISTS room_listings (

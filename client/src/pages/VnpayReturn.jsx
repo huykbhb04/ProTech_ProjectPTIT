@@ -34,9 +34,12 @@ export default function VnpayReturn() {
     const amount = Number(params.get('amount') || 0);
     const transactionNo = params.get('transactionNo') || '';
     const responseCode = params.get('responseCode') || '';
+    const scope = params.get('scope') === 'bill' ? 'bill' : 'wallet'; // 'wallet' | 'bill'
 
     const isSuccess = status === 'success';
     const isFailed = status === 'failed';
+    const homePath = scope === 'bill' ? '/tenant/bills' : '/landlord/wallet';
+    const homeLabel = scope === 'bill' ? 'Hóa đơn' : 'Ví';
 
     const errorLabel = RESPONSE_CODES[responseCode] || RESPONSE_CODES['99'];
 
@@ -52,13 +55,13 @@ export default function VnpayReturn() {
             setCountdown((c) => {
                 if (c <= 1) {
                     clearInterval(interval);
-                    navigate('/landlord/wallet');
+                    navigate(homePath);
                 }
                 return c - 1;
             });
         }, 1000);
         return () => clearInterval(interval);
-    }, [isSuccess, navigate]);
+    }, [isSuccess, navigate, homePath]);
 
     return (
         <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[#0a2540] via-[#0d3352] to-[#0a5c45] p-4">
@@ -138,7 +141,7 @@ export default function VnpayReturn() {
                                 <div className="mt-4 rounded-2xl bg-emerald-50 border border-emerald-100 px-4 py-3 flex items-center gap-3">
                                     <Loader2 className="h-4 w-4 text-emerald-600 animate-spin flex-shrink-0" />
                                     <p className="text-sm text-emerald-700">
-                                        Tự động chuyển về Ví sau <strong>{countdown}</strong> giây...
+                                        Tự động chuyển về {homeLabel} sau <strong>{countdown}</strong> giây...
                                     </p>
                                 </div>
                             </>
@@ -167,7 +170,7 @@ export default function VnpayReturn() {
                         <div className="pt-2 flex flex-col gap-3">
                             <button
                                 id="btn-go-wallet"
-                                onClick={() => navigate('/landlord/wallet')}
+                                onClick={() => navigate(homePath)}
                                 className="flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 font-semibold text-white transition-all hover:opacity-90 active:scale-95"
                                 style={{
                                     background: isSuccess
@@ -176,14 +179,14 @@ export default function VnpayReturn() {
                                 }}
                             >
                                 <Wallet className="h-4 w-4" />
-                                {isSuccess ? 'Xem Ví của tôi' : 'Quay về Ví'}
+                                {isSuccess ? `Xem ${homeLabel} của tôi` : `Quay về ${homeLabel}`}
                             </button>
 
                             {!isSuccess && (
                                 <button
                                     id="btn-retry-topup"
                                     onClick={() => {
-                                        navigate('/landlord/wallet');
+                                        navigate(homePath);
                                     }}
                                     className="flex w-full items-center justify-center gap-2 rounded-2xl border border-gray-200 py-3.5 font-semibold text-gray-700 transition-all hover:bg-gray-50 active:scale-95"
                                 >

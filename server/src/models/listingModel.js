@@ -46,7 +46,8 @@ class Listing {
             JOIN users u ON b.landlord_id = u.user_id
             LEFT JOIN premium_services ps ON rl.premium_service_id = ps.service_id
             LEFT JOIN categories c ON rl.category_id = c.category_id
-            WHERE rl.status = 'active' 
+            WHERE rl.status = 'active'
+              AND r.status = 'available'
               AND (rl.expires_at IS NULL OR rl.expires_at > NOW())
             ORDER BY 
               CASE WHEN rl.premium_until IS NOT NULL AND rl.premium_until > NOW() THEN 1 ELSE 0 END DESC,

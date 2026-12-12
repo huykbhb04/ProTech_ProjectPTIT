@@ -62,7 +62,128 @@ const DueBadge = ({ days }) => {
     return <span className="text-xs font-semibold text-[#004ac6] bg-[#dbe1ff]/60 px-2 py-0.5 rounded-full">Còn {days} ngày</span>;
 };
 
+const AUTO_METHODS = [
+    ['vietqr', 'VietQR'],
+    ['vnpay', 'VNPAY'],
+    ['momo', 'MoMo'],
+];
+
+const AutoPaymentPanel = ({ qrData, onPaid }) => {
+    const [autoMethod, setAutoMethod] = useState('vietqr');
+    const [creating, setCreating] = useState(false);
+    const [intent, setIntent] = useState(null);
+
+    const copyText = (text) => {
+        navigator.clipboard?.writeText(String(text || ''))
+            .then(() => toast.success('Đã sao chép!'))
+            .catch(() => toast.error('Không sao chép được.'));
+    };
+
+    const startPayment = async (selectedMethod) => {
+        try {
+            setCreating(true);
+            const res = await billService.createBillPayment({ method: selectedMethod, billIds: qrData?.billIds });
+            if ((selectedMethod === 'vnpay' || selectedMethod === 'momo') && res.payUrl) {
+                window.location.href = res.payUrl;
+                return;
+            }
+            setIntent(res);
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Không tạo được yêu cầu thanh toán.');
+        } finally {
+            setCreating(false);
+        }
+    };
+
+    // Auto-poll while a VietQR request is pending so the tenant does not
+    // have to click a "refresh" button to see it get confirmed.
+    useEffect(() => {
+        if (!intent?.intentId || intent.method !== 'vietqr' || intent.status === 'credited' || intent.status === 'expired') return;
+        const interval = setInterval(async () => {
+            try {
+                const status = await billService.getBillPaymentStatus(intent.intentId);
+                setIntent((prev) => ({ ...prev, ...status }));
+                if (status.status === 'credited') {
+                    toast.success('Thanh toán thành công! Hóa đơn đã được xác nhận.');
+                    onPaid();
+                }
+            } catch { /* keep polling */ }
+        }, 4000);
+        return () => clearInterval(interval);
+    }, [intent?.intentId, intent?.method, intent?.status, onPaid]);
+
+    return (
+        <div className="space-y-4">
+            <div>
+                <label className="block text-sm font-semibold text-[#191b23] mb-2">Chọn phương thức tự động</label>
+                <div className="grid grid-cols-3 gap-2">
+                    {AUTO_METHODS.map(([val, label]) => (
+                        <button
+                            key={val}
+                            type="button"
+                            onClick={() => { setAutoMethod(val); setIntent(null); }}
+                            className={`py-2 px-3 rounded-lg border text-sm font-medium transition-colors ${
+                                autoMethod === val
+                                    ? 'bg-[#2563eb] text-white border-[#2563eb]'
+                                    : 'bg-white text-[#434655] border-[#c3c6d7] hover:bg-[#f3f3fe]'
+                            }`}
+                        >
+                            {label}
+                        </button>
+                    ))}
+                </div>
+            </div>
+
+            {!intent ? (
+                <button
+                    type="button"
+                    onClick={() => startPayment(autoMethod)}
+                    disabled={creating || !qrData?.billIds?.length}
+                    className="w-full flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-[#2563eb] hover:bg-[#004ac6] text-white text-sm font-semibold disabled:opacity-60"
+                >
+                    {creating && <Loader2 size={16} className="animate-spin" />}
+                    {autoMethod === 'vietqr' ? 'Tạo mã QR thanh toán' : `Thanh toán qua ${autoMethod === 'vnpay' ? 'VNPAY' : 'MoMo'}`}
+                </button>
+            ) : intent.method === 'vietqr' ? (
+                <div className="flex flex-col items-center gap-3 p-4 rounded-xl bg-[#f3f3fe] border border-[#c3c6d7]">
+                    <img src={intent.qrCodeUrl} alt="VietQR" className="w-52 h-52 object-contain bg-white rounded-lg p-2 border border-[#c3c6d7]" />
+                    <div className="w-full space-y-2 text-sm">
+                        {[
+                            ['Ngân hàng', intent.bank?.bankName],
+                            ['Số tài khoản', intent.bank?.accountNumber, true],
+                            ['Chủ tài khoản', intent.bank?.accountName],
+                            ['Nội dung CK', intent.transferContent, true],
+                        ].map(([label, val, canCopy]) => (
+                            <div key={label} className="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-lg border border-[#c3c6d7]">
+                                <div className="min-w-0">
+                                    <p className="text-[11px] font-semibold text-[#737686]">{label}</p>
+                                    <p className="font-semibold text-[#191b23] truncate">{val || '—'}</p>
+                                </div>
+                                {canCopy && val && (
+                                    <button type="button" onClick={() => copyText(val)} className="p-1.5 text-[#2563eb] hover:bg-[#f3f3fe] rounded-lg" aria-label={`Sao chép ${label}`}>
+                                        <Copy size={15} />
+                                    </button>
+                                )}
+                            </div>
+                        ))}
+                    </div>
+                    {intent.status === 'credited' ? (
+                        <p className="text-sm font-semibold text-emerald-600">Đã thanh toán thành công!</p>
+                    ) : (
+                        <p className="text-xs text-[#737686]">Hệ thống tự động kiểm tra mỗi vài giây sau khi bạn chuyển khoản — không cần làm gì thêm.</p>
+                    )}
+                </div>
+            ) : (
+                <div className="flex items-center justify-center gap-2 p-4 rounded-xl bg-[#f3f3fe] border border-[#c3c6d7] text-sm text-[#434655]">
+                    <Loader2 size={16} className="animate-spin" /> Đang chuyển hướng...
+                </div>
+            )}
+        </div>
+    );
+};
+
 const PayAllModal = ({ qrData, loadingQr, onClose, onSubmitted }) => {
+    const [mode, setMode] = useState('auto'); // 'auto' | 'manual'
     const [method, setMethod] = useState('qr');
     const [proofFile, setProofFile] = useState(null);
     const [note, setNote] = useState('');
@@ -117,10 +238,33 @@ const PayAllModal = ({ qrData, loadingQr, onClose, onSubmitted }) => {
                     </button>
                 </div>
 
+                {!loadingQr && qrData && (
+                    <div className="flex gap-2 px-6 pt-4">
+                        <button
+                            type="button"
+                            onClick={() => setMode('auto')}
+                            className={`flex-1 py-2 rounded-lg text-sm font-semibold transition-colors ${mode === 'auto' ? 'bg-[#2563eb] text-white' : 'bg-[#f3f3fe] text-[#434655]'}`}
+                        >
+                            Thanh toán tự động
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setMode('manual')}
+                            className={`flex-1 py-2 rounded-lg text-sm font-semibold transition-colors ${mode === 'manual' ? 'bg-[#2563eb] text-white' : 'bg-[#f3f3fe] text-[#434655]'}`}
+                        >
+                            Chuyển khoản thủ công
+                        </button>
+                    </div>
+                )}
+
                 <form onSubmit={handleSubmit} className="overflow-y-auto p-6 space-y-5">
                     {loadingQr ? (
                         <div className="flex items-center justify-center py-10"><Spinner size="md" /></div>
-                    ) : qrData ? (
+                    ) : !qrData ? (
+                        <p className="text-sm text-[#ba1a1a] text-center py-6">Không tải được thông tin thanh toán.</p>
+                    ) : mode === 'auto' ? (
+                        <AutoPaymentPanel qrData={qrData} onPaid={onSubmitted} />
+                    ) : (
                         <>
                             {qrData.qrUrl ? (
                                 <div className="flex flex-col items-center gap-3 p-4 rounded-xl bg-[#f3f3fe] border border-[#c3c6d7]">
@@ -199,8 +343,6 @@ const PayAllModal = ({ qrData, loadingQr, onClose, onSubmitted }) => {
                                 />
                             </div>
                         </>
-                    ) : (
-                        <p className="text-sm text-[#ba1a1a] text-center py-6">Không tải được thông tin thanh toán.</p>
                     )}
 
                     <div className="flex items-center justify-end gap-3 pt-2">
@@ -209,16 +351,18 @@ const PayAllModal = ({ qrData, loadingQr, onClose, onSubmitted }) => {
                             onClick={onClose}
                             className="px-4 py-2.5 rounded-lg border border-[#c3c6d7] text-sm font-medium text-[#434655] hover:bg-[#f3f3fe]"
                         >
-                            Hủy
+                            {mode === 'auto' ? 'Đóng' : 'Hủy'}
                         </button>
-                        <button
-                            type="submit"
-                            disabled={submitting || !qrData}
-                            className="flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#2563eb] hover:bg-[#004ac6] text-white text-sm font-semibold disabled:opacity-60"
-                        >
-                            {submitting && <Loader2 size={16} className="animate-spin" />}
-                            Gửi xác nhận thanh toán
-                        </button>
+                        {mode === 'manual' && qrData && (
+                            <button
+                                type="submit"
+                                disabled={submitting}
+                                className="flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#2563eb] hover:bg-[#004ac6] text-white text-sm font-semibold disabled:opacity-60"
+                            >
+                                {submitting && <Loader2 size={16} className="animate-spin" />}
+                                Gửi xác nhận thanh toán
+                            </button>
+                        )}
                     </div>
                 </form>
             </div>

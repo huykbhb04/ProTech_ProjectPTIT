@@ -147,9 +147,21 @@ const TopUpModal = ({ isOpen, onClose, onSubmit, amount, setAmount, loading, onR
     const [copied, setCopied] = useState(false);
     const [paymentData, setPaymentData] = useState(null);
     const [topupRecord, setTopupRecord] = useState(null);
-    const [method, setMethod] = useState('vietqr'); // 'vietqr' | 'vnpay'
+    const [method, setMethod] = useState('vietqr'); // 'vietqr' | 'vnpay' | 'momo'
     const [vnpayLoading, setVnpayLoading] = useState(false);
+    const [momoLoading, setMomoLoading] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
+
+    // Auto-poll while a VietQR request is pending, so the tenant doesn't have
+    // to click "Làm mới trạng thái" manually to see it get credited.
+    useEffect(() => {
+        if (method !== 'vietqr' || !topupRecord || topupRecord.status === 'credited' || topupRecord.status === 'expired') return;
+        const interval = setInterval(async () => {
+            const status = await onRefreshStatus?.();
+            if (status) setTopupRecord((prev) => ({ ...prev, ...status }));
+        }, 4000);
+        return () => clearInterval(interval);
+    }, [method, topupRecord?.status, topupRecord?.topupId, onRefreshStatus]);
 
     if (!isOpen) return null;
 
@@ -193,6 +205,25 @@ const TopUpModal = ({ isOpen, onClose, onSubmit, amount, setAmount, loading, onR
         }
     };
 
+    const handleMomoPay = async () => {
+        try {
+            setMomoLoading(true);
+            const amountNum = Number(amount);
+            if (!Number.isFinite(amountNum) || amountNum <= 0) return;
+            const res = await onSubmit('momo');
+            if (res?.payUrl) {
+                window.location.href = res.payUrl;
+            } else if (res?.qrCodeUrl) {
+                setPaymentData(res);
+                setTopupRecord(res);
+            }
+        } catch (e) {
+            console.error(e);
+        } finally {
+            setMomoLoading(false);
+        }
+    };
+
     return (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
             <div className="absolute inset-0 bg-black/50" onClick={onClose} />
@@ -219,6 +250,12 @@ const TopUpModal = ({ isOpen, onClose, onSubmit, amount, setAmount, loading, onR
                         className={`flex items-center gap-2 border-b-2 px-4 py-3 text-[13px] font-semibold transition-all ${method === 'vnpay' ? 'border-[#0066b2] text-[#0066b2]' : 'border-transparent text-[#737686] hover:text-[#0b1c30]'}`}
                     >
                         <Banknote className="h-4 w-4" /> VNPAY
+                    </button>
+                    <button
+                        onClick={() => setMethod('momo')}
+                        className={`flex items-center gap-2 border-b-2 px-4 py-3 text-[13px] font-semibold transition-all ${method === 'momo' ? 'border-[#d82d8b] text-[#d82d8b]' : 'border-transparent text-[#737686] hover:text-[#0b1c30]'}`}
+                    >
+                        <Banknote className="h-4 w-4" /> MoMo
                     </button>
                 </div>
 
@@ -284,7 +321,7 @@ const TopUpModal = ({ isOpen, onClose, onSubmit, amount, setAmount, loading, onR
                                 </div>
                             </div>
                         </div>
-                    ) : (
+                    ) : method === 'vnpay' ? (
                         /* VNPAY panel */
                         <div className="rounded-[20px] border border-[#bbd6f5] bg-gradient-to-br from-[#f0f8ff] to-[#e8f4fd] p-5 flex flex-col items-center justify-center gap-5">
                             {/* VNPAY Logo */}
@@ -328,6 +365,44 @@ const TopUpModal = ({ isOpen, onClose, onSubmit, amount, setAmount, loading, onR
                                 Tên: NGUYEN VAN A · Phát hành: 07/15 · OTP: 123456
                             </p>
                         </div>
+                    ) : (
+                        /* MoMo panel */
+                        <div className="rounded-[20px] border border-[#f5bbdf] bg-gradient-to-br from-[#fdf0f8] to-[#fde8f4] p-5 flex flex-col items-center justify-center gap-5">
+                            <div className="flex flex-col items-center gap-3">
+                                <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-[#d82d8b] shadow-lg">
+                                    <span className="text-[18px] font-black tracking-tight text-white">MoMo</span>
+                                </div>
+                                <div className="text-center">
+                                    <p className="text-[20px] font-bold text-[#0b1c30]">Ví điện tử MoMo</p>
+                                    <p className="text-[13px] text-[#5c7080]">Bạn sẽ được chuyển sang ứng dụng/trang MoMo để hoàn tất thanh toán</p>
+                                </div>
+                            </div>
+
+                            <div className="w-full space-y-2">
+                                <div className="flex items-center justify-between rounded-xl border border-[#f5bbdf] bg-white px-4 py-2.5">
+                                    <span className="text-[12px] text-[#5c7080]">Số tiền thanh toán</span>
+                                    <span className="text-[15px] font-bold text-[#d82d8b]">{fmt(Number(amount) || 0)}</span>
+                                </div>
+                            </div>
+
+                            {paymentData?.qrCodeUrl && (
+                                <img src={paymentData.qrCodeUrl} alt="MoMo QR" className="h-40 w-40 rounded-xl border border-[#f5bbdf] bg-white object-contain p-2" />
+                            )}
+
+                            <button
+                                id="btn-pay-momo"
+                                onClick={handleMomoPay}
+                                disabled={momoLoading || !Number(amount) || Number(amount) < 10000}
+                                className="w-full rounded-2xl py-4 text-[15px] font-bold text-white shadow-lg transition-all hover:opacity-90 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                                style={{ background: 'linear-gradient(135deg, #d82d8b, #a3206a)' }}
+                            >
+                                {momoLoading ? (
+                                    <><Loader className="h-5 w-5 animate-spin" /> Đang chuyển hướng...</>
+                                ) : (
+                                    <><Banknote className="h-5 w-5" /> Thanh toán qua MoMo</>
+                                )}
+                            </button>
+                        </div>
                     )}
                 </div>
 
@@ -348,8 +423,8 @@ const TopUpModal = ({ isOpen, onClose, onSubmit, amount, setAmount, loading, onR
                     </div>
                 )}
 
-                {/* Footer actions for VNPAY */}
-                {method === 'vnpay' && (
+                {/* Footer actions for VNPAY / MoMo */}
+                {(method === 'vnpay' || method === 'momo') && (
                     <div className="flex gap-3 border-t border-[#c3c6d7] px-6 py-4">
                         <button onClick={onClose} className="flex-1 rounded-2xl border border-[#c3c6d7] px-5 py-3 font-semibold text-[#515d81] hover:bg-[#f8f9ff]">Hủy</button>
                     </div>
@@ -360,6 +435,9 @@ const TopUpModal = ({ isOpen, onClose, onSubmit, amount, setAmount, loading, onR
                         <p className="font-semibold text-[#0b1c30]">Trạng thái yêu cầu nạp</p>
                         <p>Mã tham chiếu: {topupRecord.referenceCode || topupRecord.reference_code}</p>
                         <p>Trạng thái: {TOPUP_STATUS_LABEL[topupRecord.status] || TOPUP_STATUS_LABEL.pending}</p>
+                        {topupRecord.status !== 'credited' && topupRecord.status !== 'expired' && (
+                            <p className="mt-1 text-[11px] text-[#9ba8b0]">Hệ thống tự động kiểm tra mỗi vài giây — bạn không cần bấm nút dưới đây.</p>
+                        )}
                         <button onClick={handleRefreshClick} disabled={refreshing} className="mt-2 rounded-lg border border-[#c3c6d7] px-3 py-2 text-[12px] font-semibold text-[#0b1c30] disabled:opacity-50">
                             {refreshing ? 'Đang kiểm tra...' : 'Làm mới trạng thái'}
                         </button>

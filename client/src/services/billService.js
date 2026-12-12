@@ -60,6 +60,16 @@ const billService = {
             headers: { 'Content-Type': 'multipart/form-data' }
         });
         return response.data;
+    },
+
+    createBillPayment: async ({ method, billIds }) => {
+        const response = await api.post('/bill-payments/create', { method, bill_ids: billIds });
+        return response.data;
+    },
+
+    getBillPaymentStatus: async (intentId) => {
+        const response = await api.get(`/bill-payments/${intentId}`);
+        return response.data;
     }
 };
 

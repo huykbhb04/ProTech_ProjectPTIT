@@ -12,7 +12,7 @@ class Property {
             landlordId,
             name,
             address, // We keep the variable name 'address' but map it to 'address_full' column
-            type || 'apartment',
+            type || 'room',
             description || null,
             totalFloors || 1,
             coordinates ? JSON.stringify(coordinates) : null

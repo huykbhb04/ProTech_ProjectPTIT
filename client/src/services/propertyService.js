@@ -55,17 +55,6 @@ const propertyService = {
             headers: { 'Content-Type': 'multipart/form-data' }
         });
         return response.data;
-    },
-    verifyAmenity: async (amenityType, file) => {
-        const formData = new FormData();
-        formData.append('amenity_type', amenityType);
-        formData.append('file', file);
-        // Note: Calling AI service directly on port 8000
-        const response = await fetch('http://localhost:8000/verify-amenity', {
-            method: 'POST',
-            body: formData
-        });
-        return response.json();
     }
 };
 

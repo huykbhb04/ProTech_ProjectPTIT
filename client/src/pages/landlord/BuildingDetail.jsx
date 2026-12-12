@@ -9,6 +9,7 @@ import notificationService from '../../services/notificationService';
 import AiPriceSuggestionWidget from '../../components/ai/AiPriceSuggestionWidget';
 import CreateListingModal from '../../components/landlord/CreateListingModal';
 import { extractFromDescription } from '../../utils/descriptionExtractor';
+import { BUILDING_TYPES, getBuildingTypeLabel } from '../../utils/buildingType';
 import {
     Building2,
     MapPin,
@@ -105,123 +106,43 @@ const AMENITIES_LIST = [
     { id: 'table', name: 'Bàn', icon: TableIcon },
 ];
 
-const AmenityVerifyItem = ({ amenity, onVerified, isVerified, currentImageUrl }) => {
-    const [verifying, setVerifying] = useState(false);
+// Thêm ảnh minh họa cho tiện ích ở chế độ chỉnh sửa phòng
+const AIAmenityVerifier = ({ onVerified }) => {
+    const [uploading, setUploading] = useState(false);
     const [error, setError] = useState('');
 
     const handleFileChange = async (e) => {
         const file = e.target.files[0];
         if (!file) return;
 
-        setVerifying(true);
+        setUploading(true);
         setError('');
         try {
-            // 1. AI Verification
-            const aiRes = await propertyService.verifyAmenity(amenity.id, file);
-
-            if (aiRes.error) {
-                setError(`Lỗi AI: ${aiRes.error}. Vui lòng thử lại.`);
-                setVerifying(false);
-                return;
-            }
-
-            if (!aiRes.is_valid) {
-                setError(`Không nhận diện được ${amenity.name}. Vui lòng chụp lại rõ hơn!`);
-                setVerifying(false);
-                return;
-            }
-
-            // 2. Upload to Cloudinary
-            const uploadRes = await propertyService.uploadImage(file);
-            onVerified(amenity.id, uploadRes.url);
-        } catch (err) {
-            console.error(err);
-            setError('Không thể kết nối với dịch vụ AI. Vui lòng kiểm tra server AI.');
-        } finally {
-            setVerifying(false);
-        }
-    };
-
-    return (
-        <div className={`p-3 rounded-xl border transition-all ${isVerified ? 'bg-green-50 border-green-200' : 'bg-gray-50 border-gray-100'}`}>
-            <div className="flex justify-between items-center">
-                <div className="flex items-center gap-3">
-                    <div className={`p-2 rounded-lg ${isVerified ? 'bg-green-100 text-green-600' : 'bg-white text-gray-400'}`}>
-                        <amenity.icon size={18} />
-                    </div>
-                    <span className={`text-sm font-bold ${isVerified ? 'text-green-700' : 'text-gray-500'}`}>{amenity.name}</span>
-                </div>
-                {isVerified ? (
-                    <div className="flex items-center gap-2">
-                        <img src={currentImageUrl} className="w-8 h-8 rounded object-cover border" alt="verified" />
-                        <CircleCheck size={16} className="text-green-600" />
-                    </div>
-                ) : (
-                    <label className="cursor-pointer bg-white border px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest text-indigo-600 hover:bg-indigo-50 transition shadow-sm">
-                        {verifying ? <Loader size={12} className="animate-spin" /> : 'Chụp ảnh'}
-                        <input type="file" accept="image/*" className="hidden" onChange={handleFileChange} disabled={verifying} />
-                    </label>
-                )}
-            </div>
-            {error && <p className="text-[9px] text-red-500 font-bold mt-2 flex items-center gap-1"><CircleAlert size={10} /> {error}</p>}
-        </div>
-    );
-};
-
-// AI Amenity Verifier for Room Detail Edit Mode
-const AIAmenityVerifier = ({ amenityId, onVerified }) => {
-    const [verifying, setVerifying] = useState(false);
-    const [error, setError] = useState('');
-    const amenity = AMENITIES_LIST.find(a => a.id === amenityId);
-
-    const handleFileChange = async (e) => {
-        const file = e.target.files[0];
-        if (!file) return;
-
-        setVerifying(true);
-        setError('');
-        try {
-            // 1. AI Verification
-            const aiRes = await propertyService.verifyAmenity(amenityId, file);
-
-            if (aiRes.error) {
-                setError(`Lỗi AI: ${aiRes.error}`);
-                setVerifying(false);
-                return;
-            }
-
-            if (!aiRes.is_valid) {
-                setError(`Không nhận diện được ${amenity?.name || 'tiện ích'}`);
-                setVerifying(false);
-                return;
-            }
-
-            // 2. Upload
             const uploadRes = await propertyService.uploadImage(file);
             onVerified(uploadRes.url);
         } catch (err) {
             console.error(err);
-            setError('Lỗi kết nối AI');
+            setError('Tải ảnh thất bại');
         } finally {
-            setVerifying(false);
+            setUploading(false);
         }
     };
 
     return (
         <div className="mt-2">
             <label className="flex items-center justify-center gap-2 px-4 py-2 bg-indigo-50 text-indigo-600 rounded-xl text-[10px] font-black uppercase tracking-widest cursor-pointer hover:bg-indigo-100 transition shadow-sm border border-indigo-100">
-                {verifying ? (
+                {uploading ? (
                     <>
                         <Loader size={14} className="animate-spin" />
-                        Đang xác thực...
+                        Đang tải ảnh...
                     </>
                 ) : (
                     <>
                         <ImageIcon size={14} />
-                        Xác thực bằng ảnh
+                        Thêm ảnh
                     </>
                 )}
-                <input type="file" accept="image/*" className="hidden" onChange={handleFileChange} disabled={verifying} />
+                <input type="file" accept="image/*" className="hidden" onChange={handleFileChange} disabled={uploading} />
             </label>
             {error && <p className="mt-1 text-[9px] text-red-500 font-bold">{error}</p>}
         </div>
@@ -488,6 +409,9 @@ const RoomDetailModal = ({ room, onClose, onUpdate, initialEdit = false, onPostL
     const [isUploading, setIsUploading] = useState(false);
     const [showUrlInput, setShowUrlInput] = useState(false);
     const [isEditing, setIsEditing] = useState(initialEdit);
+    const [isSaving, setIsSaving] = useState(false);
+    const [showMoreRoomSpecs, setShowMoreRoomSpecs] = useState(false);
+    const [extractedDescData, setExtractedDescData] = useState({});
     const [editForm, setEditForm] = useState({
         roomNumber: room.room_number || '',
         status: (room.status === 'available' || room.status === 'maintenance') ? room.status : 'available',
@@ -579,6 +503,7 @@ const RoomDetailModal = ({ room, onClose, onUpdate, initialEdit = false, onPostL
                 return;
             }
         }
+        setIsSaving(true);
         try {
             // Phòng đang có người thuê: server chỉ cho sửa mô tả, tiện nghi và hình ảnh.
             const payload = room.status === 'occupied'
@@ -590,6 +515,8 @@ const RoomDetailModal = ({ room, onClose, onUpdate, initialEdit = false, onPostL
             alert('Cập nhật thông tin phòng thành công');
         } catch (err) {
             alert('Lỗi khi cập nhật phòng');
+        } finally {
+            setIsSaving(false);
         }
     };
 
@@ -677,6 +604,510 @@ const RoomDetailModal = ({ room, onClose, onUpdate, initialEdit = false, onPostL
 
     const statusMeta = ROOM_STATUS_META[displayStatus] || ROOM_STATUS_META.available;
     const StatusIcon = statusMeta.icon;
+
+    if (isEditing) {
+        return (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ backgroundColor: 'rgba(12,26,58,0.5)' }}>
+                <div className="relative w-full max-w-5xl max-h-[92vh] rounded-[20px] bg-white shadow-xl flex flex-col overflow-hidden" style={{ fontFamily: "'Be Vietnam Pro', sans-serif" }}>
+                    {/* Header */}
+                    <div className="flex items-center justify-between px-6 py-4 border-b shrink-0" style={{ borderColor: '#c3c6d7', backgroundColor: '#faf8ff' }}>
+                        <div>
+                            <p className="text-[11.5px] font-semibold text-[#737686] uppercase tracking-wider">{currentBuilding?.name || room.building_name || 'Tòa nhà'}</p>
+                            <h2 className="text-[20px] font-semibold text-[#191b23]">Chỉnh sửa phòng {room.room_number}</h2>
+                        </div>
+                        <button type="button" onClick={() => setIsEditing(false)} className="p-2 hover:bg-[#f3f3fe] rounded-lg transition-colors">
+                            <X style={{ color: '#737686', width: 20, height: 20 }} />
+                        </button>
+                    </div>
+
+                    <div className="flex-1 overflow-y-auto">
+                        <div className="p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                            {/* LEFT COLUMN */}
+                            <div className="lg:col-span-7 space-y-6">
+                                {/* Card: Thông tin cơ bản */}
+                                <section className="rounded-xl border p-6" style={{ borderColor: '#c3c6d7' }}>
+                                    <div className="flex items-center gap-2.5 mb-5 pb-4 border-b" style={{ borderColor: '#c3c6d7' }}>
+                                        <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: '#dbe1ff' }}>
+                                            <Building2 style={{ color: '#004ac6', width: 18, height: 18 }} />
+                                        </div>
+                                        <div>
+                                            <h3 className="text-[15px] font-semibold text-[#191b23]">Thông tin cơ bản</h3>
+                                            <p className="text-[12px] text-[#737686]">Số phòng, tầng và diện tích</p>
+                                        </div>
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-5 mb-5">
+                                        <div>
+                                            <label className="block text-[13px] font-semibold text-[#191b23] mb-1.5">Số phòng</label>
+                                            <input
+                                                type="text" required placeholder="P.101"
+                                                className="w-full px-3.5 py-2.5 rounded-lg border text-sm text-[#191b23] focus:outline-none focus:ring-2 transition-all"
+                                                style={{ borderColor: '#c3c6d7' }}
+                                                value={editForm.roomNumber}
+                                                onChange={(e) => setEditForm({ ...editForm, roomNumber: e.target.value })}
+                                            />
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-3">
+                                            <div>
+                                                <label className="block text-[13px] font-semibold text-[#191b23] mb-1.5">Tầng</label>
+                                                <input
+                                                    type="number" required
+                                                    className="w-full px-3.5 py-2.5 rounded-lg border text-sm text-[#191b23] focus:outline-none focus:ring-2 transition-all"
+                                                    style={{ borderColor: '#c3c6d7' }}
+                                                    value={editForm.floor || ''}
+                                                    onChange={(e) => setEditForm({ ...editForm, floor: parseInt(e.target.value) || 0 })}
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-[13px] font-semibold text-[#191b23] mb-1.5">Diện tích</label>
+                                                <input
+                                                    type="number" required
+                                                    className="w-full px-3.5 py-2.5 rounded-lg border text-sm text-[#191b23] focus:outline-none focus:ring-2 transition-all"
+                                                    style={{ borderColor: '#c3c6d7' }}
+                                                    value={editForm.area || ''}
+                                                    onChange={(e) => setEditForm({ ...editForm, area: parseFloat(e.target.value) || 0 })}
+                                                />
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* Thông tin cấu trúc thích ứng theo loại hình BĐS */}
+                                    <div className="rounded-lg p-4 space-y-4" style={{ backgroundColor: '#f3f3fe' }}>
+                                        <div className="flex items-center justify-between">
+                                            <span className="text-[11.5px] font-semibold uppercase tracking-wider text-[#434655]">
+                                                Đặc trưng phòng · {getBuildingTypeLabel(currentBuilding?.type)}
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowMoreRoomSpecs(!showMoreRoomSpecs)}
+                                                className="text-[11.5px] font-bold hover:underline"
+                                                style={{ color: '#004ac6' }}
+                                            >
+                                                {showMoreRoomSpecs ? 'Thu gọn' : 'Thêm thông số chi tiết'}
+                                            </button>
+                                        </div>
+
+                                        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                                            <div>
+                                                <label className="block text-[11px] font-semibold text-[#737686] uppercase tracking-wider mb-1.5">Mức nội thất</label>
+                                                <select
+                                                    value={editForm.furniture_level}
+                                                    onChange={(e) => setEditForm({ ...editForm, furniture_level: e.target.value })}
+                                                    className="w-full bg-white border rounded-lg px-3 py-2.5 text-xs font-semibold text-[#191b23] focus:outline-none focus:ring-2 transition-all"
+                                                    style={{ borderColor: '#c3c6d7' }}
+                                                >
+                                                    <option value="Không nội thất">Không nội thất (phòng trống)</option>
+                                                    <option value="Nội thất cơ bản">Nội thất cơ bản</option>
+                                                    <option value="Nội thất đầy đủ">Nội thất đầy đủ (Full đồ)</option>
+                                                </select>
+                                            </div>
+
+                                            {(currentBuilding?.type === 'house' || currentBuilding?.type === 'apartment' || currentBuilding?.type === 'mini_apartment' || showMoreRoomSpecs) && (
+                                                <div>
+                                                    <label className="block text-[11px] font-semibold text-[#737686] uppercase tracking-wider mb-1.5">Số phòng ngủ</label>
+                                                    <input
+                                                        type="number" min="0" max="10" placeholder="1"
+                                                        className="w-full bg-white border rounded-lg px-3 py-2.5 text-xs font-semibold text-[#191b23] focus:outline-none focus:ring-2 transition-all"
+                                                        style={{ borderColor: '#c3c6d7' }}
+                                                        value={editForm.bedrooms}
+                                                        onChange={(e) => setEditForm({ ...editForm, bedrooms: e.target.value })}
+                                                    />
+                                                </div>
+                                            )}
+
+                                            {(currentBuilding?.type === 'house' || currentBuilding?.type === 'apartment' || showMoreRoomSpecs) && (
+                                                <div>
+                                                    <label className="block text-[11px] font-semibold text-[#737686] uppercase tracking-wider mb-1.5">Số phòng tắm/WC</label>
+                                                    <input
+                                                        type="number" min="1" max="10" placeholder="1"
+                                                        className="w-full bg-white border rounded-lg px-3 py-2.5 text-xs font-semibold text-[#191b23] focus:outline-none focus:ring-2 transition-all"
+                                                        style={{ borderColor: '#c3c6d7' }}
+                                                        value={editForm.bathrooms}
+                                                        onChange={(e) => setEditForm({ ...editForm, bathrooms: e.target.value })}
+                                                    />
+                                                </div>
+                                            )}
+
+                                            {(currentBuilding?.type === 'room' || currentBuilding?.type === 'mini_apartment' || showMoreRoomSpecs) && (
+                                                <div>
+                                                    <label className="block text-[11px] font-semibold text-[#737686] uppercase tracking-wider mb-1.5">Sức chứa tối đa</label>
+                                                    <input
+                                                        type="number" min="1" max="10" placeholder="2"
+                                                        className="w-full bg-white border rounded-lg px-3 py-2.5 text-xs font-semibold text-[#191b23] focus:outline-none focus:ring-2 transition-all"
+                                                        style={{ borderColor: '#c3c6d7' }}
+                                                        value={editForm.max_occupants}
+                                                        onChange={(e) => setEditForm({ ...editForm, max_occupants: e.target.value })}
+                                                    />
+                                                </div>
+                                            )}
+                                        </div>
+
+                                        {/* Tiện nghi cấu trúc nhanh (Toggle Badges) */}
+                                        <div className="pt-2 border-t" style={{ borderColor: '#c3c6d7' }}>
+                                            <label className="block text-[11px] font-semibold text-[#737686] uppercase tracking-wider mb-2">Tiện nghi phòng</label>
+                                            <div className="flex flex-wrap gap-2 text-xs">
+                                                {[
+                                                    { key: 'has_ac', label: 'Điều hòa' },
+                                                    { key: 'has_private_bathroom', label: 'WC riêng khép kín' },
+                                                    { key: 'has_balcony', label: 'Ban công / Lô gia' },
+                                                    { key: 'has_water_heater', label: 'Bình nóng lạnh' },
+                                                    { key: 'has_parking', label: 'Chỗ để xe' },
+                                                    { key: 'has_wifi', label: 'Wifi Internet' },
+                                                    { key: 'has_elevator', label: 'Thang máy' },
+                                                    { key: 'has_window', label: 'Có cửa sổ' },
+                                                ].map((item) => {
+                                                    const active = Boolean(editForm[item.key]);
+                                                    return (
+                                                        <button
+                                                            key={item.key}
+                                                            type="button"
+                                                            onClick={() => setEditForm(prev => ({ ...prev, [item.key]: active ? 0 : 1 }))}
+                                                            className="px-3 py-1.5 rounded-lg font-semibold border transition-colors"
+                                                            style={active
+                                                                ? { backgroundColor: '#2563eb', borderColor: '#2563eb', color: '#ffffff' }
+                                                                : { backgroundColor: '#ffffff', borderColor: '#c3c6d7', color: '#434655' }}
+                                                        >
+                                                            {active ? '✓ ' : ''}{item.label}
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </section>
+
+                                {/* Card: Giá thuê & Chi phí dịch vụ */}
+                                <section className="rounded-xl border p-6" style={{ borderColor: '#c3c6d7' }}>
+                                    <div className="flex items-center gap-2.5 mb-5 pb-4 border-b" style={{ borderColor: '#c3c6d7' }}>
+                                        <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: '#dbe1ff' }}>
+                                            <CircleDollarSign style={{ color: '#004ac6', width: 18, height: 18 }} />
+                                        </div>
+                                        <div>
+                                            <h3 className="text-[15px] font-semibold text-[#191b23]">Giá thuê & Chi phí dịch vụ</h3>
+                                            <p className="text-[12px] text-[#737686]">Đơn giá thuê hàng tháng và chi phí tiện ích đi kèm</p>
+                                        </div>
+                                    </div>
+
+                                    {room.status === 'occupied' && (
+                                        <div className="mb-5 px-3 py-2 rounded-lg text-xs font-medium" style={{ backgroundColor: '#fff5f5', color: '#ba1a1a' }}>
+                                            Phòng đang có người thuê: chỉ mô tả và hình ảnh được lưu lại khi lưu thay đổi.
+                                        </div>
+                                    )}
+
+                                    <div className="mb-5">
+                                        <label className="block text-[13px] font-semibold mb-1.5" style={{ color: '#004ac6' }}>Giá thuê / tháng</label>
+                                        <div className="relative">
+                                            <input
+                                                type="number" required
+                                                className="w-full pl-4 pr-14 py-3.5 rounded-lg border text-lg font-bold focus:outline-none focus:ring-2 transition-all"
+                                                style={{ borderColor: '#dbe1ff', backgroundColor: '#f3f3fe', color: '#004ac6' }}
+                                                value={editForm.basePrice || ''}
+                                                onChange={(e) => setEditForm({ ...editForm, basePrice: parseFloat(e.target.value) || 0 })}
+                                            />
+                                            <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[12px] font-semibold text-[#737686]">VNĐ</span>
+                                        </div>
+                                    </div>
+
+                                    <div className="grid grid-cols-3 gap-4">
+                                        <div>
+                                            <label className="flex items-center gap-1 text-[11px] font-semibold text-[#737686] uppercase tracking-wider mb-1.5"><Zap size={12} style={{ color: '#f59e0b' }} /> Điện (đ/kWh)</label>
+                                            <input
+                                                type="number" required
+                                                className="w-full px-3.5 py-2.5 rounded-lg border text-sm text-[#191b23] focus:outline-none focus:ring-2 transition-all"
+                                                style={{ borderColor: '#c3c6d7' }}
+                                                value={editForm.electricityPrice || ''}
+                                                onChange={(e) => setEditForm({ ...editForm, electricityPrice: parseFloat(e.target.value) || 0 })}
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="flex items-center gap-1 text-[11px] font-semibold text-[#737686] uppercase tracking-wider mb-1.5"><Droplets size={12} style={{ color: '#004ac6' }} /> Nước (đ/m³)</label>
+                                            <input
+                                                type="number" required
+                                                className="w-full px-3.5 py-2.5 rounded-lg border text-sm text-[#191b23] focus:outline-none focus:ring-2 transition-all"
+                                                style={{ borderColor: '#c3c6d7' }}
+                                                value={editForm.waterPrice || ''}
+                                                onChange={(e) => setEditForm({ ...editForm, waterPrice: parseFloat(e.target.value) || 0 })}
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="flex items-center gap-1 text-[11px] font-semibold text-[#737686] uppercase tracking-wider mb-1.5"><CircleDollarSign size={12} style={{ color: '#16a34a' }} /> Dịch vụ</label>
+                                            <input
+                                                type="number" required
+                                                className="w-full px-3.5 py-2.5 rounded-lg border text-sm text-[#191b23] focus:outline-none focus:ring-2 transition-all"
+                                                style={{ borderColor: '#c3c6d7' }}
+                                                value={editForm.servicePrice || ''}
+                                                onChange={(e) => setEditForm({ ...editForm, servicePrice: parseFloat(e.target.value) || 0 })}
+                                            />
+                                        </div>
+                                    </div>
+                                </section>
+
+                                {/* Card: Mô tả & Ghi chú thêm */}
+                                <section className="rounded-xl border p-6" style={{ borderColor: '#c3c6d7' }}>
+                                    <div className="flex items-center justify-between gap-2.5 mb-4">
+                                        <div className="flex items-center gap-2.5">
+                                            <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: '#dbe1ff' }}>
+                                                <FileText style={{ color: '#004ac6', width: 18, height: 18 }} />
+                                            </div>
+                                            <div>
+                                                <h3 className="text-[15px] font-semibold text-[#191b23]">Mô tả & Ghi chú thêm</h3>
+                                                <p className="text-[12px] text-[#737686]">Tùy chọn — hệ thống có thể tự nhận diện thông số từ mô tả</p>
+                                            </div>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={async () => {
+                                                try {
+                                                    const res = await aiService.generateDescription({
+                                                        title: `Phòng ${editForm.roomNumber}`,
+                                                        price: editForm.basePrice,
+                                                        area: editForm.area,
+                                                        location: room.building_name || 'Tòa nhà',
+                                                        amenities: AMENITIES_LIST.filter(a => editForm.amenities[a.id]).map(a => a.name)
+                                                    });
+                                                    if (res.description) {
+                                                        setEditForm(prev => ({ ...prev, description: res.description }));
+                                                    }
+                                                } catch (e) {
+                                                    alert("Lỗi AI: " + e.message);
+                                                }
+                                            }}
+                                            className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 text-indigo-600 rounded-lg text-[10px] font-black uppercase tracking-widest hover:bg-indigo-100 transition-colors"
+                                        >
+                                            <Sparkles size={12} /> AI Gợi ý
+                                        </button>
+                                    </div>
+                                    <textarea
+                                        rows={3}
+                                        placeholder="Ví dụ: Phòng tầng 3 rộng 25m2 full nội thất, có điều hòa, nóng lạnh, ban công thoáng, WC riêng..."
+                                        className="w-full px-3.5 py-2.5 rounded-lg border text-sm text-[#191b23] focus:outline-none focus:ring-2 transition-all resize-none"
+                                        style={{ borderColor: '#c3c6d7' }}
+                                        value={editForm.description}
+                                        onChange={(e) => {
+                                            const desc = e.target.value;
+                                            setEditForm(prev => ({ ...prev, description: desc }));
+                                            if (desc.trim().length > 10) {
+                                                const extracted = extractFromDescription(desc, editForm);
+                                                setExtractedDescData(extracted);
+                                            } else {
+                                                setExtractedDescData({});
+                                            }
+                                        }}
+                                    />
+
+                                    {/* Giao diện xem lại và xác nhận trích xuất từ description */}
+                                    {Object.keys(extractedDescData).length > 0 && (
+                                        <div className="mt-3 p-3 rounded-lg border" style={{ backgroundColor: '#f3f3fe', borderColor: '#c3c6d7' }}>
+                                            <div className="flex items-center justify-between mb-2">
+                                                <span className="text-[12px] font-bold text-[#191b23]">
+                                                    Thông số nhận diện từ mô tả:
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        const updates = {};
+                                                        if (extractedDescData.area_m2 && !editForm.area) updates.area = extractedDescData.area_m2.value;
+                                                        if (extractedDescData.floor && !editForm.floor) updates.floor = extractedDescData.floor.value;
+                                                        if (extractedDescData.bedrooms && !editForm.bedrooms) updates.bedrooms = extractedDescData.bedrooms.value;
+                                                        if (extractedDescData.bathrooms && !editForm.bathrooms) updates.bathrooms = extractedDescData.bathrooms.value;
+                                                        if (extractedDescData.max_occupants && !editForm.max_occupants) updates.max_occupants = extractedDescData.max_occupants.value;
+                                                        if (extractedDescData.furniture_level) updates.furniture_level = extractedDescData.furniture_level.value;
+                                                        if (extractedDescData.has_ac !== undefined) updates.has_ac = extractedDescData.has_ac.value;
+                                                        if (extractedDescData.has_water_heater !== undefined) updates.has_water_heater = extractedDescData.has_water_heater.value;
+                                                        if (extractedDescData.has_parking !== undefined) updates.has_parking = extractedDescData.has_parking.value;
+                                                        if (extractedDescData.has_wifi !== undefined) updates.has_wifi = extractedDescData.has_wifi.value;
+                                                        if (extractedDescData.has_balcony !== undefined) updates.has_balcony = extractedDescData.has_balcony.value;
+                                                        if (extractedDescData.has_private_bathroom !== undefined) updates.has_private_bathroom = extractedDescData.has_private_bathroom.value;
+
+                                                        setEditForm(prev => ({ ...prev, ...updates }));
+                                                        setExtractedDescData({});
+                                                    }}
+                                                    className="text-[11px] font-bold text-[#434655] bg-white px-2.5 py-1 rounded-lg border hover:bg-[#2563eb] hover:text-white hover:border-[#2563eb] transition-colors"
+                                                    style={{ borderColor: '#c3c6d7' }}
+                                                >
+                                                    Áp dụng vào form
+                                                </button>
+                                            </div>
+                                            <div className="flex flex-wrap gap-1.5">
+                                                {Object.entries(extractedDescData).map(([key, item]) => (
+                                                    <span key={key} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white text-[11px] font-medium text-[#434655] border" style={{ borderColor: '#c3c6d7' }}>
+                                                        ✓ {item.label}: <strong>{item.display}</strong>
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+                                </section>
+
+                                {/* Widget tham khảo giá thuê theo thị trường từ dữ liệu phòng đang chỉnh sửa */}
+                                <AiPriceSuggestionWidget
+                                    variant="market"
+                                    initialData={{
+                                        address_full: currentRoomDetails?.address_full || currentBuilding?.address_full || room.address_full || room.address || currentBuilding?.address,
+                                        address: currentRoomDetails?.address_full || currentBuilding?.address_full || room.address_full || room.address || currentBuilding?.address,
+                                        district: currentBuilding?.district || currentRoomDetails?.district || room.district,
+                                        ward: currentBuilding?.ward || currentRoomDetails?.ward || room.ward,
+                                        area: editForm.area,
+                                        area_m2: editForm.area,
+                                        floor: editForm.floor,
+                                        bedrooms: editForm.bedrooms,
+                                        bathrooms: editForm.bathrooms,
+                                        max_occupants: editForm.max_occupants,
+                                        furniture_level: editForm.furniture_level,
+                                        has_ac: editForm.has_ac,
+                                        has_water_heater: editForm.has_water_heater,
+                                        has_parking: editForm.has_parking,
+                                        has_wifi: editForm.has_wifi,
+                                        has_balcony: editForm.has_balcony,
+                                        has_private_bathroom: editForm.has_private_bathroom,
+                                        has_elevator: editForm.has_elevator !== undefined ? editForm.has_elevator : currentBuilding?.has_elevator,
+                                        has_fingerprint: editForm.has_fingerprint,
+                                        has_loft: editForm.has_loft,
+                                        free_hours: editForm.free_hours,
+                                        has_washing_machine: editForm.has_washing_machine,
+                                        has_fridge: editForm.has_fridge,
+                                        alley_type: editForm.alley_type,
+                                        amenities: editForm.amenities,
+                                        type: currentBuilding?.type,
+                                        room_type: currentBuilding?.type || currentRoomDetails?.building_type || room.building_type || room.type || 'Phòng trọ',
+                                        title: editForm.roomNumber ? `Phòng ${editForm.roomNumber}` : '',
+                                        description: editForm.description || room.description,
+                                    }}
+                                    currentPrice={editForm.basePrice}
+                                    onApplyPrice={(suggestedPrice) => {
+                                        setEditForm(prev => ({ ...prev, basePrice: suggestedPrice }));
+                                    }}
+                                    onFeaturesChange={(key, val) => {
+                                        setEditForm(prev => ({ ...prev, [key]: val }));
+                                    }}
+                                />
+                            </div>
+
+                            {/* RIGHT COLUMN */}
+                            <div className="lg:col-span-5 space-y-6">
+                                {/* Card: Trạng thái phòng */}
+                                <section className="rounded-xl border p-6" style={{ borderColor: '#c3c6d7' }}>
+                                    <h3 className="text-[15px] font-semibold text-[#191b23] mb-1">Trạng thái phòng</h3>
+                                    <p className="text-[12px] text-[#737686] mb-4">Tình trạng hiện tại của phòng</p>
+                                    {room.status === 'occupied' || room.status === 'deposited' ? (
+                                        <p className="text-xs italic" style={{ color: '#737686' }}>
+                                            Không thể đổi trạng thái khi phòng đang {room.status === 'occupied' ? 'được thuê' : 'đặt cọc giữ chỗ'}.
+                                        </p>
+                                    ) : (
+                                        <div className="space-y-2.5">
+                                            {[
+                                                { value: 'available', label: 'Sẵn sàng cho thuê', dot: '#2563eb' },
+                                                { value: 'maintenance', label: 'Đang bảo trì', dot: '#f59e0b' },
+                                            ].map(opt => (
+                                                <label
+                                                    key={opt.value}
+                                                    className="cursor-pointer flex items-center justify-between p-3 rounded-lg border transition-all"
+                                                    style={editForm.status === opt.value
+                                                        ? { borderColor: '#2563eb', backgroundColor: 'rgba(219,225,255,0.3)' }
+                                                        : { borderColor: '#c3c6d7', backgroundColor: '#ffffff' }}
+                                                >
+                                                    <div className="flex items-center gap-3">
+                                                        <input
+                                                            type="radio" name="room_status_edit" value={opt.value}
+                                                            checked={editForm.status === opt.value}
+                                                            onChange={() => setEditForm({ ...editForm, status: opt.value })}
+                                                            style={{ accentColor: '#2563eb' }}
+                                                        />
+                                                        <span className="text-sm font-medium text-[#191b23]">{opt.label}</span>
+                                                    </div>
+                                                    <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: opt.dot }} />
+                                                </label>
+                                            ))}
+                                        </div>
+                                    )}
+                                </section>
+
+                                {/* Card: Hình ảnh phòng */}
+                                <section className="rounded-xl border p-6" style={{ borderColor: '#c3c6d7' }}>
+                                    <div className="flex items-center justify-between mb-1">
+                                        <h3 className="text-[15px] font-semibold text-[#191b23]">Ảnh thực tế phòng</h3>
+                                        <span className="text-[11px] font-bold" style={{ color: editForm.images.length >= 3 ? '#16a34a' : '#f59e0b' }}>
+                                            {editForm.images.length}/3 ảnh
+                                        </span>
+                                    </div>
+                                    <p className="text-[12px] text-[#737686] mb-4">Yêu cầu tối thiểu 3 ảnh thực tế</p>
+                                    <div className="grid grid-cols-3 gap-3">
+                                        {editForm.images.map((img, idx) => (
+                                            <div key={idx} className="relative aspect-square group rounded-lg overflow-hidden border" style={{ borderColor: '#c3c6d7' }}>
+                                                <img src={img} className="w-full h-full object-cover" alt="room" />
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleDeleteImage(img)}
+                                                    className="absolute top-1 right-1 w-6 h-6 rounded-full text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                                                    style={{ backgroundColor: 'rgba(12,26,58,0.7)' }}
+                                                >
+                                                    <Trash2 size={12} />
+                                                </button>
+                                            </div>
+                                        ))}
+                                        <label className="aspect-square border-2 border-dashed rounded-lg flex flex-col items-center justify-center cursor-pointer hover:bg-[#f3f3fe] transition-colors text-[#737686] group" style={{ borderColor: '#c3c6d7' }}>
+                                            {isUploading ? <Loader size={18} className="animate-spin" /> : <Plus size={22} className="group-hover:scale-110 transition-transform" />}
+                                            <span className="text-[10px] font-bold mt-1">Thêm ảnh</span>
+                                            <input type="file" className="hidden" accept="image/*" onChange={handleFileChange} disabled={isUploading} />
+                                        </label>
+                                    </div>
+                                </section>
+
+                                {/* Card: Tóm tắt */}
+                                <section className="rounded-xl border p-6" style={{ borderColor: '#c3c6d7' }}>
+                                    <h3 className="text-[15px] font-semibold text-[#191b23] mb-4">Tóm tắt thông tin</h3>
+                                    <div className="space-y-3 text-sm">
+                                        <div className="flex justify-between py-1.5 border-b" style={{ borderColor: '#c3c6d7' }}>
+                                            <span className="text-[#737686]">Tòa nhà</span>
+                                            <span className="font-medium text-[#191b23] text-right">{currentBuilding?.name || room.building_name || '—'}</span>
+                                        </div>
+                                        <div className="flex justify-between py-1.5 border-b" style={{ borderColor: '#c3c6d7' }}>
+                                            <span className="text-[#737686]">Phòng</span>
+                                            <span className="font-medium text-[#191b23]">{editForm.roomNumber || '—'} (Tầng {editForm.floor || '-'})</span>
+                                        </div>
+                                        <div className="flex justify-between py-1.5 border-b" style={{ borderColor: '#c3c6d7' }}>
+                                            <span className="text-[#737686]">Diện tích</span>
+                                            <span className="font-medium text-[#191b23]">{editForm.area || '-'} m²</span>
+                                        </div>
+                                        <div className="flex justify-between py-1.5 border-b" style={{ borderColor: '#c3c6d7' }}>
+                                            <span className="text-[#737686]">Giá thuê</span>
+                                            <span className="font-bold" style={{ color: '#004ac6' }}>{editForm.basePrice ? Number(editForm.basePrice).toLocaleString('vi-VN') : 0} đ/tháng</span>
+                                        </div>
+                                        <div className="flex justify-between items-center pt-1.5">
+                                            <span className="text-[#737686]">Trạng thái</span>
+                                            <span className="px-2.5 py-1 rounded-full font-semibold text-[11.5px]" style={{ backgroundColor: '#dbe1ff', color: '#004ac6' }}>
+                                                {statusMeta.label}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </section>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Sticky footer */}
+                    <div className="sticky bottom-0 border-t px-6 py-4 flex items-center justify-end gap-3" style={{ borderColor: '#c3c6d7', backgroundColor: '#ffffff' }}>
+                        <button
+                            type="button"
+                            onClick={() => setIsEditing(false)}
+                            className="px-4 py-2.5 rounded-lg font-semibold text-sm text-[#434655] hover:bg-[#f3f3fe] transition-colors"
+                        >
+                            Hủy
+                        </button>
+                        <button
+                            type="button"
+                            onClick={handleSaveEdit}
+                            disabled={isSaving}
+                            className="px-6 py-2.5 rounded-lg text-white font-semibold text-sm hover:opacity-90 disabled:opacity-50 transition-all flex items-center gap-2"
+                            style={{ backgroundColor: '#2563eb' }}
+                        >
+                            {isSaving ? <Loader size={18} className="animate-spin" /> : <Check size={18} />}
+                            {isSaving ? 'Đang lưu...' : 'Lưu thay đổi'}
+                        </button>
+                    </div>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ backgroundColor: 'rgba(12,26,58,0.55)', fontFamily: "'Be Vietnam Pro', sans-serif" }}>
@@ -1277,13 +1708,12 @@ const RoomDetailModal = ({ room, onClose, onUpdate, initialEdit = false, onPostL
                                                         </div>
                                                         {editForm.amenities[amenity.id].verified && (
                                                             <span className="bg-green-100 text-green-700 text-[8px] font-black uppercase tracking-widest px-2 py-1 rounded-full flex items-center gap-1">
-                                                                <CircleCheck size={10} /> Đã xác thực
+                                                                <CircleCheck size={10} /> Đã có ảnh
                                                             </span>
                                                         )}
                                                     </div>
 
                                                     <AIAmenityVerifier
-                                                        amenityId={amenity.id}
                                                         onVerified={(imageUrl) => {
                                                             setEditForm(prev => ({
                                                                 ...prev,
@@ -1325,7 +1755,7 @@ const RoomDetailModal = ({ room, onClose, onUpdate, initialEdit = false, onPostL
                                                                 </div>
                                                                 {verifyData.verified && (
                                                                     <div className="px-2 py-1 bg-green-100 text-green-700 text-[10px] font-black uppercase tracking-widest rounded-full flex items-center gap-1">
-                                                                        <CircleCheck size={10} /> AI Verified
+                                                                        <CircleCheck size={10} /> Đã có ảnh
                                                                     </div>
                                                                 )}
                                                             </div>
@@ -1684,7 +2114,7 @@ const BuildingDetail = () => {
     const [roomSearch, setRoomSearch] = useState('');
     const [viewMode, setViewMode] = useState('grid');
     const [showEditBuilding, setShowEditBuilding] = useState(false);
-    const [buildingForm, setBuildingForm] = useState({ name: '', address: '', type: 'apartment', totalFloors: 1, description: '' });
+    const [buildingForm, setBuildingForm] = useState({ name: '', address: '', type: 'room', totalFloors: 1, description: '' });
     const [isSavingBuilding, setIsSavingBuilding] = useState(false);
     const [listingRoom, setListingRoom] = useState(null);
 
@@ -1729,38 +2159,7 @@ const BuildingDetail = () => {
     const [extractedDescData, setExtractedDescData] = useState({});
     const [showMoreRoomSpecs, setShowMoreRoomSpecs] = useState(false);
 
-    const toggleAmenitySelection = (id) => {
-        setNewRoom(prev => {
-            const isSelected = prev.selectedAmenities.includes(id);
-            if (isSelected) {
-                // Remove from selection and clear its verification data
-                const newAmenities = { ...prev.amenities };
-                delete newAmenities[id];
-                return {
-                    ...prev,
-                    selectedAmenities: prev.selectedAmenities.filter(aid => aid !== id),
-                    amenities: newAmenities
-                };
-            } else {
-                return {
-                    ...prev,
-                    selectedAmenities: [...prev.selectedAmenities, id]
-                };
-            }
-        });
-    };
-
     const [isCreating, setIsCreating] = useState(false);
-
-    const handleAmenityVerified = (id, imageUrl) => {
-        setNewRoom(prev => ({
-            ...prev,
-            amenities: {
-                ...prev.amenities,
-                [id]: { verified: true, image_url: imageUrl }
-            }
-        }));
-    };
 
     const handleRoomImageUpload = async (e) => {
         const file = e.target.files[0];
@@ -1805,18 +2204,6 @@ const BuildingDetail = () => {
             return;
         }
 
-        if (newRoom.selectedAmenities.length === 0) {
-            alert('Vui lòng chọn ít nhất 1 tiện ích!');
-            return;
-        }
-
-        // Check if all selected amenities are verified
-        const allVerified = newRoom.selectedAmenities.every(id => newRoom.amenities[id]?.verified);
-        if (!allVerified) {
-            alert('Vui lòng chụp ảnh xác thực cho TẤT CẢ các tiện ích đã chọn!');
-            return;
-        }
-
         setIsCreating(true);
         try {
             await dispatch(createRoom({ ...newRoom, buildingId: id }));
@@ -1847,7 +2234,7 @@ const BuildingDetail = () => {
         setBuildingForm({
             name: currentBuilding?.name || '',
             address: currentBuilding?.address || '',
-            type: currentBuilding?.type || 'apartment',
+            type: currentBuilding?.type || 'room',
             totalFloors: currentBuilding?.total_floors || 1,
             description: currentBuilding?.description || ''
         });
@@ -2187,9 +2574,9 @@ const BuildingDetail = () => {
                                         value={buildingForm.type}
                                         onChange={(e) => setBuildingForm({ ...buildingForm, type: e.target.value })}
                                     >
-                                        <option value="apartment">Chung cư mini</option>
-                                        <option value="house">Nhà nguyên căn</option>
-                                        <option value="room">Phòng trọ lẻ</option>
+                                        {BUILDING_TYPES.map((t) => (
+                                            <option key={t.value} value={t.value}>{t.label}</option>
+                                        ))}
                                     </select>
                                 </div>
                                 <div>
@@ -2312,7 +2699,7 @@ const BuildingDetail = () => {
                                         <div className="rounded-lg p-4 space-y-4" style={{ backgroundColor: '#f3f3fe' }}>
                                             <div className="flex items-center justify-between">
                                                 <span className="text-[11.5px] font-semibold uppercase tracking-wider text-[#434655]">
-                                                    Đặc trưng phòng · {currentBuilding?.type || 'Phòng trọ'}
+                                                    Đặc trưng phòng · {getBuildingTypeLabel(currentBuilding?.type)}
                                                 </span>
                                                 <button
                                                     type="button"
@@ -2341,7 +2728,7 @@ const BuildingDetail = () => {
                                                 </div>
 
                                                 {/* Các trường theo loại BĐS */}
-                                                {(currentBuilding?.type === 'Nhà nguyên căn' || currentBuilding?.type === 'Căn hộ chung cư' || currentBuilding?.type === 'Căn hộ mini' || showMoreRoomSpecs) && (
+                                                {(currentBuilding?.type === 'house' || currentBuilding?.type === 'apartment' || currentBuilding?.type === 'mini_apartment' || showMoreRoomSpecs) && (
                                                     <div>
                                                         <label className="block text-[11px] font-semibold text-[#737686] uppercase tracking-wider mb-1.5">Số phòng ngủ</label>
                                                         <input
@@ -2354,7 +2741,7 @@ const BuildingDetail = () => {
                                                     </div>
                                                 )}
 
-                                                {(currentBuilding?.type === 'Nhà nguyên căn' || currentBuilding?.type === 'Căn hộ chung cư' || showMoreRoomSpecs) && (
+                                                {(currentBuilding?.type === 'house' || currentBuilding?.type === 'apartment' || showMoreRoomSpecs) && (
                                                     <div>
                                                         <label className="block text-[11px] font-semibold text-[#737686] uppercase tracking-wider mb-1.5">Số phòng tắm/WC</label>
                                                         <input
@@ -2367,7 +2754,7 @@ const BuildingDetail = () => {
                                                     </div>
                                                 )}
 
-                                                {(currentBuilding?.type === 'Phòng trọ' || currentBuilding?.type === 'Căn hộ mini' || showMoreRoomSpecs) && (
+                                                {(currentBuilding?.type === 'room' || currentBuilding?.type === 'mini_apartment' || showMoreRoomSpecs) && (
                                                     <div>
                                                         <label className="block text-[11px] font-semibold text-[#737686] uppercase tracking-wider mb-1.5">Sức chứa tối đa</label>
                                                         <input
@@ -2453,54 +2840,6 @@ const BuildingDetail = () => {
                                                 />
                                                 <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[12px] font-semibold text-[#737686]">VNĐ</span>
                                             </div>
-                                        </div>
-
-                                        {/* Widget tham khảo giá thuê theo thị trường từ dữ liệu phòng đang nhập */}
-                                        <div className="mb-5">
-                                            <AiPriceSuggestionWidget
-                                                variant="market"
-                                                initialData={{
-                                                    address_full: currentBuilding?.address_full || currentBuilding?.address,
-                                                    address: currentBuilding?.address_full || currentBuilding?.address,
-                                                    district: currentBuilding?.district,
-                                                    ward: currentBuilding?.ward,
-                                                    area: newRoom.area,
-                                                    area_m2: newRoom.area,
-                                                    floor: newRoom.floor,
-                                                    bedrooms: newRoom.bedrooms,
-                                                    bathrooms: newRoom.bathrooms,
-                                                    max_occupants: newRoom.max_occupants,
-                                                    furniture_level: newRoom.furniture_level,
-                                                    has_ac: newRoom.has_ac || (newRoom.selectedAmenities.includes('air_conditioner') ? 1 : 0),
-                                                    has_water_heater: newRoom.has_water_heater,
-                                                    has_parking: newRoom.has_parking,
-                                                    has_wifi: newRoom.has_wifi,
-                                                    has_balcony: newRoom.has_balcony,
-                                                    has_private_bathroom: newRoom.has_private_bathroom,
-                                                    has_elevator: newRoom.has_elevator !== undefined ? newRoom.has_elevator : currentBuilding?.has_elevator,
-                                                    total_floors: currentBuilding?.total_floors,
-                                                    amenities: newRoom.selectedAmenities,
-                                                    type: currentBuilding?.type,
-                                                    room_type: currentBuilding?.type || 'Phòng trọ',
-                                                    title: newRoom.roomNumber ? `Phòng ${newRoom.roomNumber}` : '',
-                                                    description: newRoom.description,
-                                                }}
-                                                currentPrice={newRoom.basePrice}
-                                                onApplyPrice={(suggestedPrice) => {
-                                                    setNewRoom(prev => ({ ...prev, basePrice: suggestedPrice }));
-                                                }}
-                                                onFeaturesChange={(key, val) => {
-                                                    setNewRoom(prev => {
-                                                        const updates = { [key]: val };
-                                                        if (key === 'has_ac') {
-                                                            updates.selectedAmenities = val === 1
-                                                                ? [...new Set([...prev.selectedAmenities, 'air_conditioner'])]
-                                                                : prev.selectedAmenities.filter(id => id !== 'air_conditioner');
-                                                        }
-                                                        return { ...prev, ...updates };
-                                                    });
-                                                }}
-                                            />
                                         </div>
 
                                         <div className="grid grid-cols-3 gap-4">
@@ -2609,6 +2948,52 @@ const BuildingDetail = () => {
                                             </div>
                                         )}
                                     </section>
+
+                                    {/* Widget tham khảo giá thuê theo thị trường từ dữ liệu phòng đang nhập */}
+                                    <AiPriceSuggestionWidget
+                                        variant="market"
+                                        initialData={{
+                                            address_full: currentBuilding?.address_full || currentBuilding?.address,
+                                            address: currentBuilding?.address_full || currentBuilding?.address,
+                                            district: currentBuilding?.district,
+                                            ward: currentBuilding?.ward,
+                                            area: newRoom.area,
+                                            area_m2: newRoom.area,
+                                            floor: newRoom.floor,
+                                            bedrooms: newRoom.bedrooms,
+                                            bathrooms: newRoom.bathrooms,
+                                            max_occupants: newRoom.max_occupants,
+                                            furniture_level: newRoom.furniture_level,
+                                            has_ac: newRoom.has_ac || (newRoom.selectedAmenities.includes('air_conditioner') ? 1 : 0),
+                                            has_water_heater: newRoom.has_water_heater,
+                                            has_parking: newRoom.has_parking,
+                                            has_wifi: newRoom.has_wifi,
+                                            has_balcony: newRoom.has_balcony,
+                                            has_private_bathroom: newRoom.has_private_bathroom,
+                                            has_elevator: newRoom.has_elevator !== undefined ? newRoom.has_elevator : currentBuilding?.has_elevator,
+                                            total_floors: currentBuilding?.total_floors,
+                                            amenities: newRoom.selectedAmenities,
+                                            type: currentBuilding?.type,
+                                            room_type: currentBuilding?.type || 'Phòng trọ',
+                                            title: newRoom.roomNumber ? `Phòng ${newRoom.roomNumber}` : '',
+                                            description: newRoom.description,
+                                        }}
+                                        currentPrice={newRoom.basePrice}
+                                        onApplyPrice={(suggestedPrice) => {
+                                            setNewRoom(prev => ({ ...prev, basePrice: suggestedPrice }));
+                                        }}
+                                        onFeaturesChange={(key, val) => {
+                                            setNewRoom(prev => {
+                                                const updates = { [key]: val };
+                                                if (key === 'has_ac') {
+                                                    updates.selectedAmenities = val === 1
+                                                        ? [...new Set([...prev.selectedAmenities, 'air_conditioner'])]
+                                                        : prev.selectedAmenities.filter(id => id !== 'air_conditioner');
+                                                }
+                                                return { ...prev, ...updates };
+                                            });
+                                        }}
+                                    />
                                 </div>
 
                                 {/* RIGHT COLUMN */}
@@ -2675,50 +3060,6 @@ const BuildingDetail = () => {
                                         </div>
                                     </section>
 
-                                    {/* Card: Tiện ích sẵn có */}
-                                    <section className="rounded-xl border p-6" style={{ borderColor: '#c3c6d7' }}>
-                                        <h3 className="text-[15px] font-semibold text-[#191b23] mb-1">Tiện ích sẵn có</h3>
-                                        <p className="text-[12px] text-[#737686] mb-4">Chọn tiện ích rồi chụp ảnh xác thực để AI kiểm tra</p>
-
-                                        {/* Selection badges */}
-                                        <div className="flex flex-wrap gap-2 mb-4">
-                                            {AMENITIES_LIST.map(amenity => {
-                                                const isSelected = newRoom.selectedAmenities.includes(amenity.id);
-                                                const isVerified = newRoom.amenities[amenity.id]?.verified;
-                                                return (
-                                                    <button
-                                                        key={amenity.id}
-                                                        type="button"
-                                                        onClick={() => toggleAmenitySelection(amenity.id)}
-                                                        className="px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all border"
-                                                        style={isSelected
-                                                            ? (isVerified
-                                                                ? { backgroundColor: '#16a34a', borderColor: '#16a34a', color: '#ffffff' }
-                                                                : { backgroundColor: '#2563eb', borderColor: '#2563eb', color: '#ffffff' })
-                                                            : { backgroundColor: '#ffffff', borderColor: '#c3c6d7', color: '#737686' }}
-                                                    >
-                                                        <amenity.icon size={14} />
-                                                        {amenity.name}
-                                                        {isVerified && <CircleCheck size={12} />}
-                                                    </button>
-                                                );
-                                            })}
-                                        </div>
-
-                                        {/* Verification Items */}
-                                        <div className="grid grid-cols-1 gap-3">
-                                            {AMENITIES_LIST.filter(a => newRoom.selectedAmenities.includes(a.id)).map(amenity => (
-                                                <AmenityVerifyItem
-                                                    key={amenity.id}
-                                                    amenity={amenity}
-                                                    isVerified={newRoom.amenities[amenity.id]?.verified}
-                                                    currentImageUrl={newRoom.amenities[amenity.id]?.image_url}
-                                                    onVerified={handleAmenityVerified}
-                                                />
-                                            ))}
-                                        </div>
-                                    </section>
-
                                     {/* Card: Tóm tắt */}
                                     <section className="rounded-xl border p-6" style={{ borderColor: '#c3c6d7' }}>
                                         <h3 className="text-[15px] font-semibold text-[#191b23] mb-4">Tóm tắt thông tin</h3>
@@ -2761,7 +3102,7 @@ const BuildingDetail = () => {
                                 </button>
                                 <button
                                     type="submit"
-                                    disabled={isCreating || newRoom.images.length < 3 || Object.keys(newRoom.amenities).length === 0}
+                                    disabled={isCreating || newRoom.images.length < 3}
                                     className="px-6 py-2.5 rounded-lg text-white font-semibold text-sm hover:opacity-90 disabled:opacity-50 transition-all flex items-center gap-2"
                                     style={{ backgroundColor: '#2563eb' }}
                                 >

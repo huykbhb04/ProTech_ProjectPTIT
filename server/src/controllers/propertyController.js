@@ -1,7 +1,7 @@
 const Property = require('../models/propertyModel');
 const { getUserId, getBuildingForLandlord, getRoomForLandlord } = require('../middleware/ownershipMiddleware');
 
-const ALLOWED_BUILDING_TYPES = new Set(['apartment', 'house', 'room']);
+const ALLOWED_BUILDING_TYPES = new Set(['apartment', 'house', 'room', 'mini_apartment']);
 const ALLOWED_ROOM_STATUSES = new Set(['available', 'maintenance']);
 
 const validatePositiveNumber = (value, label, { allowZero = false } = {}) => {

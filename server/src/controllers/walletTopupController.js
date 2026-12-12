@@ -2,19 +2,17 @@ const crypto = require('crypto');
 const axios = require('axios');
 const db = require('../config/database');
 const WalletTopup = require('../models/walletTopupModel');
+const gateway = require('../services/paymentGateway');
 
-const TECHCOMBANK_ACCOUNT = process.env.TECHCOMBANK_ACCOUNT || '1080938386';
-const TECHCOMBANK_ACCOUNT_NAME = process.env.TECHCOMBANK_ACCOUNT_NAME || 'BUI DUC HUY';
-const TECHCOMBANK_BANK_CODE = process.env.TECHCOMBANK_BANK_CODE || 'TCB';
-const TECHCOMBANK_BANK_BIN = process.env.TECHCOMBANK_BANK_BIN || '970407';
-const VNPAY_TMNCODE = process.env.VNPAY_TMN_CODE || '';
-const VNPAY_HASH_SECRET = process.env.VNPAY_HASH_SECRET || '';
-const VNPAY_URL = process.env.VNPAY_URL || 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html';
+const TECHCOMBANK_ACCOUNT = gateway.TECHCOMBANK_ACCOUNT;
+const TECHCOMBANK_ACCOUNT_NAME = gateway.TECHCOMBANK_ACCOUNT_NAME;
+const TECHCOMBANK_BANK_CODE = gateway.TECHCOMBANK_BANK_CODE;
 const VNPAY_RETURN_URL = process.env.VNPAY_RETURN_URL || 'http://localhost:5000/api/wallet-topups/vnpay-return';
-const VNPAY_IPN_URL = process.env.VNPAY_IPN_URL || 'http://localhost:5000/api/wallet-topups/vnpay-ipn';
 const TOPUP_EXPIRE_MINUTES = Number(process.env.WALLET_TOPUP_EXPIRE_MINUTES || 30);
 const TOPUP_MATCH_WINDOW_MINUTES = Number(process.env.WALLET_TOPUP_MATCH_WINDOW_MINUTES || 1440);
 const WALLET_WEBHOOK_SECRET = process.env.WALLET_WEBHOOK_SECRET || '';
+const MOMO_REDIRECT_URL = process.env.MOMO_REDIRECT_URL || 'http://localhost:5173/landlord/wallet';
+const MOMO_IPN_URL = process.env.MOMO_IPN_URL || 'http://localhost:5000/api/wallet-topups/topup/momo-ipn';
 
 const isValidWebhookSignature = (req) => {
     if (!WALLET_WEBHOOK_SECRET) return false;
@@ -32,44 +30,9 @@ const buildReferenceCode = (userId) => {
     return `TOPUP-${userId}-${Date.now()}-${suffix}`;
 };
 
-const buildVietQrUrl = (amount, content) => {
-    const params = new URLSearchParams({
-        accountNo: TECHCOMBANK_ACCOUNT,
-        accountName: TECHCOMBANK_ACCOUNT_NAME,
-        acqId: TECHCOMBANK_BANK_BIN,
-        amount: String(amount),
-        addInfo: content,
-        template: 'compact2',
-    });
-    return `https://img.vietqr.io/image/${TECHCOMBANK_BANK_CODE}-${TECHCOMBANK_ACCOUNT}-compact2.png?${params.toString()}`;
-};
-
-const buildVnpayUrl = ({ amount, referenceCode, orderInfo, ipAddr }) => {
-    if (!VNPAY_TMNCODE || !VNPAY_HASH_SECRET) throw new Error('VNPay chưa được cấu hình');
-    const createDate = new Date();
-    const pad = (n) => String(n).padStart(2, '0');
-    const vnpCreateDate = `${createDate.getFullYear()}${pad(createDate.getMonth() + 1)}${pad(createDate.getDate())}${pad(createDate.getHours())}${pad(createDate.getMinutes())}${pad(createDate.getSeconds())}`;
-    const params = {
-        vnp_Version: '2.1.0',
-        vnp_Command: 'pay',
-        vnp_TmnCode: VNPAY_TMNCODE,
-        vnp_Amount: String(Math.round(amount * 100)),
-        vnp_CurrCode: 'VND',
-        vnp_TxnRef: referenceCode,
-        vnp_OrderInfo: orderInfo || `Nạp tiền ví ${referenceCode}`,
-        vnp_OrderType: 'other',
-        vnp_Locale: 'vn',
-        vnp_ReturnUrl: VNPAY_RETURN_URL,
-        vnp_IpAddr: ipAddr || '127.0.0.1',
-        vnp_CreateDate: vnpCreateDate,
-        vnp_ExpireDate: `${vnpCreateDate.slice(0, 8)}${pad(createDate.getHours() + 1)}${pad(createDate.getMinutes())}${pad(createDate.getSeconds())}`,
-    };
-    const sorted = Object.keys(params).sort();
-    // VNPAY requires URL-encoded values (like PHP urlencode / Java URLEncoder)
-    const signData = sorted.map(k => `${k}=${encodeURIComponent(params[k]).replace(/%20/g, '+')}`).join('&');
-    const secureHash = crypto.createHmac('sha512', VNPAY_HASH_SECRET).update(Buffer.from(signData, 'utf-8')).digest('hex');
-    return `${VNPAY_URL}?${signData}&vnp_SecureHash=${secureHash}`;
-};
+const buildVietQrUrl = gateway.buildVietQrUrl;
+const buildVnpayUrl = ({ amount, referenceCode, orderInfo, ipAddr }) =>
+    gateway.buildVnpayUrl({ amount, referenceCode, orderInfo, ipAddr, returnUrl: VNPAY_RETURN_URL });
 
 exports.createWalletTopup = async (req, res) => {
     try {
@@ -87,27 +50,37 @@ exports.createWalletTopup = async (req, res) => {
         let payUrl = null;
         let bank = null;
 
+        let momoRaw = null;
         if (method === 'vnpay') {
             payUrl = buildVnpayUrl({ amount, referenceCode, orderInfo, ipAddr: req.ip?.replace('::ffff:', '') || '127.0.0.1' });
+        } else if (method === 'momo') {
+            const momo = await gateway.createMomoPayment({
+                amount,
+                orderId: referenceCode,
+                orderInfo,
+                redirectUrl: MOMO_REDIRECT_URL,
+                ipnUrl: MOMO_IPN_URL,
+            });
+            if (momo.resultCode !== 0) {
+                return res.status(400).json({ message: momo.message || 'MoMo từ chối yêu cầu thanh toán' });
+            }
+            payUrl = momo.payUrl || momo.deeplink || momo.shortLink || null;
+            qrCodeUrl = momo.qrCodeUrl || null;
+            momoRaw = momo;
         } else {
             qrCodeUrl = buildVietQrUrl(amount, referenceCode);
-            bank = {
-                bankCode: TECHCOMBANK_BANK_CODE,
-                bankName: 'Techcombank',
-                accountNumber: TECHCOMBANK_ACCOUNT,
-                accountName: TECHCOMBANK_ACCOUNT_NAME,
-            };
+            bank = gateway.bankInfo();
         }
 
         const topupId = await WalletTopup.create({
             user_id: userId,
             amount,
-            payment_method: method === 'vnpay' ? 'vnpay' : 'vietqr',
+            payment_method: ['vnpay', 'momo'].includes(method) ? method : 'vietqr',
             reference_code: referenceCode,
-            bank_code: method === 'vnpay' ? 'VNPAY' : TECHCOMBANK_BANK_CODE,
-            bank_account: method === 'vnpay' ? '' : TECHCOMBANK_ACCOUNT,
-            bank_name: method === 'vnpay' ? 'VNPAY' : 'Techcombank',
-            account_name: method === 'vnpay' ? 'VNPAY' : TECHCOMBANK_ACCOUNT_NAME,
+            bank_code: method === 'vnpay' ? 'VNPAY' : method === 'momo' ? 'MOMO' : TECHCOMBANK_BANK_CODE,
+            bank_account: ['vnpay', 'momo'].includes(method) ? '' : TECHCOMBANK_ACCOUNT,
+            bank_name: method === 'vnpay' ? 'VNPAY' : method === 'momo' ? 'MOMO' : 'Techcombank',
+            account_name: method === 'vnpay' ? 'VNPAY' : method === 'momo' ? 'MOMO' : TECHCOMBANK_ACCOUNT_NAME,
             qr_code_url: qrCodeUrl,
         });
 
@@ -122,6 +95,7 @@ exports.createWalletTopup = async (req, res) => {
             transferContent: referenceCode,
             expiresAt,
             status: 'pending',
+            ...(momoRaw ? { raw: momoRaw } : {}),
         });
     } catch (error) {
         console.error(error);
@@ -174,16 +148,13 @@ const applyTopupMatch = async ({ topupId, bankRef, description }) => {
         }
 
         await connection.execute('UPDATE users SET wallet_balance = wallet_balance + ? WHERE user_id = ?', [topup.amount, topup.user_id]);
+        // wallet_topups itself (matched_bank_ref/matched_description/matched_at/credited_at)
+        // is the full audit trail for this match — no separate transactions row needed.
         await connection.execute(
             `UPDATE wallet_topups
              SET status = 'credited', matched_bank_ref = ?, matched_description = ?, matched_at = NOW(), credited_at = NOW()
              WHERE topup_id = ?`,
             [String(bankRef || ''), String(description || ''), topup.topup_id]
-        );
-        await connection.execute(
-            `INSERT INTO transactions (bill_id, gateway_ref_id, amount, bank_code, status)
-             VALUES (NULL, ?, ?, ?, 'success')`,
-            [String(bankRef || topup.topup_id), topup.amount, TECHCOMBANK_BANK_CODE]
         );
         await connection.commit();
         return true;
@@ -450,5 +421,44 @@ exports.vnpayIpn = async (req, res) => {
     } catch (error) {
         console.error('[vnpayIpn]', error);
         return res.json({ RspCode: '99', Message: 'Unknown error' });
+    }
+};
+
+/**
+ * POST /api/wallet-topups/topup/momo-ipn
+ * MoMo server calls this URL to confirm payment result (IPN).
+ */
+exports.momoIpn = async (req, res) => {
+    try {
+        const body = req.body || {};
+        if (!gateway.verifyMomoIpnSignature(body)) {
+            return res.status(400).json({ message: 'Invalid signature' });
+        }
+
+        const { orderId, amount, resultCode, transId } = body;
+        const topup = await WalletTopup.findByReference(orderId);
+        if (!topup || topup.payment_method !== 'momo') {
+            return res.status(404).json({ message: 'Order not found' });
+        }
+        if (Number(topup.amount) !== Number(amount)) {
+            return res.status(400).json({ message: 'Invalid amount' });
+        }
+        if (topup.status === 'credited') {
+            return res.json({ message: 'Order already confirmed' });
+        }
+
+        if (Number(resultCode) === 0) {
+            await applyTopupMatch({
+                topupId: topup.topup_id,
+                bankRef: String(transId),
+                description: `MOMO IPN ${orderId}`,
+            });
+        } else {
+            await WalletTopup.markExpired(topup.topup_id);
+        }
+        return res.json({ message: 'Confirm success' });
+    } catch (error) {
+        console.error('[momoIpn]', error);
+        return res.status(500).json({ message: 'IPN error' });
     }
 };

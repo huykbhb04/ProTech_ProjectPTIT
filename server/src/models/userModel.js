@@ -77,6 +77,17 @@ class User {
             VALUES (?, ?, ?, ?, ?, ?)
         `;
         const [result] = await db.execute(query, [userId, type, provider, account_number, account_name, is_default ? 1 : 0]);
+
+        // users.bank_name/bank_account_number/bank_account_name is the account billing
+        // (VietQR on bills, wallet payout) actually reads — keep it in sync so a bank
+        // method added here takes effect instead of silently sitting unused.
+        if (type === 'bank') {
+            await db.execute(
+                'UPDATE users SET bank_name = ?, bank_account_number = ?, bank_account_name = ? WHERE user_id = ?',
+                [provider, account_number, account_name, userId]
+            );
+        }
+
         return result.insertId;
     }
 
