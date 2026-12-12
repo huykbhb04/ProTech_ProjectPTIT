@@ -1,0 +1,22 @@
+fastapi
+uvicorn
+python-multipart
+torch
+torchvision
+pillow
+numpy
+requests
+opencv-python-headless
+paddlepaddle
+paddleocr
+easyocr
+shapely
+pyyaml
+scikit-learn
+geopy
+# ML Price Prediction (added)
+pandas
+joblib
+xgboost==3.2.0
+lightgbm==4.7.0
+tabpfn==2.2.1

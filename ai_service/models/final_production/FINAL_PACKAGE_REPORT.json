@@ -1,0 +1,48 @@
+{
+  "destination": "D:\\ProTech_ProjectPTIT-hieu\\ProTech_ProjectPTIT-hieu\\ai_service\\models\\final_production",
+  "manifest_sha256": "941c6110e06bc72e2865966e6eb7d5b27e74ff61c5df14a43e76e6dc59fadb62",
+  "promotion_record_sha256": "fbf589ad758b811ec7e312bc5e668dae75644389c75ace2ba8888e9e9e406cf8",
+  "segments": {
+    "Phòng trọ": {
+      "profile_id": "room",
+      "status": "READY",
+      "algorithm": "CatBoost",
+      "config_id": "final_raw_mae_d6",
+      "artifact": "models/final_production/room_final_raw_mae.pkl",
+      "artifact_sha256": "8d32b3055a2d907447d86142c59aa48b18cc30daf47ff9ee214dc9134af266e3",
+      "metadata": "models/final_production/room_final_raw_mae.meta.json",
+      "limitation": null
+    },
+    "Căn hộ mini": {
+      "profile_id": "mini_apartment_g1",
+      "status": "READY_WITH_TAIL_LIMITATION",
+      "algorithm": "CatBoost",
+      "config_id": "final_raw_mae_d5",
+      "artifact": "models/final_production/mini_apartment_g1_final_raw_mae.pkl",
+      "artifact_sha256": "ac2b0865f0ee561a692e6539852140da0fb7403c6ceb6cc2f4b12ef86226c89d",
+      "metadata": "models/final_production/mini_apartment_g1_final_raw_mae.meta.json",
+      "limitation": "Dữ liệu mới thiếu bedrooms/bathrooms/floor; kết quả chỉ phù hợp gợi ý tham khảo."
+    },
+    "Căn hộ chung cư": {
+      "profile_id": "apartment",
+      "status": "READY_WITH_TAIL_LIMITATION",
+      "algorithm": "CatBoost",
+      "config_id": "final_raw_mae_d5",
+      "artifact": "models/final_production/apartment_final_raw_mae.pkl",
+      "artifact_sha256": "84d7f12a3588e001aa018fb217a9671e20d9b74d997db95f3885b4215781afdd",
+      "metadata": "models/final_production/apartment_final_raw_mae.meta.json",
+      "limitation": "CatBoost chưa vượt Ridge control; phân khúc cao cấp và thông tin dự án còn hạn chế."
+    },
+    "Nhà nguyên căn": {
+      "profile_id": "house",
+      "status": "READY_WITH_TAIL_LIMITATION",
+      "algorithm": "CatBoost",
+      "config_id": "final_raw_mae_d5",
+      "artifact": "models/final_production/house_final_raw_mae.pkl",
+      "artifact_sha256": "68740f24a60b42716df76bf679e680465cbb5d16ada6891f6929d2feeca5c222",
+      "metadata": "models/final_production/house_final_raw_mae.meta.json",
+      "limitation": "Thiếu diện tích đất, mặt tiền, độ rộng ngõ và tình trạng sửa chữa; sai số còn cao."
+    }
+  },
+  "rollback_preserved": true
+}

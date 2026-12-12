@@ -1,0 +1,18 @@
+{
+  "status": "COMPLETED",
+  "dataset": "data/processed/clean_dataset_v6_trusted.csv",
+  "dataset_sha256": "dab50488d8ecee71278c2bc045b833a7b07e06f8dbb7463bf0dc54b1a9146903",
+  "contract_version": "v6_foundation_3",
+  "builder_version": "v6_builder_v3_1",
+  "split_manifest": "ml/reports/v6_phase2/run_20261127_03/V6_PHASE2_SPLIT_MANIFEST.json",
+  "selection_source": "ml/reports/v6_phase2/run_20261127_03/V6_PHASE2_MODEL_SELECTION.json",
+  "seeds": [
+    42,
+    2025,
+    2026,
+    7777,
+    20261126
+  ],
+  "group_kfold_splits": 3,
+  "final_holdout_used": false
+}

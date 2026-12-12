@@ -1,0 +1,81 @@
+{
+  "dataset_sha256": "dab50488d8ecee71278c2bc045b833a7b07e06f8dbb7463bf0dc54b1a9146903",
+  "dataset_unchanged": true,
+  "base_contract_version": "v6_foundation_3",
+  "proposal_contract_version": "v6_foundation_4_cleanup_proposal",
+  "final_holdout_used": false,
+  "segments": {
+    "room": {
+      "before_count": 31,
+      "after_count": 28,
+      "dropped_features": [
+        "bedrooms",
+        "bathrooms",
+        "area_per_bedroom"
+      ],
+      "has_private_bathroom_kept": true,
+      "bedrooms_present": false,
+      "bathrooms_present": false,
+      "area_per_bedroom_present": false,
+      "old_fingerprint": "8219de73491fac8c9e9154d54e6777d50d3645387f2c5200e8b8fda0db5db9dc",
+      "new_fingerprint": "e9758afbfd2f2ce124ef4f89dc5c504b778287405bf38ffda949a32b4aa9ebcb",
+      "order_preserved": true,
+      "train_infer_schema_match": true,
+      "catboost_smoke_pass": true,
+      "ridge_smoke_pass": null,
+      "sample_pred_mean_vnd": 3385794.96
+    },
+    "mini_apartment_g1": {
+      "before_count": 31,
+      "after_count": 28,
+      "dropped_features": [
+        "bedrooms",
+        "bathrooms",
+        "area_per_bedroom"
+      ],
+      "has_private_bathroom_kept": true,
+      "bedrooms_present": false,
+      "bathrooms_present": false,
+      "area_per_bedroom_present": false,
+      "old_fingerprint": "690d148afaf29d2849173581f45ad7b12c0bc608d9c401ba6aebfc53f88249ff",
+      "new_fingerprint": "faf5aa38bc9c74d2caec303d297e6ce30e4e3a560d56a3f659fee76283f74c11",
+      "order_preserved": true,
+      "train_infer_schema_match": true,
+      "catboost_smoke_pass": true,
+      "ridge_smoke_pass": null,
+      "sample_pred_mean_vnd": 4601205.46
+    },
+    "apartment": {
+      "before_count": 30,
+      "after_count": 30,
+      "dropped_features": [],
+      "has_private_bathroom_kept": true,
+      "bedrooms_present": true,
+      "bathrooms_present": true,
+      "area_per_bedroom_present": true,
+      "old_fingerprint": "f2f84262d98dfcc6e9eb620649bd38bf4ed77b7c943e2a4f949139339664ea5b",
+      "new_fingerprint": "f9527e6a2048b0a0be01e4c71756d192f19838acfc55483d4eccd2349266116f",
+      "order_preserved": true,
+      "train_infer_schema_match": true,
+      "catboost_smoke_pass": true,
+      "ridge_smoke_pass": true,
+      "sample_pred_mean_vnd": 8991462.27
+    },
+    "house": {
+      "before_count": 30,
+      "after_count": 30,
+      "dropped_features": [],
+      "has_private_bathroom_kept": true,
+      "bedrooms_present": true,
+      "bathrooms_present": true,
+      "area_per_bedroom_present": true,
+      "old_fingerprint": "c8a6997aeec1fbab34395e24829d7c4162472c1aa0eff9a77183e332204a0a83",
+      "new_fingerprint": "ee460201244a0f2b847bd7cb9d9fdf5930a7762d9b497d93f6e07ba9c662c505",
+      "order_preserved": true,
+      "train_infer_schema_match": true,
+      "catboost_smoke_pass": true,
+      "ridge_smoke_pass": null,
+      "sample_pred_mean_vnd": 8416180.58
+    }
+  }
+}

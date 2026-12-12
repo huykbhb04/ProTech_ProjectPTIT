@@ -1,0 +1,47 @@
+/* Supports RoommateAreaPicker.jsx (map) and GooglePlaceSearch.jsx (place autocomplete). */
+/* The rest of the page is styled with Tailwind utility classes directly in RoommateMatching.jsx. */
+
+.rm-map{height:300px;overflow:hidden;border-radius:14px;position:relative;border:1px solid #e3e5ed;background:#f0f1f6}
+.rm-map>div{height:100%}
+.rm-map-caption{display:flex;align-items:flex-start;gap:8px;padding:10px 12px;border-radius:9px;background:#eaf1fe;color:#1d4ed8;font-size:12px;margin-top:12px;overflow-wrap:anywhere}
+.rm-map-caption svg{flex-shrink:0}
+.rm-map-search{display:flex;gap:8px;margin-bottom:12px}
+.rm-map-search input{border:1px solid #dce0ec;border-radius:10px;padding:11px 12px;background:#fcfcff;color:#26324a;min-width:0;width:100%;font-size:14px;font-weight:500;outline:none;min-height:44px}
+.rm-map-search input:focus-visible{outline:3px solid #93b4fb;outline-offset:3px}
+.rm-map-search button{padding:8px 12px;border-radius:10px;background:#eaf1fe;color:#2563eb}
+.rm-map-status{font-size:12px;color:#777e91;line-height:1.5;margin-bottom:10px}
+.rm-map-search-wrap{position:relative;z-index:1001}
+.rm-map-suggestions{position:absolute;left:0;right:0;top:100%;margin-top:-6px;background:#fff;border:1px solid #dce0ec;border-radius:12px;box-shadow:0 12px 28px rgba(15,23,42,.12);max-height:260px;overflow-y:auto;padding:4px;list-style:none;z-index:1002}
+.rm-map-suggestions li+li{border-top:1px solid #f1f3f9}
+.rm-map-suggestions button{width:100%;display:flex;align-items:flex-start;gap:8px;text-align:left;padding:9px 10px;border-radius:8px;background:transparent;color:#191b23;transition:background .15s}
+.rm-map-suggestions button:hover{background:#eef4ff}
+.rm-map-suggestions button svg{flex-shrink:0;margin-top:2px;color:#2563eb}
+.rm-map-suggestions button span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.rm-map-suggestions button strong{font-size:13px;font-weight:600;color:#191b23}
+.rm-map-suggestions button small{font-size:11.5px;color:#64748b;line-height:1.35;overflow-wrap:anywhere}
+@media(min-width:1100px){.rm-map{height:325px}}
+@media(max-width:900px){.rm-map{height:340px}}
+@media(max-width:540px){.rm-map{height:280px}}
+
+.rm-google-search{margin-bottom:12px;position:relative;z-index:2}
+.rm-google-search-feedback{font-size:11px;color:#777e91;line-height:1.5;margin-top:7px}
+.rm-google-search-retry{margin-top:7px;border:1px solid #dbe4fb;border-radius:8px;padding:6px 10px;color:#1d4ed8;font-size:12px;background:#eaf1fe}
+
+.rm-place-box{position:relative;background:#fff;border:1px solid #dce0ec;border-radius:14px}
+.rm-place-box:focus-within{border-color:#93b4fb;box-shadow:0 0 0 3px #2563eb0b}
+.rm-place-box-open{border-radius:14px 14px 0 0}
+.rm-place-input-row{display:flex;align-items:center;min-height:52px;padding:0 8px 0 3px;gap:3px}
+.rm-place-input-row input{border:0;background:transparent;box-shadow:none;outline:none;min-height:50px;flex:1;font-size:14px;padding:12px;min-width:0}
+.rm-place-input-row input:focus-visible{outline:none}
+.rm-place-input-row button{display:grid;place-items:center;flex-shrink:0;width:34px;height:36px;border-radius:8px;color:#2563eb}
+.rm-place-input-row button:hover{background:#eaf1fe}
+.rm-place-input-row .rm-place-clear{color:#8b8e9b;width:28px}
+.rm-place-dropdown{position:absolute;left:-1px;right:-1px;top:100%;z-index:30;background:#fff;border:1px solid #dce0ec;border-top:1px solid #ececf3;border-radius:0 0 14px 14px;box-shadow:0 14px 24px #1b184d20;overflow:hidden;padding:6px 0}
+.rm-place-option{display:flex;width:100%;align-items:center;gap:14px;padding:12px 16px;text-align:left;background:#fff;color:#26324a}
+.rm-place-option:hover,.rm-place-option[aria-selected=true]{background:#eaf1fe}
+.rm-place-option>svg{flex-shrink:0;color:#7e7e89}
+.rm-place-option>span{display:flex;flex-direction:column;gap:3px;min-width:0}
+.rm-place-name{font-size:13px;line-height:1.55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:400}
+.rm-place-name strong{font-weight:750}
+.rm-place-address{font-size:11px;line-height:1.5;color:#808597;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rm-place-empty{font-size:12px;color:#737686;padding:16px;line-height:1.6}
