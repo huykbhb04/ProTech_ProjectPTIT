@@ -22,9 +22,42 @@ class Chat {
         return rows.length > 0;
     }
 
+    static async isGuest(userId) {
+        const [rows] = await db.execute("SELECT 1 FROM users WHERE user_id = ? AND role = 'guest' LIMIT 1", [userId]);
+        return rows.length > 0;
+    }
+
+    static async isLandlord(userId) {
+        const [rows] = await db.execute("SELECT 1 FROM users WHERE user_id = ? AND role = 'landlord' LIMIT 1", [userId]);
+        return rows.length > 0;
+    }
+
+    // A renter (tenant or guest still searching) may contact the landlord of any
+    // room that landlord owns, and vice versa — this covers contact both before
+    // and after booking (room page, booking list, contract), without requiring a
+    // prior booking.
+    static async canContactAboutRoom(tenantId, landlordId, roomId) {
+        const [rows] = await db.execute(`
+            SELECT 1
+            FROM rooms r
+            JOIN buildings b ON r.building_id = b.building_id
+            JOIN users t ON t.user_id = ? AND t.role IN ('tenant', 'guest')
+            JOIN users l ON l.user_id = ? AND l.role = 'landlord'
+            WHERE r.room_id = ? AND b.landlord_id = l.user_id
+            LIMIT 1`, [tenantId, landlordId, roomId]);
+        return rows.length > 0;
+    }
+
     static async areTenants(userIds) {
         if (!Array.isArray(userIds) || userIds.length !== 2 || userIds[0] === userIds[1]) return false;
         const [rows] = await db.execute("SELECT user_id FROM users WHERE user_id IN (?, ?) AND role = 'tenant'", userIds);
+        return new Set(rows.map(row => Number(row.user_id))).size === 2;
+    }
+
+    // Roommate matching pairs up guests who are still searching for a room.
+    static async areGuests(userIds) {
+        if (!Array.isArray(userIds) || userIds.length !== 2 || userIds[0] === userIds[1]) return false;
+        const [rows] = await db.execute("SELECT user_id FROM users WHERE user_id IN (?, ?) AND role = 'guest'", userIds);
         return new Set(rows.map(row => Number(row.user_id))).size === 2;
     }
 
@@ -45,20 +78,25 @@ class Chat {
         return Boolean(mine && candidate && mine.status === 'active' && candidate.status === 'active' && scoreProfiles(mine, candidate));
     }
 
-    static async getOrCreateDirect(userA, userB) {
+    static async getOrCreateDirect(userA, userB, roomId = null) {
         const [a, b] = normalizePair(userA, userB);
         const [existing] = await db.execute(
-            "SELECT conversation_id FROM conversations WHERE kind = 'direct' AND match_user_a_id = ? AND match_user_b_id = ? LIMIT 1",
+            "SELECT conversation_id, room_id FROM conversations WHERE kind = 'direct' AND match_user_a_id = ? AND match_user_b_id = ? LIMIT 1",
             [a, b]
         );
-        if (existing[0]) return existing[0].conversation_id;
+        if (existing[0]) {
+            if (roomId && !existing[0].room_id) {
+                await db.execute('UPDATE conversations SET room_id = ? WHERE conversation_id = ?', [roomId, existing[0].conversation_id]);
+            }
+            return existing[0].conversation_id;
+        }
 
         const connection = await db.getConnection();
         try {
             await connection.beginTransaction();
             const [conversation] = await connection.execute(
-                "INSERT INTO conversations (kind, match_user_a_id, match_user_b_id, ai_user_id) VALUES ('direct', ?, ?, NULL)",
-                [a, b]
+                "INSERT INTO conversations (kind, match_user_a_id, match_user_b_id, ai_user_id, room_id) VALUES ('direct', ?, ?, NULL, ?)",
+                [a, b, roomId]
             );
             await connection.execute(
                 'INSERT INTO conversation_members (conversation_id, user_id) VALUES (?, ?), (?, ?)',
@@ -146,25 +184,50 @@ class Chat {
         const [rows] = await db.execute(`
             SELECT c.conversation_id, c.kind, c.last_message_preview, c.last_message_at, c.updated_at,
                    other.user_id AS other_user_id, other.full_name AS other_name, other.avatar_url AS other_avatar,
-                   (SELECT COUNT(*) FROM messages unread WHERE unread.conversation_id = c.conversation_id AND unread.message_id > COALESCE(mine.last_read_message_id, 0) AND (unread.sender_id IS NULL OR unread.sender_id <> ?)) AS unread_count
+                   (SELECT COUNT(*) FROM messages unread WHERE unread.conversation_id = c.conversation_id AND unread.message_id > COALESCE(mine.last_read_message_id, 0) AND (unread.sender_id IS NULL OR unread.sender_id <> ?)) AS unread_count,
+                   r.room_id, r.room_number, r.base_price, r.area AS room_area, r.images AS room_images, r.status AS room_status,
+                   b.name AS building_name, b.building_id,
+                   EXISTS(
+                       SELECT 1 FROM bookings bk
+                       JOIN rooms br ON br.room_id = bk.room_id
+                       JOIN buildings bb ON bb.building_id = br.building_id
+                       WHERE bk.tenant_id = other.user_id AND bb.landlord_id = ?
+                         AND bk.status IN ('pending', 'confirmed')
+                   ) AS has_active_viewing
             FROM conversations c
             JOIN conversation_members mine ON mine.conversation_id = c.conversation_id AND mine.user_id = ?
             LEFT JOIN conversation_members other_member ON other_member.conversation_id = c.conversation_id AND other_member.user_id <> ?
             LEFT JOIN users other ON other.user_id = other_member.user_id
-            ORDER BY COALESCE(c.last_message_at, c.updated_at) DESC`, [userId, userId, userId]);
-        return rows;
+            LEFT JOIN rooms r ON r.room_id = c.room_id
+            LEFT JOIN buildings b ON b.building_id = r.building_id
+            ORDER BY COALESCE(c.last_message_at, c.updated_at) DESC`, [userId, userId, userId, userId]);
+        return rows.map(row => {
+            let roomImages = [];
+            if (row.room_images) {
+                try { roomImages = JSON.parse(row.room_images); } catch { roomImages = []; }
+            }
+            return {
+                ...row,
+                has_active_viewing: Boolean(row.has_active_viewing),
+                room_images: roomImages,
+            };
+        });
     }
 
     static async listMessages(conversationId, userId, before = null, limit = 50) {
-        const params = [userId, conversationId];
+        const params = [userId, userId, conversationId];
         const cursor = before === null ? '' : ' AND m.message_id < ?';
         if (before !== null) params.push(before);
         params.push(limit);
         const [rows] = await db.execute(`
-            SELECT m.message_id, m.conversation_id, m.sender_id, m.kind, m.body, m.client_message_id, m.reply_to_message_id, m.created_at,
-                   u.full_name AS sender_name, u.avatar_url AS sender_avatar
+            SELECT m.message_id, m.conversation_id, m.sender_id, m.kind, m.body,
+                   m.attachment_url, m.attachment_name, m.attachment_size, m.attachment_mime,
+                   m.client_message_id, m.reply_to_message_id, m.created_at,
+                   u.full_name AS sender_name, u.avatar_url AS sender_avatar,
+                   other_member.last_read_message_id AS other_last_read_message_id
             FROM messages m
             JOIN conversation_members cm ON cm.conversation_id = m.conversation_id AND cm.user_id = ?
+            LEFT JOIN conversation_members other_member ON other_member.conversation_id = m.conversation_id AND other_member.user_id <> ?
             LEFT JOIN users u ON u.user_id = m.sender_id
             WHERE m.conversation_id = ?${cursor}
             ORDER BY m.message_id DESC LIMIT ?`, params);
@@ -173,7 +236,9 @@ class Chat {
 
     static async getMessageById(messageId) {
         const [rows] = await db.execute(`
-            SELECT m.message_id, m.conversation_id, m.sender_id, m.kind, m.body, m.client_message_id, m.reply_to_message_id, m.created_at,
+            SELECT m.message_id, m.conversation_id, m.sender_id, m.kind, m.body,
+                   m.attachment_url, m.attachment_name, m.attachment_size, m.attachment_mime,
+                   m.client_message_id, m.reply_to_message_id, m.created_at,
                    u.full_name AS sender_name, u.avatar_url AS sender_avatar
             FROM messages m
             LEFT JOIN users u ON u.user_id = m.sender_id
@@ -183,7 +248,9 @@ class Chat {
 
     static async getMessageByClientId(conversationId, senderId, clientMessageId) {
         const [rows] = await db.execute(`
-            SELECT m.message_id, m.conversation_id, m.sender_id, m.kind, m.body, m.client_message_id, m.reply_to_message_id, m.created_at,
+            SELECT m.message_id, m.conversation_id, m.sender_id, m.kind, m.body,
+                   m.attachment_url, m.attachment_name, m.attachment_size, m.attachment_mime,
+                   m.client_message_id, m.reply_to_message_id, m.created_at,
                    u.full_name AS sender_name, u.avatar_url AS sender_avatar
             FROM messages m
             LEFT JOIN users u ON u.user_id = m.sender_id
@@ -192,7 +259,7 @@ class Chat {
         return rows[0] || null;
     }
 
-    static async createMessage(conversationId, senderId, body, kind = 'text', clientMessageId = null) {
+    static async createMessage(conversationId, senderId, body, kind = 'text', clientMessageId = null, attachment = null) {
         const connection = await db.getConnection();
         try {
             await connection.beginTransaction();
@@ -216,8 +283,13 @@ class Chat {
             let result;
             try {
                 [result] = await connection.execute(
-                    'INSERT INTO messages (conversation_id, sender_id, kind, body, client_message_id) VALUES (?, ?, ?, ?, ?)',
-                    [conversationId, senderId, kind, body, clientMessageId]
+                    `INSERT INTO messages (conversation_id, sender_id, kind, body, attachment_url, attachment_name, attachment_size, attachment_mime, client_message_id)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                    [
+                        conversationId, senderId, kind, body,
+                        attachment?.url || null, attachment?.name || null, attachment?.size || null, attachment?.mime || null,
+                        clientMessageId,
+                    ]
                 );
             } catch (error) {
                 if (error.code === 'ER_DUP_ENTRY' && clientMessageId) {
@@ -228,9 +300,10 @@ class Chat {
                 throw error;
             }
 
+            const preview = kind === 'image' ? '📷 Hình ảnh' : kind === 'file' ? `📎 ${body}` : body;
             await connection.execute(
                 'UPDATE conversations SET last_message_preview = ?, last_message_at = NOW() WHERE conversation_id = ?',
-                [body.slice(0, 255), conversationId]
+                [preview.slice(0, 255), conversationId]
             );
             await connection.commit();
             return { message: await this.getMessageById(result.insertId), created: true };

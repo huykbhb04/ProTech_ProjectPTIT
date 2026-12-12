@@ -15,6 +15,9 @@ import {
 import billService from '../../services/billService';
 import { toast } from 'react-hot-toast';
 
+const needsMeterReadings = (bill) =>
+    ['pending', 'overdue'].includes(bill.status) && (bill.electric_reading == null || bill.water_reading == null);
+
 const TenantBillDetail = () => {
     const { id } = useParams();
     const navigate = useNavigate();
@@ -44,7 +47,7 @@ const TenantBillDetail = () => {
                 water_reading: data.water_reading || 0,
                 proof_preview: data.proof_image || null
             }));
-            if (data.status === 'pending_tenant') setStep(1);
+            if (needsMeterReadings(data)) setStep(1);
             else setStep(3);
         } catch (err) {
             setError(err.message);
@@ -125,17 +128,18 @@ const TenantBillDetail = () => {
 
     const getStatusBadge = (status) => {
         if (status === 'paid') return 'badge-success';
-        if (status === 'pending_payment') return 'badge-warning';
-        if (status === 'pending_tenant' || status === 'pending_active') return 'badge-info';
+        if (status === 'confirmed') return 'badge-warning';
+        if (status === 'pending_approval') return 'badge-info';
+        if (status === 'overdue') return 'badge-danger';
         return 'badge-muted';
     };
 
     const getStatusLabel = (status) => {
         if (status === 'paid') return 'Đã Thanh Toán';
-        if (status === 'pending_payment') return 'Chờ Thanh Toán';
-        if (status === 'pending_tenant') return 'Cần Chốt Số';
-        if (status === 'pending_active') return 'Chờ Xác Nhận';
-        return 'Chưa Chốt';
+        if (status === 'confirmed') return 'Chờ Thanh Toán';
+        if (status === 'pending_approval') return 'Chờ Xác Nhận';
+        if (status === 'overdue') return 'Quá Hạn';
+        return 'Cần Chốt Số';
     };
 
     return (
@@ -155,8 +159,8 @@ const TenantBillDetail = () => {
                 <span className={`badge ${getStatusBadge(bill.status)}`}>{getStatusLabel(bill.status)}</span>
             </div>
 
-            {/* ── 3-Step: Chốt số (chỉ hiện khi pending_tenant) ── */}
-            {bill.status === 'pending_tenant' && (
+            {/* ── 3-Step: Chốt số (chỉ hiện khi chưa có đủ chỉ số điện/nước) ── */}
+            {needsMeterReadings(bill) && (
                 <div className="card-base p-8 relative overflow-hidden">
                     <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-500/5 rounded-bl-[100px]" />
 
@@ -306,7 +310,7 @@ const TenantBillDetail = () => {
 
                 {/* Right: Payment sidebar */}
                 <div className="lg:col-span-4 space-y-4">
-                    {bill.status === 'pending_payment' && (
+                    {(bill.status === 'confirmed' || (bill.status === 'overdue' && !needsMeterReadings(bill))) && (
                         <div className="card-base p-8 space-y-6">
                             <div className="text-center">
                                 <p className="section-label mb-3">Quét mã thanh toán</p>

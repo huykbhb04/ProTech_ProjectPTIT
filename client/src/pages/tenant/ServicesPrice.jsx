@@ -17,6 +17,8 @@ import {
 import api from '../../services/api';
 import { logout, reset } from '../../features/auth/authSlice';
 import { fetchSavedIds } from '../../features/savedListings/savedListingsSlice';
+import { getRoleBasePath } from '../../utils/rolePaths';
+import Footer from '../../components/layout/Footer';
 
 const defaultHeroImage = 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?q=80&w=2670&auto=format&fit=crop';
 
@@ -29,6 +31,7 @@ const ServicesPrice = () => {
   const dispatch = useDispatch();
   const { user } = useSelector(state => state.auth);
   const { savedIds } = useSelector(state => state.savedListings);
+  const basePath = getRoleBasePath(user?.role);
 
   const [includeVat, setIncludeVat] = useState(false);
   const [categories, setCategories] = useState([]);
@@ -153,22 +156,22 @@ const ServicesPrice = () => {
           </div>
 
           <div className="flex items-center gap-2 md:gap-3">
+            {(!user || user.role === 'guest') && (
+              <Link to={`${basePath}/saved`} className="hidden sm:flex items-center gap-2 rounded-[8px] border border-[#e2e8f0] px-4 py-2 text-[14px] font-medium text-[#191b23] transition-colors hover:border-indigo-600 hover:text-indigo-600">
+                <Heart size={16} className="text-[#ba1a1a]" />
+                Tin đã lưu
+                {savedIds.length > 0 && <span className="ml-1 rounded-full bg-[#ba1a1a] px-2 py-0.5 text-[11px] font-bold text-white">{savedIds.length}</span>}
+              </Link>
+            )}
             {(!user || user.role === 'tenant' || user.role === 'guest') && (
-              <>
-                <Link to="/tenant/saved" className="hidden sm:flex items-center gap-2 rounded-[8px] border border-[#e2e8f0] px-4 py-2 text-[14px] font-medium text-[#191b23] transition-colors hover:border-indigo-600 hover:text-indigo-600">
-                  <Heart size={16} className="text-[#ba1a1a]" />
-                  Tin đã lưu
-                  {savedIds.length > 0 && <span className="ml-1 rounded-full bg-[#ba1a1a] px-2 py-0.5 text-[11px] font-bold text-white">{savedIds.length}</span>}
-                </Link>
-                <Link to="/tenant/bookings" className="hidden sm:flex items-center gap-2 rounded-[8px] border border-[#e2e8f0] px-4 py-2 text-[14px] font-medium text-[#191b23] transition-colors hover:border-indigo-600 hover:text-indigo-600">
-                  <Calendar size={16} className="text-[#737686]" />
-                  Lịch hẹn
-                </Link>
-              </>
+              <Link to={`${basePath}/bookings`} className="hidden sm:flex items-center gap-2 rounded-[8px] border border-[#e2e8f0] px-4 py-2 text-[14px] font-medium text-[#191b23] transition-colors hover:border-indigo-600 hover:text-indigo-600">
+                <Calendar size={16} className="text-[#737686]" />
+                Lịch hẹn
+              </Link>
             )}
             {user ? (
               <>
-                <Link to={`/${user.role === 'guest' ? 'tenant' : user.role}/profile`} className="flex items-center gap-2 rounded-[8px] border border-[#e2e8f0] px-3 py-2 text-[14px] font-medium text-[#191b23] hover:border-indigo-600 hover:text-indigo-600">
+                <Link to={`/${user.role === 'landlord' || user.role === 'admin' ? user.role : basePath.slice(1)}/profile`} className="flex items-center gap-2 rounded-[8px] border border-[#e2e8f0] px-3 py-2 text-[14px] font-medium text-[#191b23] hover:border-indigo-600 hover:text-indigo-600">
                   <User size={16} />
                   <span className="hidden md:inline">{user.full_name || user.fullName || 'Tài khoản'}</span>
                 </Link>
@@ -193,11 +196,11 @@ const ServicesPrice = () => {
               { id: '8', name: 'Căn hộ mini' },
               { id: '5', name: 'Ở ghép' },
               { id: 'roommates', name: 'Tìm bạn cùng phòng' }
-            ].filter(cat => cat.id !== 'roommates' || user?.role === 'tenant').map(cat => (
+            ].map(cat => (
               <button
                 key={cat.id}
                 type="button"
-                onClick={() => navigate(cat.id === 'roommates' ? '/tenant/roommates' : `/tenant/discover?category=${cat.id}`)}
+                onClick={() => navigate(cat.id === 'roommates' ? `${basePath}/roommates` : `/guest/discover?category=${cat.id}`)}
                 className="pb-1 transition-all border-b-2 whitespace-nowrap text-[13px] border-transparent text-[#515d81] hover:text-indigo-600 hover:border-indigo-600/30 font-semibold"
               >
                 {cat.name}
@@ -464,29 +467,7 @@ const ServicesPrice = () => {
       </main>
 
       {/* Footer */}
-      <footer id="footer" className="bg-[#0c1a3a] py-12 text-white mt-16">
-        <div className="mx-auto grid max-w-[1280px] gap-10 px-4 md:grid-cols-4 md:px-8">
-          <div className="md:col-span-2">
-            <div className="mb-4 text-[24px] font-semibold tracking-tight">PropTech</div>
-            <p className="max-w-md text-[14px] leading-6 text-[#c7d3fd]">Hệ sinh thái công nghệ bất động sản giúp việc tìm kiếm và quản lý không gian sống trở nên dễ dàng hơn.</p>
-          </div>
-          <div>
-            <h4 className="mb-4 text-[14px] font-semibold uppercase tracking-[0.16em] text-[#dae2ff]">Khám phá</h4>
-            <ul className="space-y-3 text-[14px] text-[#c7d3fd]">
-              <li><Link className="transition-colors hover:text-white" to="/tenant/discover">Danh sách phòng</Link></li>
-              <li><Link className="transition-colors hover:text-white" to="/services-price">Bảng giá dịch vụ</Link></li>
-            </ul>
-          </div>
-          <div>
-            <h4 className="mb-4 text-[14px] font-semibold uppercase tracking-[0.16em] text-[#dae2ff]">Liên hệ</h4>
-            <ul className="space-y-3 text-[14px] text-[#c7d3fd]">
-              <li>info@proptech.com</li>
-              <li>1900 6789</li>
-            </ul>
-          </div>
-        </div>
-        <div className="mx-auto mt-10 max-w-[1280px] border-t border-white/10 px-4 pt-6 text-center text-[12px] text-[#c7d3fd] md:px-8">© 2024 PropTech. All rights reserved.</div>
-      </footer>
+      <Footer />
     </div>
   );
 };

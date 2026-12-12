@@ -46,8 +46,17 @@ const LandlordContractDetail = () => {
     const fetchContract = async () => {
         try {
             const data = await contractService.getContractDetail(id);
+            // contract_content is stored as a longtext JSON blob, so the API
+            // always returns it as a raw string here — parse it once so the
+            // rest of this page can read contract.contract_content.sections
+            // directly, same shape the tenant-facing signing page expects.
+            let parsedContent = data.contract_content;
+            if (typeof parsedContent === 'string') {
+                try { parsedContent = JSON.parse(parsedContent); } catch { parsedContent = {}; }
+            }
+            data.contract_content = parsedContent || {};
             setContract(data);
-            setTerms(data.contract_content?.sections || data.contract_content?.terms || []);
+            setTerms(data.contract_content.sections || data.contract_content.terms || []);
 
             if (data.landlord_cccd_front_url) setLandlordFrontPreview(data.landlord_cccd_front_url);
             if (data.landlord_cccd_back_url) setLandlordBackPreview(data.landlord_cccd_back_url);
@@ -183,7 +192,7 @@ const LandlordContractDetail = () => {
     const isDraft = contract.status === 'draft';
     const isSignedByTenant = contract.status === 'signed_by_tenant';
     const isActive = contract.status === 'active';
-    const hasHandoverInfo = contract.handover_electricity_index && contract.handover_water_index;
+    const hasHandoverInfo = contract.handover_electricity_index != null && contract.handover_water_index != null;
     // CCCD is optional - only require handover info + checkbox acceptance
     const canSign = isSignedByTenant && hasHandoverInfo && acceptedTerms;
 
@@ -336,7 +345,7 @@ const LandlordContractDetail = () => {
                                         <button
                                             onClick={() => {
                                                 setIsEditingTerms(false);
-                                                setTerms(contract.contract_content?.terms || []);
+                                                setTerms(contract.contract_content?.sections || contract.contract_content?.terms || []);
                                             }}
                                             className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300"
                                         >

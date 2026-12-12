@@ -2,12 +2,16 @@ const db = require('../config/database');
 
 class Booking {
     static async create(bookingData) {
-        const { roomId, tenantId, bookingDate, bookingTime, type = 'viewing', depositAmount = 0, commissionRate = 0, commissionAmount = 0 } = bookingData;
+        const {
+            roomId, tenantId, bookingDate, bookingTime, type = 'viewing',
+            depositAmount = 0, commissionRate = 0, commissionAmount = 0,
+            leadPersonName = null, leadPersonPhone = null, tenantNote = null
+        } = bookingData;
         const query = `
-            INSERT INTO bookings (room_id, tenant_id, type, deposit_amount, commission_rate, commission_amount, booking_date, booking_time, status)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+            INSERT INTO bookings (room_id, tenant_id, type, deposit_amount, commission_rate, commission_amount, booking_date, booking_time, lead_person_name, lead_person_phone, tenant_note, status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
         `;
-        const [result] = await db.execute(query, [roomId, tenantId, type, depositAmount, commissionRate, commissionAmount, bookingDate, bookingTime]);
+        const [result] = await db.execute(query, [roomId, tenantId, type, depositAmount, commissionRate, commissionAmount, bookingDate, bookingTime, leadPersonName, leadPersonPhone, tenantNote]);
         return result.insertId;
     }
 
@@ -40,11 +44,13 @@ class Booking {
 
     static async getByLandlord(landlordId) {
         const query = `
-            SELECT b.*, r.room_number, bl.name as building_name, bl.address_full as location_detail, u.full_name as tenant_name, u.phone_number as tenant_phone
+            SELECT b.*, r.room_number, bl.name as building_name, bl.address_full as location_detail, u.full_name as tenant_name, u.phone_number as tenant_phone,
+                   c.contract_id, c.status as contract_status
             FROM bookings b
             JOIN rooms r ON b.room_id = r.room_id
             JOIN buildings bl ON r.building_id = bl.building_id
             JOIN users u ON b.tenant_id = u.user_id
+            LEFT JOIN contracts c ON c.booking_id = b.booking_id
             WHERE bl.landlord_id = ?
             ORDER BY b.created_at DESC
         `;

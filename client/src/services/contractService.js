@@ -38,8 +38,8 @@ const contractService = {
         const response = await api.put(`/contracts/${contractId}/claim`, payload);
         return response.data;
     },
-    getContractDetail: async (id) => {
-        const response = await api.get(`/contracts/${id}`);
+    getContractDetail: async (id, bookingId) => {
+        const response = await api.get(`/contracts/${id}${bookingId ? `?bookingId=${bookingId}` : ''}`);
         return response.data;
     },
     tenantSign: async (id) => {
@@ -98,6 +98,18 @@ const contractService = {
     },
     getUtilityConfigs: async (contractId) => {
         const response = await api.get(`/contracts/${contractId}/utility-configs`);
+        return response.data;
+    },
+    getCurrentTenantContract: async () => {
+        const response = await api.get('/contracts/tenant/current');
+        return response.data;
+    },
+    getTenantContracts: async () => {
+        const response = await api.get('/contracts/tenant/list');
+        return response.data;
+    },
+    getContractDocument: async (contractId) => {
+        const response = await api.get(`/contracts/${contractId}/document`);
         return response.data;
     }
 };

@@ -169,6 +169,78 @@ exports.getActiveBanners = async (req, res) => {
     }
 };
 
+exports.renewBannerRequest = async (req, res) => {
+    const connection = await db.getConnection();
+    try {
+        await connection.beginTransaction();
+        const landlordId = req.user.user_id;
+        const { id } = req.params;
+        const extraDays = Number(req.body.duration_days);
+        if (!Number.isInteger(extraDays) || extraDays < 1) {
+            throw new Error('Số ngày gia hạn phải lớn hơn 0.');
+        }
+
+        const [requests] = await connection.query(
+            'SELECT * FROM banner_requests WHERE request_id = ? AND landlord_id = ? FOR UPDATE',
+            [id, landlordId]
+        );
+        const request = requests[0];
+        if (!request) throw new Error('Không tìm thấy chiến dịch.');
+        if (request.status === 'cancelled') throw new Error('Chiến dịch đã bị hủy, không thể gia hạn.');
+
+        const [services] = await connection.query(
+            'SELECT price_per_day FROM premium_services WHERE badge_type = ? AND is_active = 1',
+            [request.type]
+        );
+        if (services.length === 0) throw new Error('Dịch vụ quảng cáo này hiện không khả dụng.');
+        const feeAdd = Number(services[0].price_per_day) * extraDays;
+
+        const [users] = await connection.query(
+            'SELECT wallet_balance FROM users WHERE user_id = ? FOR UPDATE',
+            [landlordId]
+        );
+        const walletBalance = Number(users[0]?.wallet_balance || 0);
+        if (walletBalance < feeAdd) throw new Error('Số dư ví không đủ để thanh toán!');
+
+        await connection.query(
+            'UPDATE users SET wallet_balance = wallet_balance - ? WHERE user_id = ?',
+            [feeAdd, landlordId]
+        );
+
+        const stillActive = request.status === 'active' && request.end_date && new Date(request.end_date) > new Date();
+        let newEndDate = request.end_date;
+        let newStatus = request.status;
+        if (stillActive) {
+            newEndDate = new Date(request.end_date);
+            newEndDate.setDate(newEndDate.getDate() + extraDays);
+        } else {
+            // Expired or still pending: needs (re)approval before it starts counting down again.
+            newStatus = 'pending';
+            newEndDate = null;
+        }
+
+        await connection.query(
+            `UPDATE banner_requests SET duration_days = duration_days + ?, fee_paid = fee_paid + ?, status = ?, end_date = ?
+             WHERE request_id = ?`,
+            [extraDays, feeAdd, newStatus, newEndDate, id]
+        );
+
+        await connection.query(
+            `INSERT INTO listing_payments (user_id, listing_id, amount, payment_method, payment_type, status)
+             VALUES (?, ?, ?, 'wallet', 'banner_ad_renewal', 'completed')`,
+            [landlordId, request.listing_id, feeAdd]
+        );
+
+        await connection.commit();
+        res.json({ message: 'Gia hạn chiến dịch thành công.', fee_paid: feeAdd });
+    } catch (error) {
+        await connection.rollback();
+        res.status(400).json({ message: error.message });
+    } finally {
+        connection.release();
+    }
+};
+
 exports.deleteBannerRequest = async (req, res) => {
     const connection = await db.getConnection();
     try {

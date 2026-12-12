@@ -1,50 +1,37 @@
 import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
+import { toast } from 'react-hot-toast';
 import tenantService from '../../services/tenantService';
+import billService from '../../services/billService';
 import {
-    House, Zap, Droplets, Wrench, ArrowRight,
-    Wallet, Clock, MapPin, FileText, Search
+    Building2, Zap, Droplets, Wrench, ArrowRight,
+    Wallet, MapPin, FileText, Search, Calendar,
+    Users, Loader2, X
 } from 'lucide-react';
-import { Spinner, PageHeader } from '../../components/ui';
 
-/* ── Utility Reading Card ── */
-const UtilityCard = ({ icon, label, value, unit, accent, date }) => (
-    <div className="card-base p-5 hover:shadow-md transition-all duration-200 group">
-        <div className="flex items-center gap-2 mb-3">
-            <div className="w-8 h-8 flex items-center justify-center flex-shrink-0"
-                style={{ backgroundColor: `${accent}15`, color: accent }}>
-                {icon}
-            </div>
-            <span className="section-label">{label}</span>
-        </div>
-        <div className="flex items-baseline gap-1.5 mb-2">
-            <span className="text-3xl font-black text-black tracking-tighter">{value}</span>
-            <span className="text-xs font-bold text-gray-400 uppercase tracking-widest">{unit}</span>
-        </div>
-        {date && (
-            <p className="meta-text flex items-center gap-1 text-gray-400">
-                <Clock size={9} /> {new Date(date).toLocaleDateString('vi-VN')}
-            </p>
-        )}
-    </div>
-);
+const formatMoney = (value) => `${new Intl.NumberFormat('vi-VN').format(Number(value || 0))}đ`;
+const formatDate = (value) => (value ? new Date(value).toLocaleDateString('vi-VN') : '—');
 
-/* ── Quick Action ── */
-const QuickAction = ({ to, icon: Icon, label, desc, primary = false }) => {
+/* ── Quick Action Tile ── */
+const QuickAction = ({ to, onClick, icon: Icon, label, desc }) => {
     const Comp = to ? Link : 'button';
     return (
-        <Comp to={to}
-            className={`flex items-center gap-4 p-4 border transition-all duration-200 group ${primary
-                ? 'bg-black border-black text-white hover:bg-gray-900'
-                : 'card-base hover:border-gray-200 hover:shadow-sm'
-                }`}>
-            <div className={`w-10 h-10 flex items-center justify-center flex-shrink-0 transition-transform group-hover:scale-110 ${primary ? 'bg-white/10 text-white' : 'bg-gray-50 text-gray-500'}`}>
-                <Icon size={18} />
+        <Comp
+            to={to}
+            onClick={onClick}
+            type={to ? undefined : 'button'}
+            className="flex items-center gap-4 rounded-xl border bg-white p-6 text-left transition-all hover:shadow-md"
+            style={{ borderColor: '#e2e8f0' }}
+            onMouseEnter={(e) => { e.currentTarget.style.borderColor = '#2563eb'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.borderColor = '#e2e8f0'; }}
+        >
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-white" style={{ backgroundColor: '#0c1a3a' }}>
+                {Icon && <Icon size={20} />}
             </div>
             <div>
-                <p className={`text-sm font-bold leading-none mb-0.5 ${primary ? 'text-white' : 'text-black'}`}>{label}</p>
-                {desc && <p className={`text-[10px] font-bold uppercase tracking-widest ${primary ? 'text-gray-400' : 'text-gray-400'}`}>{desc}</p>}
+                <h4 className="text-[14px] font-semibold" style={{ color: '#191b23' }}>{label}</h4>
+                <p className="text-[12px]" style={{ color: '#434655' }}>{desc}</p>
             </div>
         </Comp>
     );
@@ -52,161 +39,250 @@ const QuickAction = ({ to, icon: Icon, label, desc, primary = false }) => {
 
 /* ── Service Price Row ── */
 const ServiceRow = ({ cfg }) => (
-    <div className="flex justify-between items-center py-3 border-b border-gray-50 last:border-0">
+    <div className="flex items-center justify-between border-b py-3 last:border-0" style={{ borderColor: '#f3f3fe' }}>
         <div className="flex items-center gap-3">
-            <div className={`w-7 h-7 flex items-center justify-center text-[9px] font-black ${cfg.type === 'electricity' ? 'bg-amber-50 text-amber-700' : 'bg-cyan-50 text-cyan-700'}`}>
-                {cfg.type === 'electricity' ? 'KWH' : 'M³'}
+            <div
+                className="flex h-7 w-7 items-center justify-center rounded"
+                style={cfg.type === 'electricity' ? { backgroundColor: '#fef3c7', color: '#b45309' } : { backgroundColor: '#cffafe', color: '#0e7490' }}
+            >
+                {cfg.type === 'electricity' ? <Zap size={14} /> : <Droplets size={14} />}
             </div>
-            <span className="text-sm font-medium text-gray-700">{cfg.name}</span>
+            <div>
+                <span className="text-[14px] font-medium" style={{ color: '#191b23' }}>{cfg.name}</span>
+                <span className="ml-1 text-[12px]" style={{ color: '#737686' }}>({cfg.type === 'electricity' ? 'kWh' : 'm³'})</span>
+            </div>
         </div>
-        <span className="text-sm font-black text-black">{new Intl.NumberFormat('vi-VN').format(cfg.price)}₫</span>
+        <span className="text-[14px] font-bold" style={{ color: '#191b23' }}>{formatMoney(cfg.price)}</span>
     </div>
 );
 
+/* ── Maintenance Request Modal ── */
+const MaintenanceModal = ({ onClose, onSubmitted }) => {
+    const [issueDescription, setIssueDescription] = useState('');
+    const [loading, setLoading] = useState(false);
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        if (!issueDescription.trim()) return;
+        setLoading(true);
+        try {
+            await tenantService.createMaintenanceRequest(issueDescription.trim());
+            toast.success('Đã gửi yêu cầu sửa chữa thành công!');
+            onSubmitted();
+            onClose();
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Có lỗi xảy ra khi gửi yêu cầu.');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    return (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-[#191b23]/45 backdrop-blur-sm">
+            <div className="w-full max-w-[480px] rounded-lg border bg-white shadow-xl" style={{ borderColor: 'rgba(195,198,215,0.8)' }}>
+                <div className="flex items-start justify-between border-b px-6 pb-4 pt-5" style={{ borderColor: 'rgba(195,198,215,0.4)' }}>
+                    <h2 className="text-[20px] font-semibold" style={{ color: '#191b23' }}>Gửi yêu cầu sửa chữa</h2>
+                    <button onClick={onClose} type="button" className="rounded-lg p-1.5 hover:bg-[#f3f3fe]" style={{ color: '#434655' }} aria-label="Đóng">
+                        <X size={20} />
+                    </button>
+                </div>
+                <form onSubmit={handleSubmit} className="space-y-4 px-6 py-5">
+                    <div>
+                        <label className="mb-1.5 block text-[14px] font-semibold" style={{ color: '#191b23' }}>Mô tả sự cố</label>
+                        <textarea
+                            rows={4}
+                            required
+                            value={issueDescription}
+                            onChange={(e) => setIssueDescription(e.target.value)}
+                            placeholder="Ví dụ: Vòi nước phòng tắm bị rò rỉ, bóng đèn phòng khách bị cháy..."
+                            className="w-full resize-none rounded-lg border px-3.5 py-2 text-[14px] outline-none transition-all focus:ring-2"
+                            style={{ borderColor: '#c3c6d7', color: '#191b23' }}
+                        />
+                    </div>
+                    <div className="flex items-center justify-end gap-2.5">
+                        <button onClick={onClose} type="button" className="rounded-lg border bg-white px-4 py-2 text-[14px] font-medium" style={{ borderColor: '#c3c6d7', color: '#434655' }}>
+                            Hủy
+                        </button>
+                        <button
+                            type="submit"
+                            disabled={loading || !issueDescription.trim()}
+                            className="flex items-center gap-1.5 rounded-lg px-4 py-2 text-[14px] font-medium text-white disabled:opacity-50"
+                            style={{ backgroundColor: '#2563eb' }}
+                        >
+                            {loading && <Loader2 size={16} className="animate-spin" />}
+                            {loading ? 'Đang gửi...' : 'Gửi yêu cầu'}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    );
+};
+
 const TenantDashboard = () => {
-    const { user } = useSelector(s => s.auth);
+    const { user } = useSelector((s) => s.auth);
     const [data, setData] = useState(null);
+    const [unpaidBillCount, setUnpaidBillCount] = useState(0);
     const [loading, setLoading] = useState(true);
+    const [showMaintenanceModal, setShowMaintenanceModal] = useState(false);
+
+    const loadRoom = () => {
+        tenantService.getMyRoom()
+            .then((res) => setData(res))
+            .catch(console.error);
+    };
 
     useEffect(() => {
-        tenantService.getMyRoom()
-            .then(res => setData(res))
-            .catch(console.error)
-            .finally(() => setLoading(false));
+        Promise.all([
+            tenantService.getMyRoom(),
+            billService.getTenantBills().catch(() => [])
+        ]).then(([room, bills]) => {
+            setData(room);
+            setUnpaidBillCount(bills.filter((b) => !['paid', 'cancelled'].includes(b.status)).length);
+        }).finally(() => setLoading(false));
     }, []);
 
     if (loading) return (
-        <div className="flex items-center justify-center h-[60vh]">
-            <Spinner size="lg" />
+        <div className="flex h-[60vh] items-center justify-center">
+            <Loader2 size={28} className="animate-spin" style={{ color: '#2563eb' }} />
         </div>
     );
 
-    /* No contract */
+    /* No active contract */
     if (!data || !data.hasContract) return (
-        <div className="flex flex-col items-center justify-center min-h-[60vh] text-center p-8 max-w-md mx-auto">
-            <div className="w-20 h-20 border border-gray-100 flex items-center justify-center text-gray-300 mb-8">
-                <House size={32} />
+        <div className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center p-8 text-center">
+            <div className="mb-8 flex h-20 w-20 items-center justify-center rounded-full border" style={{ borderColor: '#c3c6d7', color: '#737686' }}>
+                <Building2 size={32} />
             </div>
-            <p className="section-label mb-3">Chưa có phòng</p>
-            <h2 className="text-2xl font-bold text-black tracking-tighter mb-4">Bạn chưa thuê phòng nào</h2>
-            <p className="body-text mb-8">Hãy khám phá các không gian sống phù hợp với bạn ngay hôm nay.</p>
-            <Link to="/tenant/discover" className="btn-primary">
-                <Search size={15} /> Tìm phòng ngay
+            <h2 className="mb-3 text-[24px] font-semibold" style={{ color: '#191b23' }}>Bạn chưa thuê phòng nào</h2>
+            <p className="mb-8 text-[14px]" style={{ color: '#434655' }}>Hãy khám phá các không gian sống phù hợp với bạn ngay hôm nay.</p>
+            <Link to="/guest/discover" className="flex items-center gap-2 rounded-lg px-6 py-3 text-[14px] font-medium text-white" style={{ backgroundColor: '#2563eb' }}>
+                <Search size={16} /> Tìm phòng ngay
             </Link>
         </div>
     );
 
+    const firstName = user?.full_name?.split(' ').pop() || 'bạn';
+
     return (
-        <div className="max-w-7xl mx-auto px-4 md:px-8 py-8 md:py-10 space-y-8 animate-fade-in-up">
+        <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 md:px-8 md:py-10">
+            {/* Welcome */}
+            <div>
+                <h1 className="text-[30px] font-semibold" style={{ color: '#191b23' }}>Xin chào, {firstName} 👋</h1>
+                <p className="text-[16px]" style={{ color: '#434655' }}>Chào mừng bạn trở lại với không gian sống của mình.</p>
+            </div>
 
-            {/* Welcome Header */}
-            <PageHeader
-                label="Tổng quan"
-                title={`Xin chào, ${user?.full_name?.split(' ').pop() || 'bạn'}`}
-            />
+            {/* Rental Hero Card */}
+            <div className="relative overflow-hidden rounded-xl p-8 text-white shadow-sm" style={{ background: 'linear-gradient(to bottom right, #2563eb, #004ac6)' }}>
+                <div className="relative z-10">
+                    <span className="mb-6 inline-flex items-center rounded-full bg-white/20 px-3 py-1 text-[12px] font-semibold">
+                        <span className="mr-2 h-2 w-2 rounded-full bg-green-400" /> ĐANG THUÊ
+                    </span>
+                    <h2 className="mb-2 text-[32px] font-bold md:text-[40px]">Phòng {data.room_number}</h2>
+                    <p className="flex max-w-md items-center gap-1.5 text-[16px] opacity-90">
+                        <MapPin size={16} className="shrink-0" /> {data.building_name} · {data.address_full}
+                    </p>
 
-            {/* ── Main Grid ── */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-
-                {/* Left — 8 cols */}
-                <div className="lg:col-span-8 space-y-6">
-
-                    {/* Room Card */}
-                    <div className="card-base p-6 md:p-8 relative overflow-hidden">
-                        <div className="flex flex-col md:flex-row justify-between items-start gap-6">
-                            <div>
-                                <div className="flex items-center gap-2 mb-4">
-                                    <span className="badge badge-info">Phòng của bạn</span>
-                                    <span className="badge badge-success">
-                                        <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full" /> Đang thuê
-                                    </span>
-                                </div>
-                                <h2 className="text-5xl font-black text-black tracking-tighter mb-2">P. {data.room_number}</h2>
-                                <p className="flex items-center gap-1.5 body-text">
-                                    <MapPin size={14} className="text-indigo-500 flex-shrink-0" />
-                                    {data.building_name} · {data.address_full}
-                                </p>
-                            </div>
-                            <div className="text-right flex-shrink-0">
-                                <p className="section-label mb-1">Giá thuê / tháng</p>
-                                <p className="text-2xl font-black text-indigo-600">
-                                    {new Intl.NumberFormat('vi-VN').format(data.contract?.monthly_price)} ₫
-                                </p>
-                            </div>
+                    <div className="mt-6 grid grid-cols-2 gap-4 border-t border-white/20 pt-5 sm:grid-cols-4">
+                        <div>
+                            <p className="mb-0.5 text-[12px] opacity-75">Tòa nhà</p>
+                            <p className="text-[14px] font-semibold">{data.building_name}</p>
                         </div>
-
-                        <div className="grid grid-cols-3 gap-4 pt-6 mt-6 border-t border-gray-100">
-                            <div>
-                                <p className="section-label mb-1">Diện tích</p>
-                                <p className="text-lg font-black text-black">{data.area} m²</p>
-                            </div>
-                            <div>
-                                <p className="section-label mb-1">Hết hạn HĐ</p>
-                                <p className="text-lg font-black text-black">{new Date(data.contract?.end_date).toLocaleDateString('vi-VN')}</p>
-                            </div>
-                            <div className="flex items-center justify-end">
-                                {data.contract?.contract_id && (
-                                    <Link to={`/tenant/my-contract/${data.contract.contract_id}`}
-                                        className="text-[11px] font-black uppercase tracking-wide text-indigo-600 hover:text-black flex items-center gap-1 transition-colors">
-                                        Hợp đồng <ArrowRight size={12} />
-                                    </Link>
-                                )}
-                            </div>
+                        <div>
+                            <p className="mb-0.5 text-[12px] opacity-75">Diện tích</p>
+                            <p className="text-[14px] font-semibold">{data.area} m²</p>
+                        </div>
+                        <div>
+                            <p className="mb-0.5 text-[12px] opacity-75">Thời hạn hợp đồng</p>
+                            <p className="text-[14px] font-semibold">{formatDate(data.contract?.start_date)} - {formatDate(data.contract?.end_date)}</p>
+                        </div>
+                        <div>
+                            <p className="mb-0.5 text-[12px] opacity-75">Tiền cọc</p>
+                            <p className="text-[14px] font-semibold">{formatMoney(data.contract?.deposit_amount)}</p>
                         </div>
                     </div>
 
-                    {/* Quick Actions */}
-                    <div>
-                        <p className="section-label mb-3">Thao tác nhanh</p>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                            <QuickAction to="/tenant/bills" icon={Wallet} label="Thanh toán & Hóa đơn" desc="Xem và thanh toán cước phí" primary />
-                            <div className="grid grid-cols-2 gap-3">
-                                <QuickAction icon={Wrench} label="Báo sự cố" desc="Gửi yêu cầu" />
-                                <QuickAction to={`/tenant/my-contract/${data.contract?.contract_id}`} icon={FileText} label="Hợp đồng" desc="Xem chi tiết" />
-                            </div>
+                    <div className="mt-10 flex flex-col items-start justify-between gap-6 md:flex-row md:items-end">
+                        <div>
+                            <p className="mb-1 text-[12px] uppercase tracking-wider opacity-80">Giá thuê hàng tháng</p>
+                            <p className="text-[30px] font-bold">
+                                {formatMoney(data.contract?.monthly_price)}<span className="text-[16px] font-normal opacity-80">/tháng</span>
+                            </p>
                         </div>
+                        {data.contract?.contract_id && (
+                            <Link
+                                to={`/tenant/my-contract/${data.contract.contract_id}`}
+                                className="flex items-center gap-2 rounded-lg bg-white px-6 py-3 text-[14px] font-medium shadow-sm transition-all hover:bg-[#dbe1ff]"
+                                style={{ color: '#2563eb' }}
+                            >
+                                <FileText size={18} /> Xem hợp đồng
+                            </Link>
+                        )}
                     </div>
-
-                    {/* Utility Readings */}
-                    <div>
-                        <p className="section-label mb-3">Chỉ số sử dụng</p>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <UtilityCard
-                                icon={<Zap size={16} />} label="Điện (số mới)"
-                                value={data.latest_electricity?.new_index || '0'} unit="kWh"
-                                accent="#f59e0b" date={data.latest_electricity?.record_date}
-                            />
-                            <UtilityCard
-                                icon={<Droplets size={16} />} label="Nước (số mới)"
-                                value={data.latest_water?.new_index || '0'} unit="m³"
-                                accent="#06b6d4" date={data.latest_water?.record_date}
-                            />
-                        </div>
-                    </div>
-                </div>
-
-                {/* Right — 4 cols */}
-                <div className="lg:col-span-4 space-y-5">
-
-                    {/* Service Prices */}
-                    {data.utility_configs?.length > 0 && (
-                        <div className="card-base p-5">
-                            <p className="section-label mb-4">Giá dịch vụ</p>
-                            {data.utility_configs.map(cfg => <ServiceRow key={cfg.config_id} cfg={cfg} />)}
-                        </div>
-                    )}
-
-                    {/* Roommate matching is available to tenants only. */}
-                    {user?.role === 'tenant' && <div className="bg-black text-white p-6 space-y-4">
-                        <p className="section-label text-gray-500">Khám phá thêm</p>
-                        <p className="text-lg font-bold text-white tracking-tight">Tìm bạn cùng phòng phù hợp?</p>
-                        <Link to="/tenant/roommates" className="btn-ghost border-white text-white hover:bg-white hover:text-black inline-flex">
-                            Tìm ngay <ArrowRight size={13} />
-                        </Link>
-                    </div>}
-
                 </div>
             </div>
+
+            {/* Quick Actions */}
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                <QuickAction
+                    to="/tenant/bills"
+                    icon={Wallet}
+                    label="Thanh toán hóa đơn"
+                    desc={unpaidBillCount > 0 ? `${unpaidBillCount} hóa đơn chưa thanh toán` : 'Không có hóa đơn mới'}
+                />
+                <QuickAction
+                    onClick={() => setShowMaintenanceModal(true)}
+                    icon={Wrench}
+                    label="Yêu cầu sửa chữa"
+                    desc={data.openMaintenanceCount > 0 ? `${data.openMaintenanceCount} yêu cầu đang xử lý` : 'Gửi yêu cầu mới'}
+                />
+                <QuickAction
+                    to="/tenant/bookings"
+                    icon={Calendar}
+                    label="Lịch hẹn/Đặt chỗ"
+                    desc="Xem lịch sắp tới"
+                />
+            </div>
+
+            {/* Service Prices */}
+            {data.utility_configs?.length > 0 && (
+                <section className="overflow-hidden rounded-xl border bg-white" style={{ borderColor: '#e2e8f0' }}>
+                    <div className="flex items-center justify-between border-b px-6 py-4" style={{ borderColor: '#e2e8f0' }}>
+                        <h3 className="text-[20px] font-semibold" style={{ color: '#191b23' }}>Biểu phí dịch vụ</h3>
+                    </div>
+                    <div className="px-6">
+                        {data.utility_configs.map((cfg) => <ServiceRow key={cfg.config_id} cfg={cfg} />)}
+                    </div>
+                </section>
+            )}
+
+            {/* Roommate CTA */}
+            <Link
+                to="/tenant/roommates"
+                className="relative flex flex-col items-center gap-8 overflow-hidden rounded-xl p-8 text-white md:flex-row"
+                style={{ backgroundColor: '#0c1a3a' }}
+            >
+                <div className="relative z-10 flex-1 space-y-3">
+                    <span className="text-[12px] font-semibold uppercase tracking-widest" style={{ color: '#b4c5ff' }}>Cộng đồng</span>
+                    <h3 className="text-[24px] font-semibold">Bạn đang tìm người ở ghép?</h3>
+                    <p className="max-w-xl text-[16px]" style={{ color: '#b9c6ef' }}>
+                        Kết nối với những người có cùng phong cách sống và sở thích trong cộng đồng PropTech để chia sẻ chi phí và niềm vui.
+                    </p>
+                    <span className="mt-4 inline-flex items-center gap-2 rounded-lg px-6 py-3 text-[14px] font-medium text-white" style={{ backgroundColor: '#2563eb' }}>
+                        Tìm bạn chung phòng ngay <ArrowRight size={16} />
+                    </span>
+                </div>
+                <div className="relative z-10 shrink-0">
+                    <Users size={64} style={{ color: '#b4c5ff' }} />
+                </div>
+            </Link>
+
+            {showMaintenanceModal && (
+                <MaintenanceModal
+                    onClose={() => setShowMaintenanceModal(false)}
+                    onSubmitted={loadRoom}
+                />
+            )}
         </div>
     );
 };

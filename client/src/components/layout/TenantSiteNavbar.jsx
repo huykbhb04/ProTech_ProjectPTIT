@@ -7,11 +7,13 @@ import { fetchSavedIds, resetSavedListings } from '../../features/savedListings/
 import api from '../../services/api';
 import chatService from '../../services/chatService';
 import chatSocket from '../../services/chatSocket';
+import { getRoleBasePath } from '../../utils/rolePaths';
 
 export default function TenantSiteNavbar({ primaryColor, children }) {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const { user } = useSelector(state => state.auth);
+  const basePath = getRoleBasePath(user?.role);
   const { savedIds } = useSelector(state => state.savedListings);
   const [themeColor, setThemeColor] = useState(null);
   const [unreadMessages, setUnreadMessages] = useState(0);
@@ -23,7 +25,7 @@ export default function TenantSiteNavbar({ primaryColor, children }) {
   }, [dispatch, user]);
 
   useEffect(() => {
-    if (user?.role !== 'tenant') return undefined;
+    if (user?.role !== 'tenant' && user?.role !== 'guest') return undefined;
     const refreshUnread = async () => {
       try {
         const conversations = await chatService.listConversations();
@@ -69,18 +71,20 @@ export default function TenantSiteNavbar({ primaryColor, children }) {
         </div>
 
         <div className="flex items-center gap-2 md:gap-3">
+          {(!user || user.role === 'guest') && (
+            <Link to={`${basePath}/saved`} className="hidden sm:flex items-center gap-2 rounded-[8px] border border-[#e2e8f0] px-4 py-2 text-[14px] font-medium text-[#191b23] transition-colors hover:border-[var(--tenant-navbar-primary)] hover:text-[var(--tenant-navbar-primary)]">
+              <Heart size={16} className="text-[#ba1a1a]" />
+              Tin đã lưu
+              {savedIds.length > 0 && <span className="ml-1 rounded-full bg-[#ba1a1a] px-2 py-0.5 text-[11px] font-bold text-white">{savedIds.length}</span>}
+            </Link>
+          )}
           {(!user || user.role === 'tenant' || user.role === 'guest') && (
             <>
-              <Link to="/tenant/saved" className="hidden sm:flex items-center gap-2 rounded-[8px] border border-[#e2e8f0] px-4 py-2 text-[14px] font-medium text-[#191b23] transition-colors hover:border-[var(--tenant-navbar-primary)] hover:text-[var(--tenant-navbar-primary)]">
-                <Heart size={16} className="text-[#ba1a1a]" />
-                Tin đã lưu
-                {savedIds.length > 0 && <span className="ml-1 rounded-full bg-[#ba1a1a] px-2 py-0.5 text-[11px] font-bold text-white">{savedIds.length}</span>}
-              </Link>
-              {user?.role === 'tenant' && <Link to="/tenant/messages" className="hidden sm:flex items-center gap-2 rounded-[8px] border border-indigo-100 bg-indigo-50 px-4 py-2 text-[14px] font-medium text-indigo-700 transition-colors hover:bg-indigo-100">
+              {(user?.role === 'tenant' || user?.role === 'guest') && <Link to={`${basePath}/messages`} className="hidden sm:flex items-center gap-2 rounded-[8px] border border-indigo-100 bg-indigo-50 px-4 py-2 text-[14px] font-medium text-indigo-700 transition-colors hover:bg-indigo-100">
                 <MessageCircle size={16} /> Tin nhắn
                 {unreadMessages > 0 && <span className="rounded-full bg-[#f4b740] px-1.5 py-0.5 text-[10px] font-black text-white">{unreadMessages > 99 ? '99+' : unreadMessages}</span>}
               </Link>}
-              <Link to="/tenant/bookings" className="hidden sm:flex items-center gap-2 rounded-[8px] border border-[#e2e8f0] px-4 py-2 text-[14px] font-medium text-[#191b23] transition-colors hover:border-[var(--tenant-navbar-primary)] hover:text-[var(--tenant-navbar-primary)]">
+              <Link to={`${basePath}/bookings`} className="hidden sm:flex items-center gap-2 rounded-[8px] border border-[#e2e8f0] px-4 py-2 text-[14px] font-medium text-[#191b23] transition-colors hover:border-[var(--tenant-navbar-primary)] hover:text-[var(--tenant-navbar-primary)]">
                 <Calendar size={16} className="text-[#737686]" />
                 Lịch hẹn
               </Link>
@@ -88,7 +92,7 @@ export default function TenantSiteNavbar({ primaryColor, children }) {
           )}
           {user ? (
             <>
-              <Link to={`/${user.role === 'guest' ? 'tenant' : user.role}/profile`} aria-label={user.full_name || user.fullName || 'Tài khoản'} className="flex items-center gap-2 rounded-[8px] border border-[#e2e8f0] px-3 py-2 text-[14px] font-medium text-[#191b23] hover:border-[var(--tenant-navbar-primary)] hover:text-[var(--tenant-navbar-primary)]">
+              <Link to={`/${user.role === 'landlord' || user.role === 'admin' ? user.role : basePath.slice(1)}/profile`} aria-label={user.full_name || user.fullName || 'Tài khoản'} className="flex items-center gap-2 rounded-[8px] border border-[#e2e8f0] px-3 py-2 text-[14px] font-medium text-[#191b23] hover:border-[var(--tenant-navbar-primary)] hover:text-[var(--tenant-navbar-primary)]">
                 <User size={16} />
                 <span className="hidden md:inline">{user.full_name || user.fullName || 'Tài khoản'}</span>
               </Link>

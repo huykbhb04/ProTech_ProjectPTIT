@@ -75,28 +75,6 @@ const adminService = {
         return response.data;
     },
 
-    // ===== BOOKING DEPOSITS & PAYOUTS =====
-    getAllBookingDeposits: async (token) => {
-        const response = await axios.get(`${API_URL}/booking-deposits`, {
-            headers: { Authorization: `Bearer ${token}` }
-        });
-        return response.data;
-    },
-
-    confirmBookingPayment: async (bookingId, token) => {
-        const response = await axios.post(`${API_URL}/booking-deposits/${bookingId}/confirm-payment`, {}, {
-            headers: { Authorization: `Bearer ${token}` }
-        });
-        return response.data;
-    },
-
-    payoutLandlord: async (bookingId, token) => {
-        const response = await axios.post(`${API_URL}/booking-deposits/${bookingId}/payout`, {}, {
-            headers: { Authorization: `Bearer ${token}` }
-        });
-        return response.data;
-    },
-
     getSystemConfigs: async (token) => {
         const response = await axios.get(`${API_URL}/system-configs`, {
             headers: { Authorization: `Bearer ${token}` }

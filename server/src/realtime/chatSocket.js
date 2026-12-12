@@ -39,7 +39,10 @@ module.exports = io => {
             if (!token) return next(new Error('Unauthorized'));
             const user = jwt.verify(token, process.env.JWT_SECRET || 'secret');
             const userId = parsePositiveInteger(getUserId(user));
-            if (!userId || user.role !== 'tenant' || !(await Chat.isTenant(userId))) {
+            const isValidTenant = user.role === 'tenant' && userId && await Chat.isTenant(userId);
+            const isValidGuest = user.role === 'guest' && userId && await Chat.isGuest(userId);
+            const isValidLandlord = user.role === 'landlord' && userId && await Chat.isLandlord(userId);
+            if (!isValidTenant && !isValidGuest && !isValidLandlord) {
                 return next(new Error('Unauthorized'));
             }
             user.user_id = userId;
@@ -100,6 +103,9 @@ module.exports = io => {
                 }
                 const ok = await Chat.markRead(conversationId, userId, messageId);
                 if (!ok) throw Object.assign(new Error('Conversation or message not found'), { statusCode: 404 });
+                require('../services/firebaseService').syncConversationRead(conversationId, userId, messageId).catch((err) => {
+                    console.error('[ChatSocket] Firebase syncConversationRead failed:', err.message);
+                });
                 io.to(roomForUser(userId)).emit('conversation:read', { conversationId, messageId });
                 acknowledgeWith(acknowledge, { ok: true });
             } catch (error) {

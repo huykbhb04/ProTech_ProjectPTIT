@@ -1,14 +1,28 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
-    FileText, Search, Loader, Plus, ChevronLeft, ChevronRight as ChevronRightIcon,
+    Search, Loader, Plus, ChevronLeft, ChevronRight as ChevronRightIcon, Bell,
     FilePen, FileSpreadsheet, ScrollText, BadgeCheck, ArrowRight, X, Trash2
 } from 'lucide-react';
 import contractService from '../../services/contractService';
+import notificationService from '../../services/notificationService';
 import { toast } from 'react-hot-toast';
 
+const TopAppBar = ({ unreadCount }) => (
+    <header
+        className="fixed top-16 md:top-0 left-0 md:left-[260px] right-0 h-20 flex items-center justify-between px-4 md:px-6 z-30 border-b"
+        style={{ backgroundColor: '#faf8ff', borderColor: '#e2e8f0' }}
+    >
+        <h2 className="text-[20px] font-semibold text-[#0c1a3a]">Hợp đồng</h2>
+        <Link to="/landlord/notifications" className="p-1.5 rounded-full hover:bg-[#f1f4fb] transition-all relative">
+            <Bell style={{ color: '#434655', width: 20, height: 20 }} />
+            {unreadCount > 0 && <span className="absolute top-1 right-1 w-2 h-2 rounded-full border-2" style={{ backgroundColor: '#ba1a1a', borderColor: '#faf8ff' }} />}
+        </Link>
+    </header>
+);
+
 /* ── Stat Card ── */
-const StatCard = ({ icon: Icon, iconBg, iconColor, label, value }) => (
+const StatCard = ({ icon, iconBg, label, value }) => (
     <div
         className="bg-white rounded-xl border flex items-center gap-4 p-4"
         style={{ borderColor: '#e2e8f0' }}
@@ -17,7 +31,7 @@ const StatCard = ({ icon: Icon, iconBg, iconColor, label, value }) => (
             className="w-12 h-12 rounded-full flex items-center justify-center"
             style={{ backgroundColor: iconBg }}
         >
-            <Icon style={{ color: iconColor, width: 20, height: 20 }} />
+            {icon}
         </div>
         <div>
             <p className="text-[11.5px] font-semibold text-[#434655] uppercase tracking-wider">{label}</p>
@@ -32,7 +46,7 @@ const FilterTab = ({ active, label, onClick }) => (
         onClick={onClick}
         className={`px-4 py-2 rounded-full text-sm font-semibold transition-all ${
             active
-                ? 'bg-[#004ac6] text-white'
+                ? 'bg-[#2563eb] text-white'
                 : 'text-[#434655] hover:bg-[#f1f4fb]'
         }`}
     >
@@ -63,38 +77,46 @@ const StatusBadge = ({ status }) => {
 };
 
 /* ── Pagination ── */
-const Pagination = ({ currentPage, totalPages, onPageChange }) => (
-    <div className="flex items-center justify-between px-6 py-4 border-t" style={{ borderColor: '#e2e8f0', backgroundColor: '#f8fafc' }}>
-        <span className="text-[11.5px] text-[#737686]">Hiển thị 4 trên {totalPages} hợp đồng</span>
-        <div className="flex items-center gap-1">
-            <button
-                onClick={() => onPageChange(currentPage - 1)}
-                disabled={currentPage === 1}
-                className="p-2 rounded hover:bg-[#f1f4fb] disabled:opacity-30"
-            >
-                <ChevronLeft style={{ width: 16, height: 16, color: '#737686' }} />
-            </button>
-            {[1, 2, 3].map(page => (
+const Pagination = ({ currentPage, totalPages, totalItems, shownCount, onPageChange }) => {
+    const maxButtons = 5;
+    let start = Math.max(1, currentPage - 2);
+    const end = Math.min(totalPages, start + maxButtons - 1);
+    start = Math.max(1, end - maxButtons + 1);
+    const pages = Array.from({ length: end - start + 1 }, (_, i) => start + i);
+
+    return (
+        <div className="flex items-center justify-between px-6 py-4 border-t" style={{ borderColor: '#e2e8f0', backgroundColor: '#f8fafc' }}>
+            <span className="text-[11.5px] text-[#737686]">Hiển thị {shownCount} trên {totalItems} hợp đồng</span>
+            <div className="flex items-center gap-1">
                 <button
-                    key={page}
-                    onClick={() => onPageChange(page)}
-                    className={`w-8 h-8 rounded text-[11.5px] font-bold flex items-center justify-center transition-colors ${
-                        currentPage === page ? 'bg-[#004ac6] text-white' : 'hover:bg-[#f1f4fb]'
-                    }`}
+                    onClick={() => onPageChange(currentPage - 1)}
+                    disabled={currentPage === 1}
+                    className="p-2 rounded hover:bg-[#f1f4fb] disabled:opacity-30"
                 >
-                    {page}
+                    <ChevronLeft style={{ width: 16, height: 16, color: '#737686' }} />
                 </button>
-            ))}
-            <button
-                onClick={() => onPageChange(currentPage + 1)}
-                disabled={currentPage === totalPages}
-                className="p-2 rounded hover:bg-[#f1f4fb] disabled:opacity-30"
-            >
-                <ChevronRightIcon style={{ width: 16, height: 16, color: '#737686' }} />
-            </button>
+                {pages.map(page => (
+                    <button
+                        key={page}
+                        onClick={() => onPageChange(page)}
+                        className={`w-8 h-8 rounded text-[11.5px] font-bold flex items-center justify-center transition-colors ${
+                            currentPage === page ? 'bg-[#2563eb] text-white' : 'hover:bg-[#f1f4fb]'
+                        }`}
+                    >
+                        {page}
+                    </button>
+                ))}
+                <button
+                    onClick={() => onPageChange(currentPage + 1)}
+                    disabled={currentPage === totalPages}
+                    className="p-2 rounded hover:bg-[#f1f4fb] disabled:opacity-30"
+                >
+                    <ChevronRightIcon style={{ width: 16, height: 16, color: '#737686' }} />
+                </button>
+            </div>
         </div>
-    </div>
-);
+    );
+};
 
 const FILTERS = [
     { id: 'all', label: 'Tất cả' },
@@ -186,6 +208,7 @@ const LandlordContracts = () => {
     const [search, setSearch] = useState('');
     const [currentPage, setCurrentPage] = useState(1);
     const [showCreate, setShowCreate] = useState(false);
+    const [unreadCount, setUnreadCount] = useState(0);
     const LIMIT = 10;
 
     useEffect(() => {
@@ -193,6 +216,9 @@ const LandlordContracts = () => {
             .then(setContracts)
             .catch(console.error)
             .finally(() => setLoading(false));
+        notificationService.getNotifications()
+            .then((list) => setUnreadCount((list || []).filter((n) => !n.is_read).length))
+            .catch(() => {});
     }, []);
 
     const filtered = contracts.filter(c => {
@@ -216,44 +242,49 @@ const LandlordContracts = () => {
     };
 
     const handleLandlordAction = async (contractId, action) => {
+        if (action === 'reject' && !window.confirm('Từ chối hợp đồng này? Người thuê sẽ phải ký lại từ đầu nếu muốn tiếp tục.')) return;
+        if (action === 'cancel' && !window.confirm('Hủy hợp đồng đang hoạt động này? Phòng sẽ được trả về trạng thái trống. Thao tác này không thể hoàn tác.')) return;
         try {
             if (action === 'confirm') await contractService.landlordSign(contractId);
             if (action === 'reject') await contractService.landlordReject(contractId);
             if (action === 'cancel') await contractService.landlordCancel(contractId);
             const refreshed = await contractService.getLandlordContracts();
             setContracts(refreshed);
+            toast.success(
+                action === 'confirm' ? 'Đã xác nhận và kích hoạt hợp đồng.' :
+                action === 'reject' ? 'Đã từ chối hợp đồng.' :
+                'Đã hủy hợp đồng.'
+            );
         } catch (error) {
             console.error(error);
+            toast.error(error.response?.data?.message || 'Không thể thực hiện thao tác này.');
         }
     };
 
     return (
         <div
-            className="min-h-screen pb-20"
+            className="min-h-screen pb-20 pt-20"
             style={{
                 backgroundColor: '#faf8ff',
                 fontFamily: "'Be Vietnam Pro', sans-serif",
-                paddingTop: '80px',
                 paddingLeft: '24px',
                 paddingRight: '24px',
                 maxWidth: '1280px',
                 margin: '0 auto'
             }}
         >
+            <TopAppBar unreadCount={unreadCount} />
             {/* Header */}
-            <div className="flex items-end justify-between mb-6">
+            <div className="flex items-end justify-between mb-6 mt-2">
                 <div>
                     <p className="text-[11.5px] font-semibold uppercase tracking-wider text-[#737686] mb-1">Pháp lý</p>
                     <h1 className="text-[24px] font-semibold text-[#0c1a3a] leading-8">Hợp đồng</h1>
                 </div>
                 <div className="flex items-center gap-3">
-                    <button className="px-4 py-2 rounded-lg border text-sm font-semibold hover:bg-[#f1f4fb] transition-colors" style={{ borderColor: '#e2e8f0', color: '#434655' }}>
-                        Nạp tiền
-                    </button>
                     <button
                         onClick={() => setShowCreate(true)}
                         className="px-4 py-2 rounded-lg text-white text-sm font-semibold hover:opacity-90 transition-all"
-                        style={{ backgroundColor: '#004ac6' }}
+                        style={{ backgroundColor: '#2563eb' }}
                     >
                         <Plus style={{ width: 16, height: 16, display: 'inline', marginRight: 4 }} />
                         Tạo hợp đồng mới
@@ -264,30 +295,26 @@ const LandlordContracts = () => {
             {/* Stats Grid */}
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
                 <StatCard
-                    icon={ScrollText}
+                    icon={<ScrollText style={{ color: '#2563eb', width: 20, height: 20 }} />}
                     iconBg="#eff4ff"
-                    iconColor="#004ac6"
                     label="Tổng hợp đồng"
                     value={stats.total}
                 />
                 <StatCard
-                    icon={FileSpreadsheet}
+                    icon={<FileSpreadsheet style={{ color: '#737686', width: 20, height: 20 }} />}
                     iconBg="#e2e8f0"
-                    iconColor="#737686"
                     label="Bản nháp"
                     value={stats.draft}
                 />
                 <StatCard
-                    icon={FilePen}
+                    icon={<FilePen style={{ color: '#4338ca', width: 20, height: 20 }} />}
                     iconBg="#e0e7ff"
-                    iconColor="#4338ca"
                     label="Chờ ký"
                     value={stats.pending}
                 />
                 <StatCard
-                    icon={BadgeCheck}
+                    icon={<BadgeCheck style={{ color: '#15803d', width: 20, height: 20 }} />}
                     iconBg="#dcfce7"
-                    iconColor="#15803d"
                     label="Đang hoạt động"
                     value={stats.active}
                 />
@@ -389,7 +416,7 @@ const LandlordContracts = () => {
                                                         <button
                                                             onClick={(e) => { e.stopPropagation(); handleLandlordAction(c.contract_id, 'confirm'); }}
                                                             className="px-3 py-1.5 rounded-lg text-[13px] font-bold text-white flex items-center gap-1 shadow-sm transition-all hover:opacity-90"
-                                                            style={{ backgroundColor: '#004ac6' }}
+                                                            style={{ backgroundColor: '#2563eb' }}
                                                         >
                                                             Xác nhận
                                                         </button>
@@ -428,6 +455,8 @@ const LandlordContracts = () => {
                 <Pagination
                     currentPage={currentPage}
                     totalPages={totalPages}
+                    totalItems={filtered.length}
+                    shownCount={paginated.length}
                     onPageChange={setCurrentPage}
                 />
             </div>

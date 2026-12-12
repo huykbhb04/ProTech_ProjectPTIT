@@ -25,12 +25,6 @@ const adminConfigController = require('../controllers/adminConfigController');
 router.get('/system-configs', adminConfigController.getSystemConfigs);
 router.post('/system-configs', adminConfigController.updateSystemConfig);
 
-// ===== BOOKING DEPOSITS & PAYOUTS =====
-const bookingController = require('../controllers/bookingController');
-router.get('/booking-deposits', bookingController.getAllBookingDeposits);
-router.post('/booking-deposits/:id/confirm-payment', bookingController.adminConfirmPayment);
-router.post('/booking-deposits/:id/payout', bookingController.adminPayoutLandlord);
-
 // ===== USER MANAGEMENT =====
 const adminUserController = require('../controllers/adminUserController');
 router.get('/users', adminUserController.getAllUsers);

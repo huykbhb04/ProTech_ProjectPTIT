@@ -10,9 +10,115 @@ const { getUserId, getBillForLandlord, getBillForTenant, getRoomForLandlord } = 
 
 exports.getTenantBills = async (req, res) => {
     try {
-        const tenantId = req.user.user_id;
+        const tenantId = getUserId(req.user);
         const bills = await Bill.getTenantBills(tenantId);
         res.json(bills);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+exports.getTenantSummary = async (req, res) => {
+    try {
+        const summary = await Bill.getTenantSummary(getUserId(req.user));
+        res.json(summary);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+exports.getTenantHistory = async (req, res) => {
+    try {
+        const { year, status, page, limit } = req.query;
+        const result = await Bill.getTenantHistory(getUserId(req.user), { year, status, page, limit });
+        res.json(result);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+exports.getPayAllQR = async (req, res) => {
+    try {
+        const tenantId = getUserId(req.user);
+        const payable = await Bill.getPayableBillsForTenant(tenantId);
+        if (!payable.length) {
+            return res.status(400).json({ message: 'Không có hóa đơn nào cần thanh toán.' });
+        }
+
+        const totalAmount = payable.reduce((sum, b) => sum + parseFloat(b.total_amount || 0), 0);
+        const first = payable[0];
+        const refCode = payable.length === 1
+            ? `PHONG${first.room_number} HD${first.bill_id}`
+            : `PHONG${first.room_number} THANHTOAN${payable.length}HD`;
+
+        const bankConfigured = Boolean(first.bank_account_number);
+        const qrUrl = bankConfigured
+            ? `https://img.vietqr.io/image/970415-${first.bank_account_number}-compact.png?amount=${Math.round(totalAmount)}&addInfo=${encodeURIComponent(refCode)}&accountName=${encodeURIComponent(first.bank_account_name || '')}`
+            : null;
+
+        res.json({
+            success: true,
+            billCount: payable.length,
+            billIds: payable.map(b => b.bill_id),
+            totalAmount,
+            description: refCode,
+            qrUrl,
+            bankInfo: bankConfigured ? {
+                bank: first.bank_name || 'Chưa rõ ngân hàng',
+                accountNumber: first.bank_account_number,
+                accountName: first.bank_account_name || ''
+            } : null
+        });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+exports.payAllTenantBills = async (req, res) => {
+    try {
+        const tenantId = getUserId(req.user);
+        const file = req.file;
+        if (!file) {
+            return res.status(400).json({ message: 'Vui lòng tải lên ảnh bằng chứng thanh toán.' });
+        }
+
+        let requestedIds = null;
+        if (req.body.bill_ids) {
+            try {
+                const parsed = typeof req.body.bill_ids === 'string' ? JSON.parse(req.body.bill_ids) : req.body.bill_ids;
+                if (Array.isArray(parsed) && parsed.length > 0) requestedIds = parsed;
+            } catch {
+                return res.status(400).json({ message: 'Danh sách hóa đơn không hợp lệ.' });
+            }
+        }
+
+        const payable = await Bill.getPayableBillsForTenant(tenantId, requestedIds);
+        if (!payable.length) {
+            return res.status(400).json({ message: 'Không có hóa đơn nào ở trạng thái chờ thanh toán.' });
+        }
+
+        const datePart = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+        const randPart = String(Math.floor(100000 + Math.random() * 900000));
+        const transactionRef = req.body.transaction_ref?.trim() || `#GD-${datePart}-${randPart}`;
+
+        const result = await Bill.submitBulkPayment(tenantId, payable.map(b => b.bill_id), {
+            payment_method: req.body.payment_method || 'qr',
+            payment_proof_url: file.path,
+            payment_note: req.body.payment_note || null,
+            transaction_ref: transactionRef
+        });
+
+        if (!result.count) {
+            return res.status(409).json({ message: 'Trạng thái hóa đơn đã thay đổi. Vui lòng tải lại.' });
+        }
+
+        res.json({
+            success: true,
+            count: result.count,
+            totalAmount: result.totalAmount,
+            transactionRef,
+            message: `Đã gửi bằng chứng thanh toán cho ${result.count} hóa đơn. Chủ nhà sẽ xác nhận sớm.`
+        });
     } catch (error) {
         res.status(500).json({ message: error.message });
     }

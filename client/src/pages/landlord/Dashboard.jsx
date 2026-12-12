@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import {
     TrendingUp, Home, Users, TriangleAlert,
-    Receipt, CheckCircle, Bell, CircleQuestionMark, User,
+    Receipt, CheckCircle, Bell, User,
     Building2,
     Star, Calendar
 } from 'lucide-react';
@@ -56,7 +56,7 @@ const AlertBanner = ({ type = 'warning', message, actionText, onAction }) => {
 };
 
 /* ── Stat Card ── */
-const StatCard = ({ icon: Icon, iconBg, iconColor, trend, label, value, suffix = '' }) => (
+const StatCard = ({ icon, iconBg, iconColor, trend, label, value, suffix = '' }) => (
     <div
         className="rounded-[14px] p-4 flex flex-col justify-between h-32 border"
         style={{ backgroundColor: '#ffffff', borderColor: '#e2e8f0' }}
@@ -66,7 +66,7 @@ const StatCard = ({ icon: Icon, iconBg, iconColor, trend, label, value, suffix =
                 className="p-1.5 rounded-lg"
                 style={{ backgroundColor: iconBg }}
             >
-                <Icon style={{ color: iconColor, width: 18, height: 18 }} />
+                {icon}
             </div>
             {trend && (
                 <span className="text-xs font-semibold" style={{ color: iconColor }}>
@@ -115,7 +115,7 @@ const RevenueBox = ({ amount, progress, goalLabel }) => (
 );
 
 /* ── Activity Item ── */
-const ActivityItem = ({ icon: Icon, iconColor, title, subtitle, time, onClick }) => (
+const ActivityItem = ({ icon, title, subtitle, time, onClick }) => (
     <div
         className="px-6 py-4 flex items-center gap-4 cursor-pointer hover:bg-[#faf8ff] transition-colors border-b"
         style={{ borderColor: '#e2e8f0' }}
@@ -125,7 +125,7 @@ const ActivityItem = ({ icon: Icon, iconColor, title, subtitle, time, onClick })
             className="w-10 h-10 rounded-full flex items-center justify-center"
             style={{ backgroundColor: '#f1f4fb' }}
         >
-            <Icon style={{ color: iconColor, width: 18, height: 18 }} />
+            {icon}
         </div>
         <div className="flex-1">
             <p className="text-sm font-medium text-[#0c1a3a]">{title}</p>
@@ -136,16 +136,13 @@ const ActivityItem = ({ icon: Icon, iconColor, title, subtitle, time, onClick })
 );
 
 /* ── Quick Access Button ── */
-const QuickAccessBtn = ({ icon: Icon, label, onClick }) => (
+const QuickAccessBtn = ({ icon, label, onClick }) => (
     <button
         onClick={onClick}
         className="rounded-[14px] p-4 flex flex-col items-center justify-center gap-2 hover:bg-[#f0fdf8] transition-all border-dashed"
         style={{ backgroundColor: '#ffffff', borderColor: '#e2e8f0' }}
     >
-        <Icon
-            className="transition-transform"
-            style={{ color: '#004ac6', width: 32, height: 32 }}
-        />
+        {icon}
         <span className="text-sm font-bold text-[#0c1a3a]">{label}</span>
     </button>
 );
@@ -167,51 +164,51 @@ const PortfolioSummary = ({ totalBuildings, totalRooms, occupiedRooms }) => (
 
 /* ── Reputation Score Card ── */
 const ReputationScoreCard = ({ score = 100 }) => {
-    let colorClass = 'bg-[#10b981]'; // green
+    let badgeClass = 'bg-[#10b981]'; // green
+    let ringColor = '#10b981';
     let text = 'Rất uy tín';
     let desc = 'Tin đăng của bạn đang được ưu tiên hiển thị ở vị trí cao trong kết quả tìm kiếm.';
 
     if (score < 50) {
-        colorClass = 'bg-red-500';
+        badgeClass = 'bg-red-500';
+        ringColor = '#ef4444';
         text = 'Cảnh báo/Hạn chế';
         desc = 'Điểm uy tín của bạn quá thấp. Tài khoản đã bị hạn chế đăng tin mới.';
     } else if (score < 70) {
-        colorClass = 'bg-amber-500';
+        badgeClass = 'bg-amber-500';
+        ringColor = '#f59e0b';
         text = 'Trung bình';
         desc = 'Tin đăng có thể bị giảm hiển thị. Vui lòng cải thiện chất lượng phục vụ và thông tin.';
     } else if (score < 90) {
-        colorClass = 'bg-[#3b82f6]'; // blue
+        badgeClass = 'bg-[#3b82f6]'; // blue
+        ringColor = '#3b82f6';
         text = 'Khá uy tín';
         desc = 'Tin đăng hiển thị bình thường trên trang chủ.';
     }
 
     return (
         <div
-            className="rounded-[14px] p-5 border"
-            style={{ backgroundColor: '#ffffff', borderColor: '#e2e8f0' }}
+            className="rounded-[14px] p-5 text-white"
+            style={{ backgroundColor: '#0c1a3a' }}
         >
-            <div className="flex items-center justify-between">
-                <span className="text-[11.5px] font-semibold uppercase tracking-wider text-[#737686]">Thang điểm uy tín</span>
-                <span className="text-[#737686] text-xs font-semibold">Tối đa: 100</span>
-            </div>
-            
-            <div className="mt-4 flex items-center gap-4">
+            <p className="text-[11.5px] font-semibold uppercase tracking-wider text-white/50 mb-3">Thang điểm uy tín</p>
+            <div className="flex items-center gap-4">
                 <div className="relative flex items-center justify-center shrink-0">
                     <svg className="w-16 h-16 transform -rotate-90">
-                        <circle cx="32" cy="32" r="26" fill="none" stroke="#f1f4fb" strokeWidth="5" />
-                        <circle cx="32" cy="32" r="26" fill="none" stroke={score < 50 ? '#ef4444' : score < 70 ? '#f59e0b' : score < 90 ? '#3b82f6' : '#10b981'} strokeWidth="5" 
-                                strokeDasharray={163.36} 
+                        <circle cx="32" cy="32" r="26" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="5" />
+                        <circle cx="32" cy="32" r="26" fill="none" stroke={ringColor} strokeWidth="5"
+                                strokeDasharray={163.36}
                                 strokeDashoffset={163.36 - (score / 100) * 163.36}
                                 strokeLinecap="round" />
                     </svg>
-                    <span className="absolute text-base font-bold text-slate-800">{score}</span>
+                    <span className="absolute text-base font-bold text-white">{score}</span>
                 </div>
 
                 <div className="min-w-0">
-                    <span className={`inline-block text-white text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase tracking-wider ${colorClass}`}>
+                    <span className={`inline-block text-white text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase tracking-wider ${badgeClass}`}>
                         {text}
                     </span>
-                    <p className="mt-1.5 text-xs text-[#737686] leading-relaxed">
+                    <p className="mt-2 text-sm text-white/60 leading-relaxed">
                         {desc}
                     </p>
                 </div>
@@ -221,14 +218,11 @@ const ReputationScoreCard = ({ score = 100 }) => {
 };
 
 /* ── Top App Bar ── */
-const TopAppBar = ({ user }) => {
-    const navigate = useNavigate();
-
+const TopAppBar = ({ unreadCount = 0 }) => {
     return (
         <header
-            className="fixed top-0 right-0 h-20 flex items-center justify-between px-6 z-40 border-b"
+            className="fixed top-16 md:top-0 left-0 md:left-[260px] right-0 h-20 flex items-center justify-between px-4 md:px-6 z-30 border-b"
             style={{
-                width: 'calc(100% - 260px)',
                 backgroundColor: '#faf8ff',
                 borderColor: '#e2e8f0'
             }}
@@ -248,9 +242,12 @@ const TopAppBar = ({ user }) => {
                 <div className="flex items-center gap-2">
                     <Link to="/landlord/notifications" className="p-1.5 rounded-full hover:bg-[#f1f4fb] transition-all relative">
                         <Bell style={{ color: '#434655', width: 22, height: 22 }} />
-                    </Link>
-                    <Link to="/landlord/profile" className="p-1.5 rounded-full hover:bg-[#f1f4fb] transition-all">
-                        <CircleQuestionMark style={{ color: '#434655', width: 22, height: 22 }} />
+                        {unreadCount > 0 && (
+                            <span
+                                className="absolute top-1 right-1 w-2 h-2 rounded-full border-2"
+                                style={{ backgroundColor: '#ba1a1a', borderColor: '#faf8ff' }}
+                            />
+                        )}
                     </Link>
                     <Link to="/landlord/profile" className="p-1.5 rounded-full hover:bg-[#f1f4fb] transition-all">
                         <User style={{ color: '#434655', width: 22, height: 22 }} />
@@ -259,9 +256,9 @@ const TopAppBar = ({ user }) => {
                 <Link
                     to="/landlord/properties"
                     className="text-white px-4 py-1.5 rounded-lg text-sm font-semibold hover:opacity-90 transition-all"
-                    style={{ backgroundColor: '#004ac6' }}
+                    style={{ backgroundColor: '#2563eb' }}
                 >
-                    + Quản lý tòa nhà
+                    + Thêm tòa nhà
                 </Link>
             </div>
         </header>
@@ -321,6 +318,7 @@ const LandlordDashboard = () => {
     };
 
     const unread = notifications.filter(n => !n.is_read).length;
+    const tasksToday = (stats?.pendingBookings || 0) + (stats?.openRequests || 0) + (stats?.pendingBills || 0);
 
     if (loading) {
         return (
@@ -332,11 +330,10 @@ const LandlordDashboard = () => {
 
     return (
         <div
-            className="min-h-screen pb-20"
+            className="min-h-screen pb-20 pt-20"
             style={{
                 backgroundColor: '#faf8ff',
                 fontFamily: "'Be Vietnam Pro', sans-serif",
-                paddingTop: '80px',
                 paddingLeft: '24px',
                 paddingRight: '24px',
                 maxWidth: '1280px',
@@ -344,7 +341,7 @@ const LandlordDashboard = () => {
             }}
         >
             {/* Top App Bar */}
-            <TopAppBar user={{}} />
+            <TopAppBar unreadCount={unread} />
 
             {/* Welcome Header */}
             <section className="flex justify-between items-end mb-6">
@@ -353,7 +350,9 @@ const LandlordDashboard = () => {
                         Xin chào, {getUserName()}
                     </h1>
                     <p className="text-sm text-[#434655]">
-                        Chào mừng trở lại!{unread > 0 ? ` Bạn có ${unread} thông báo mới.` : ' Chúc bạn một ngày làm việc hiệu quả.'}
+                        Chào mừng trở lại! {tasksToday > 0
+                            ? `Hôm nay bạn có ${tasksToday} công việc cần xử lý.`
+                            : 'Chúc bạn một ngày làm việc hiệu quả.'}
                     </p>
                 </div>
                 <div className="text-right">
@@ -390,7 +389,7 @@ const LandlordDashboard = () => {
                     {/* Stats Grid */}
                     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
                         <StatCard
-                            icon={TrendingUp}
+                            icon={<TrendingUp style={{ color: '#004ac6', width: 18, height: 18 }} />}
                             iconBg="#eff4ff"
                             iconColor="#004ac6"
                             trend={stats?.revenueGrowthPercent == null ? 'Chưa đủ dữ liệu' : `${stats.revenueGrowthPercent >= 0 ? '+' : ''}${stats.revenueGrowthPercent}%`}
@@ -398,7 +397,7 @@ const LandlordDashboard = () => {
                             value={fmt(stats?.monthlyRevenue || 0)}
                         />
                         <StatCard
-                            icon={Home}
+                            icon={<Home style={{ color: '#16a34a', width: 18, height: 18 }} />}
                             iconBg="#f0fdf4"
                             iconColor="#16a34a"
                             trend={`${stats?.occupancyRate ?? 0}%`}
@@ -407,7 +406,7 @@ const LandlordDashboard = () => {
                             suffix=" Phòng"
                         />
                         <StatCard
-                            icon={Users}
+                            icon={<Users style={{ color: '#4f46e5', width: 18, height: 18 }} />}
                             iconBg="#eef2ff"
                             iconColor="#4f46e5"
                             trend={stats?.pendingBookings ? `${stats.pendingBookings} chờ` : 'Không có'}
@@ -415,7 +414,7 @@ const LandlordDashboard = () => {
                             value={stats?.totalTenants?.toLocaleString() || '0'}
                         />
                         <StatCard
-                            icon={TriangleAlert}
+                            icon={<TriangleAlert style={{ color: '#f59e0b', width: 18, height: 18 }} />}
                             iconBg="#fffbeb"
                             iconColor="#f59e0b"
                             trend={stats?.urgentRequests ? `${stats.urgentRequests} khẩn` : 'Bình thường'}
@@ -461,8 +460,7 @@ const LandlordDashboard = () => {
                                 return (
                                     <ActivityItem
                                         key={n.noti_id || i}
-                                        icon={Icon}
-                                        iconColor={color}
+                                        icon={<Icon style={{ color, width: 18, height: 18 }} />}
                                         title={n.title || n.body?.substring(0, 50)}
                                         subtitle={n.body?.substring(0, 100)}
                                         time={formatTime(n.created_at)}
@@ -481,22 +479,22 @@ const LandlordDashboard = () => {
                     {/* Quick Access Grid */}
                     <div className="grid grid-cols-2 gap-4">
                         <QuickAccessBtn
-                            icon={Building2}
+                            icon={<Building2 style={{ color: '#004ac6', width: 32, height: 32 }} />}
                             label="Quản lý phòng"
                             onClick={() => navigate('/landlord/properties')}
                         />
                         <QuickAccessBtn
-                            icon={Calendar}
+                            icon={<Calendar style={{ color: '#004ac6', width: 32, height: 32 }} />}
                             label="Lịch xem phòng"
                             onClick={() => navigate('/landlord/bookings')}
                         />
                         <QuickAccessBtn
-                            icon={Receipt}
-                            label="Hóa đơn"
+                            icon={<Receipt style={{ color: '#004ac6', width: 32, height: 32 }} />}
+                            label="Tạo hóa đơn"
                             onClick={() => navigate('/landlord/bills')}
                         />
                         <QuickAccessBtn
-                            icon={Bell}
+                            icon={<Bell style={{ color: '#004ac6', width: 32, height: 32 }} />}
                             label="Thông báo"
                             onClick={() => navigate('/landlord/notifications')}
                         />

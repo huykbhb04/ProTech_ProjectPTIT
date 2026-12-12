@@ -11,7 +11,7 @@ Dự án có nhiều đặc điểm giống một hệ thống thương mại đ
 - tìm kiếm và lọc giống trang mua sắm
 - wishlist / lưu tin giống giỏ yêu thích
 - đặt lịch / giữ chỗ giống đặt hàng
-- cọc giữ phòng / hóa đơn / thanh toán giống checkout và post-order management
+- hóa đơn / thanh toán giống checkout và post-order management (tính năng cọc giữ phòng ban đầu đã bị gỡ bỏ, xem mục 3.1.7)
 - tin VIP / quảng cáo / featured listings giống upsell và sponsored products
 
 ---
@@ -115,15 +115,8 @@ Dự án có nhiều đặc điểm giống một hệ thống thương mại đ
 - tương tự bước “đặt hàng” trong thương mại điện tử
 - biến hành vi quan tâm thành hành vi cam kết
 
-### 3.1.7 Cọc giữ phòng
-**Chức năng riêng biệt:**
-- người thuê có thể cọc giữ phòng theo chính sách hệ thống
-- tiền cọc giúp hạn chế booking ảo
-- hỗ trợ giữ chỗ cho khách có nhu cầu thật
-
-**Giá trị thương mại điện tử:**
-- tương tự “reserve now” hoặc “deposit payment”
-- tăng tỉ lệ giao dịch thành công
+### 3.1.7 Cọc giữ phòng (đã gỡ bỏ, không còn trong hệ thống)
+> **Lưu ý cập nhật**: tính năng đặt cọc giữ phòng đã bị **chủ động bãi bỏ** trong quá trình phát triển. Các endpoint liên quan (`payDeposit`, `adminConfirmPayment`, `adminPayoutLandlord`) hiện chỉ trả về thông báo “Chức năng đặt cọc đã bị bãi bỏ”, và `depositAmount` khi tạo booking luôn là `0`. Luồng đặt lịch xem phòng hiện tại **không thu phí/cọc** ở bước nào — tenant đặt lịch xem phòng miễn phí, chủ nhà xác nhận hoặc từ chối trực tiếp. Mục này được giữ lại để ghi nhận lịch sử thiết kế, không mô tả tính năng đang hoạt động.
 
 ### 3.1.8 Theo dõi hợp đồng
 **Chức năng riêng biệt:**
@@ -297,8 +290,8 @@ Người dùng có thể lưu tin để quay lại sau, rất gần với mô h�
 ### 4.4 Booking as Reservation
 Booking hoạt động như một bước đặt chỗ / giữ chỗ trước khi giao dịch chính thức.
 
-### 4.5 Deposit / Cọc giữ phòng
-Đây là cơ chế thương mại rất mạnh vì tăng cam kết của khách và giảm booking ảo.
+### 4.5 Deposit / Cọc giữ phòng (đã gỡ bỏ, không còn trong hệ thống)
+Tính năng này đã bị bãi bỏ trong quá trình phát triển — xem ghi chú ở mục 3.1.7. Hệ thống hiện tại không thu cọc giữ phòng ở bước đặt lịch xem phòng.
 
 ### 4.6 Billing / Contract lifecycle
 Sau booking không dừng lại ở xem phòng, hệ thống còn có hóa đơn, hợp đồng, thanh toán định kỳ.
@@ -317,10 +310,11 @@ Smart PropTech là một marketplace bất động sản có đầy đủ các l
 - đánh giá
 - lưu tin
 - đặt lịch
-- cọc giữ chỗ
 - hợp đồng
 - hóa đơn
 - quảng cáo trả phí
 - thống kê và tối ưu
+
+(Tính năng cọc giữ chỗ từng được thiết kế ban đầu nhưng đã bị gỡ bỏ — xem mục 3.1.7.)
 
 Điều này giúp project không chỉ là website đăng tin, mà là một hệ thống kinh doanh số có thể trình bày rất tốt trong đồ án hoặc buổi bảo vệ.

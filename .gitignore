@@ -142,3 +142,13 @@ playwright-report/
 # CatBoost training logs
 catboost_info/
 
+
+# Firebase service account keys
+firebase-service-account.json
+*firebase-adminsdk*.json
+
+# =============================================================
+# LARGE ML MODEL ARTIFACTS - file model đã train, tái tạo được,
+# không cần lưu trong lịch sử git (mỗi file ~50-75MB)
+# =============================================================
+ai_service/models/production/*.pkl

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import {
     User, Camera, Calendar, MapPin, Mail, ShieldCheck,
     CreditCard, Star, Save, Trash2, Plus,
-    CircleCheck, CircleAlert, Loader
+    CircleCheck, CircleAlert, Loader, IdCard
 } from 'lucide-react';
 import { useSelector, useDispatch } from 'react-redux';
 import userService from '../services/userService';
@@ -16,6 +16,14 @@ const UnifiedProfile = () => {
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState(false);
+    const [verifying, setVerifying] = useState(false);
+
+    // Email change (OTP-gated) state
+    const [showEmailModal, setShowEmailModal] = useState(false);
+    const [emailStep, setEmailStep] = useState('input');
+    const [newEmailInput, setNewEmailInput] = useState('');
+    const [emailOtpInput, setEmailOtpInput] = useState('');
+    const [emailChanging, setEmailChanging] = useState(false);
 
     // Form state
     const [formData, setFormData] = useState({
@@ -121,13 +129,66 @@ const UnifiedProfile = () => {
             dispatch(updateUser({
                 full_name: formData.full_name,
                 fullName: formData.full_name,
-                email: formData.email
+                email: formData.email,
+                phone_number: formData.phone_number
             }));
             fetchProfile();
         } catch (error) {
             toast.error('Lỗi khi cập nhật thông tin');
         } finally {
             setSaving(false);
+        }
+    };
+
+    const handleVerifyIdentity = async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        try {
+            setVerifying(true);
+            await userService.verifyIdentity(file);
+            toast.success('Xác thực danh tính thành công');
+            fetchProfile();
+        } catch (error) {
+            toast.error(error.response?.data?.message || 'Lỗi khi xác thực danh tính');
+        } finally {
+            setVerifying(false);
+            e.target.value = '';
+        }
+    };
+
+    const resetEmailModal = () => {
+        setShowEmailModal(false);
+        setEmailStep('input');
+        setNewEmailInput('');
+        setEmailOtpInput('');
+    };
+
+    const handleRequestEmailChange = async () => {
+        if (!newEmailInput.trim()) return;
+        try {
+            setEmailChanging(true);
+            await userService.requestEmailChange(newEmailInput.trim());
+            toast.success('Đã gửi mã xác thực tới email mới');
+            setEmailStep('otp');
+        } catch (error) {
+            toast.error(error.response?.data?.message || 'Lỗi khi gửi mã xác thực');
+        } finally {
+            setEmailChanging(false);
+        }
+    };
+
+    const handleConfirmEmailChange = async () => {
+        if (!emailOtpInput.trim()) return;
+        try {
+            setEmailChanging(true);
+            await userService.confirmEmailChange(emailOtpInput.trim());
+            toast.success('Đã đổi email thành công');
+            resetEmailModal();
+            fetchProfile();
+        } catch (error) {
+            toast.error(error.response?.data?.message || 'Mã xác thực không đúng');
+        } finally {
+            setEmailChanging(false);
         }
     };
 
@@ -203,16 +264,18 @@ const UnifiedProfile = () => {
                     <h1 className="text-3xl font-black text-gray-900 tracking-tight">{profile?.full_name}</h1>
                     <div className="flex flex-wrap items-center justify-center md:justify-start gap-4">
                         <span className="px-4 py-1.5 bg-indigo-100 text-indigo-700 rounded-full text-[10px] font-black uppercase tracking-widest">
-                            {profile?.role === 'tenant' ? 'Người thuê' : profile?.role === 'landlord' ? 'Chủ nhà' : 'Quản trị viên'}
+                            {profile?.role === 'tenant' ? 'Người thuê' : profile?.role === 'landlord' ? 'Chủ nhà' : profile?.role === 'admin' ? 'Quản trị viên' : 'Khách'}
                         </span>
                         {profile?.is_verified ? (
                             <span className="flex items-center gap-1.5 px-4 py-1.5 bg-green-100 text-green-700 rounded-full text-[10px] font-black uppercase tracking-widest">
                                 <ShieldCheck size={14} /> Đã xác thực
                             </span>
                         ) : (
-                            <span className="flex items-center gap-1.5 px-4 py-1.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-black uppercase tracking-widest">
-                                <CircleAlert size={14} /> Chưa xác thực
-                            </span>
+                            <label className={`flex items-center gap-1.5 px-4 py-1.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-black uppercase tracking-widest cursor-pointer hover:bg-amber-200 transition-colors ${verifying ? 'opacity-60 pointer-events-none' : ''}`}>
+                                {verifying ? <Loader className="animate-spin" size={14} /> : <IdCard size={14} />}
+                                {verifying ? 'Đang xác thực...' : 'Chưa xác thực — Tải ảnh CCCD'}
+                                <input type="file" className="hidden" accept="image/*" onChange={handleVerifyIdentity} disabled={verifying} />
+                            </label>
                         )}
                     </div>
                 </div>
@@ -250,10 +313,13 @@ const UnifiedProfile = () => {
                                 />
                             </div>
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Email</label>
+                                <div className="flex items-center justify-between ml-1">
+                                    <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Email</label>
+                                    <button type="button" onClick={() => setShowEmailModal(true)} className="text-[10px] font-black text-indigo-600 uppercase tracking-widest hover:underline">Đổi email</button>
+                                </div>
                                 <input
-                                    name="email" value={formData.email} onChange={handleInputChange}
-                                    className="w-full bg-white/50 border border-gray-100 rounded-2xl px-6 py-4 focus:ring-2 focus:ring-indigo-500 outline-none transition-all font-bold text-gray-800"
+                                    name="email" value={formData.email} readOnly disabled
+                                    className="w-full bg-gray-100/70 border border-gray-100 rounded-2xl px-6 py-4 outline-none font-bold text-gray-500 cursor-not-allowed"
                                     type="email"
                                 />
                             </div>
@@ -404,6 +470,52 @@ const UnifiedProfile = () => {
                                 Thêm phương thức
                             </button>
                         </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Email Change Modal (OTP-gated) */}
+            {showEmailModal && (
+                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 overflow-y-auto">
+                    <div className="fixed inset-0 bg-black/20 backdrop-blur-md" onClick={resetEmailModal}></div>
+                    <div className="relative glass-dark rounded-[2.5rem] p-10 w-full max-w-md border border-white/20 shadow-2xl animate-in zoom-in duration-300">
+                        <h2 className="text-2xl font-black text-white mb-6">Đổi email</h2>
+                        {emailStep === 'input' ? (
+                            <div className="space-y-6">
+                                <div className="space-y-2">
+                                    <label className="text-[10px] font-black text-white/40 uppercase tracking-widest ml-1">Email mới</label>
+                                    <input
+                                        type="email" value={newEmailInput} onChange={e => setNewEmailInput(e.target.value)}
+                                        placeholder="email-moi@vidu.com"
+                                        className="w-full bg-white/10 border border-white/10 rounded-2xl px-6 py-4 text-white font-bold outline-none"
+                                    />
+                                </div>
+                                <button
+                                    onClick={handleRequestEmailChange} disabled={emailChanging}
+                                    className="w-full py-4 bg-white text-gray-900 rounded-2xl font-black uppercase tracking-widest hover:scale-105 active:scale-95 transition-all shadow-xl disabled:opacity-60 flex items-center justify-center gap-2"
+                                >
+                                    {emailChanging ? <Loader className="animate-spin" size={18} /> : null} Gửi mã xác thực
+                                </button>
+                            </div>
+                        ) : (
+                            <div className="space-y-6">
+                                <p className="text-white/60 text-sm">Mã xác thực đã được gửi tới <span className="font-bold text-white">{newEmailInput}</span>. Nhập mã để xác nhận.</p>
+                                <div className="space-y-2">
+                                    <label className="text-[10px] font-black text-white/40 uppercase tracking-widest ml-1">Mã OTP</label>
+                                    <input
+                                        value={emailOtpInput} onChange={e => setEmailOtpInput(e.target.value)}
+                                        placeholder="123456" maxLength={6}
+                                        className="w-full bg-white/10 border border-white/10 rounded-2xl px-6 py-4 text-white font-bold outline-none tracking-widest text-center text-xl"
+                                    />
+                                </div>
+                                <button
+                                    onClick={handleConfirmEmailChange} disabled={emailChanging}
+                                    className="w-full py-4 bg-white text-gray-900 rounded-2xl font-black uppercase tracking-widest hover:scale-105 active:scale-95 transition-all shadow-xl disabled:opacity-60 flex items-center justify-center gap-2"
+                                >
+                                    {emailChanging ? <Loader className="animate-spin" size={18} /> : null} Xác nhận đổi email
+                                </button>
+                            </div>
+                        )}
                     </div>
                 </div>
             )}

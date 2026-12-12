@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useSelector } from 'react-redux';
 import { toast } from 'react-hot-toast';
 import {
   ArrowRight,
@@ -22,6 +23,7 @@ import bookingService from '../../services/bookingService';
 import contractService from '../../services/contractService';
 import { StatusBadge } from '../../components/ui/Badge';
 import { Spinner } from '../../components/ui/Loading';
+import { getRoleBasePath } from '../../utils/rolePaths';
 
 const defaultHeroImage = 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?q=80&w=2670&auto=format&fit=crop';
 
@@ -38,10 +40,12 @@ const formatDateTime = (date, time) => {
 
 const MyBookings = () => {
   const navigate = useNavigate();
+  const { user } = useSelector(state => state.auth);
+  const basePath = getRoleBasePath(user?.role);
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedBooking, setSelectedBooking] = useState(null);
-  const [availableContract, setAvailableContract] = useState(null);
+  const [startingContract, setStartingContract] = useState(false);
   const [filter, setFilter] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -65,15 +69,21 @@ const MyBookings = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    if (!selectedBooking || selectedBooking.status !== 'completed') {
-      setAvailableContract(null);
-      return;
+  // Phòng đã xem xong (booking completed) là đủ điều kiện để tenant tự bắt
+  // đầu ký hợp đồng ngay — không cần chờ landlord tạo hợp đồng trước.
+  // createFromBooking vừa lấy vừa tạo (idempotent theo booking_id) nên bấm
+  // lại nhiều lần vẫn an toàn, không tạo trùng hợp đồng.
+  const handleStartContract = async (booking) => {
+    try {
+      setStartingContract(true);
+      const result = await contractService.createFromBooking(booking.booking_id);
+      navigate(`${basePath}/contract/${result.contractId}?bookingId=${booking.booking_id}`);
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Không thể mở hợp đồng cho lịch hẹn này.');
+    } finally {
+      setStartingContract(false);
     }
-    contractService.getTenantDraftForBooking(selectedBooking.booking_id)
-      .then(setAvailableContract)
-      .catch(() => setAvailableContract(null));
-  }, [selectedBooking]);
+  };
 
   const handleCancelBooking = async (bookingId) => {
     if (!window.confirm('Bạn có chắc chắn muốn hủy lịch hẹn này?')) return;
@@ -248,7 +258,7 @@ const MyBookings = () => {
                 </div>
                 <h3 className="mb-2 text-[24px] font-semibold leading-8 text-[#191b23]">Không tìm thấy lịch hẹn</h3>
                 <p className="mb-8 max-w-sm text-[16px] leading-6 text-[#434655]">Bạn có thể đổi bộ lọc hoặc tiếp tục khám phá các phòng đang hot nhất hiện nay.</p>
-                <Link to="/tenant/discover" className="rounded-lg bg-[#004ac6] px-8 py-3 text-[14px] font-bold text-white transition-all hover:bg-[#2563eb]">
+                <Link to="/guest/discover" className="rounded-lg bg-[#004ac6] px-8 py-3 text-[14px] font-bold text-white transition-all hover:bg-[#2563eb]">
                   Tiếp tục tìm phòng
                 </Link>
               </div>
@@ -326,12 +336,13 @@ const MyBookings = () => {
                         <Phone size={18} /> Gọi điện ngay
                       </a>
 
-                      {selectedBooking.status === 'completed' && availableContract && (
+                      {selectedBooking.status === 'completed' && (
                         <button
-                          onClick={() => navigate(`/tenant/contract/${availableContract.contract_id}?bookingId=${selectedBooking.booking_id}`)}
-                          className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#004ac6] px-4 py-3 text-[14px] font-bold text-white transition-colors hover:bg-[#2563eb]"
+                          onClick={() => handleStartContract(selectedBooking)}
+                          disabled={startingContract}
+                          className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#004ac6] px-4 py-3 text-[14px] font-bold text-white transition-colors hover:bg-[#2563eb] disabled:opacity-50"
                         >
-                          <FileText size={18} /> Xem và ký hợp đồng online
+                          <FileText size={18} /> {startingContract ? 'Đang mở hợp đồng...' : 'Xem và ký hợp đồng online'}
                         </button>
                       )}
 

@@ -3,33 +3,40 @@ import { Link, useNavigate, useSearchParams, useLocation } from 'react-router-do
 import { useDispatch, useSelector } from 'react-redux';
 import { toast } from 'react-hot-toast';
 import {
+  ArrowUpDown,
   Award,
   BadgeCheck,
+  Banknote,
+  Bed,
   ChevronLeft,
   ChevronRight,
   Clock3,
-  Filter,
+  Flame,
   Heart,
   Home,
   MapPin,
-  MoveRight,
   ParkingCircle,
+  PawPrint,
   Refrigerator,
   Ruler,
-  Search,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
   Star,
+  Sun,
+  TrendingUp,
+  Users2,
   WashingMachine,
-  Wifi,
   Wind,
 } from 'lucide-react';
 import api from '../../services/api';
 import listingService from '../../services/listingService';
 import { toggleSaveListing } from '../../features/savedListings/savedListingsSlice';
+import Footer from '../../components/layout/Footer';
 import TenantSiteNavbar from '../../components/layout/TenantSiteNavbar';
 import provincesData from '../../data/vietnam_provinces.json';
+import { resolveQuickCategoryTabs } from '../../utils/quickCategories';
+import { getRoleBasePath } from '../../utils/rolePaths';
 
 const removeAccents = (str) => {
   if (!str) return '';
@@ -132,16 +139,13 @@ const LocationSelector = ({ value, onChange, onSelectLocation }) => {
 
   return (
     <div id="location-selector-container" className="relative flex-1 min-w-0">
-      <div className="flex items-center gap-3 rounded-[10px] border border-[#e2e8f0] px-4 py-3.5 bg-white focus-within:border-[var(--primary)] focus-within:ring-2 focus-within:ring-[var(--primary)]/10 transition-all">
-        <MapPin size={18} className="text-[#737686] shrink-0" />
-        <input 
-          value={inputValue} 
-          onChange={handleInputChange}
-          onFocus={() => setIsOpen(true)}
-          placeholder="Khu vực (Tỉnh thành, Quận huyện...)" 
-          className="w-full border-none bg-transparent p-0 text-[16px] outline-none placeholder:text-[#737686]" 
-        />
-      </div>
+      <input
+        value={inputValue}
+        onChange={handleInputChange}
+        onFocus={() => setIsOpen(true)}
+        placeholder="Khu vực (Quận, Phường...)"
+        className="w-full border-none bg-transparent p-0 py-3 text-[16px] outline-none placeholder:text-[#737686]"
+      />
 
       {isOpen && (
         <div className="absolute left-0 mt-2 z-50 w-[290px] sm:w-[420px] max-h-[320px] overflow-y-auto rounded-[12px] border border-[#e2e8f0] bg-white p-3 shadow-[0_12px_30px_rgba(0,0,0,0.15)] no-scrollbar">
@@ -208,38 +212,24 @@ const LocationSelector = ({ value, onChange, onSelectLocation }) => {
   );
 };
 
-const PRICE_RANGES = [
-  { id: 'all', label: 'Giá' },
-  { id: 'under_3', label: 'Dưới 3 triệu', min: 0, max: 3000000 },
-  { id: '3_to_5', label: '3 - 5 triệu', min: 3000000, max: 5000000 },
-  { id: '5_to_10', label: '5 - 10 triệu', min: 5000000, max: 10000000 },
-  { id: '10_to_20', label: '10 - 20 triệu', min: 10000000, max: 20000000 },
-  { id: 'over_20', label: 'Trên 20 triệu', min: 20000000, max: Infinity },
-];
+const PRICE_SLIDER_MAX = 20000000; // "20tr+" trên thanh trượt nghĩa là không giới hạn giá trên
 
 const AREA_RANGES = [
   { id: 'all', label: 'Tất cả', min: 0, max: Infinity },
-  { id: 'under_20', label: 'Dưới 20m²', min: 0, max: 20 },
-  { id: '20_to_30', label: 'Từ 20m² - 30m²', min: 20, max: 30 },
-  { id: '30_to_50', label: 'Từ 30m² - 50m²', min: 30, max: 50 },
-  { id: '50_to_70', label: 'Từ 50m² - 70m²', min: 50, max: 70 },
-  { id: '70_to_90', label: 'Từ 70m² - 90m²', min: 70, max: 90 },
-  { id: 'over_90', label: 'Trên 90m²', min: 90, max: Infinity },
+  { id: 'under_20', label: '< 20m²', min: 0, max: 20 },
+  { id: '20_to_35', label: '20 – 35m²', min: 20, max: 35 },
+  { id: 'over_35', label: '> 35m²', min: 35, max: Infinity },
 ];
 
-const HIGHLIGHTS = [
-  { id: 'wifi', label: 'Có Wi-Fi' },
-  { id: 'furnished', label: 'Đầy đủ nội thất' },
-  { id: 'mezzanine', label: 'Có gác' },
-  { id: 'kitchen_shelf', label: 'Kệ bếp' },
-  { id: 'air_conditioner', label: 'Có máy lạnh' },
-  { id: 'washing_machine', label: 'Có máy giặt' },
-  { id: 'refrigerator', label: 'Có tủ lạnh' },
-  { id: 'elevator', label: 'Có thang máy' },
-  { id: 'no_landlord', label: 'Không chung chủ' },
-  { id: 'free_time', label: 'Giờ giấc tự do' },
-  { id: 'security', label: 'Có bảo vệ 24/24' },
-  { id: 'parking_basement', label: 'Có hầm để xe' },
+// Khớp theo cột boolean thật của phòng khi có, và dự phòng bằng so khớp từ khóa trong
+// chuỗi tiện nghi tự do (dữ liệu tin đăng cũ lưu tiện nghi dạng mảng chuỗi tiếng Việt).
+const AMENITY_CHIPS = [
+  { id: 'air_conditioner', label: 'Điều hòa', icon: Wind, boolKeys: ['has_ac'], keywords: ['dieu hoa'] },
+  { id: 'fridge', label: 'Tủ lạnh', icon: Refrigerator, boolKeys: [], keywords: ['tu lanh', 'fridge'] },
+  { id: 'washing_machine', label: 'Máy giặt', icon: WashingMachine, boolKeys: [], keywords: ['may giat'] },
+  { id: 'balcony', label: 'Ban công', icon: Sun, boolKeys: ['has_balcony'], keywords: ['ban cong'] },
+  { id: 'elevator', label: 'Thang máy', icon: ArrowUpDown, boolKeys: ['has_elevator', 'building_has_elevator'], keywords: ['thang may'] },
+  { id: 'parking', label: 'Để xe', icon: ParkingCircle, boolKeys: ['has_parking'], keywords: ['bai xe', 'cho do xe', 'de xe', 'gui xe', 'cho o to'] },
 ];
 
 const COMMITMENTS = [
@@ -253,14 +243,14 @@ const defaultHeroImage = 'https://images.unsplash.com/photo-1522708323590-d24dbb
 
 const formatCurrency = (value) => new Intl.NumberFormat('vi-VN').format(Number(value || 0));
 
-const formatCompactPrice = (price) => {
+// "12.5tr" kiểu viết tắt dùng xuyên suốt card và sidebar, khớp mockup.
+const formatPriceCompact = (price) => {
   const p = Number(price || 0);
   if (p >= 1000000) {
     const millions = p / 1000000;
-    const formatted = millions.toFixed(1).replace('.0', '');
-    return `${formatted} triệu/tháng`;
+    return `${millions.toFixed(1).replace(/\.0$/, '')}tr`;
   }
-  return `${formatCurrency(p)}đ/tháng`;
+  return `${formatCurrency(p)}đ`;
 };
 
 const timeAgo = (dateString, currentNow) => {
@@ -282,6 +272,41 @@ const timeAgo = (dateString, currentNow) => {
   return `${diffDays} ngày trước`;
 };
 
+// Chủ trọ mua gói quảng bá (premium_services: featured / top_rank / super_vip) qua
+// "Đẩy Tin Quảng Cáo" ở trang Quản lý tin đăng; listingModel join ra premium_badge
+// = badge_type thật đang còn hiệu lực (premium_until > now). Badge hiển thị đúng
+// theo gói đã mua, không gắn cứng "VIP" cho mọi tin được quảng bá.
+const getPremiumBadge = (item) => {
+  if (!item.premium_until || new Date(item.premium_until) <= new Date()) return null;
+  switch (item.premium_badge) {
+    case 'super_vip':
+      return { label: 'VIP', className: 'bg-[#943700]', Icon: Star, filled: true };
+    case 'top_rank':
+      return { label: 'Tin Top', className: 'bg-[#515d81]', Icon: TrendingUp, filled: false };
+    case 'featured':
+    default:
+      return { label: 'Nổi bật', className: 'bg-[var(--primary)]', Icon: null, filled: false };
+  }
+};
+
+const amenityText = (item) => {
+  let raw = item.amenities;
+  try {
+    raw = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  } catch {
+    raw = [];
+  }
+  if (Array.isArray(raw)) return removeAccents(raw.join(' '));
+  if (raw && typeof raw === 'object') return removeAccents(Object.keys(raw).join(' '));
+  return '';
+};
+
+const matchesAmenityChip = (item, chip) => {
+  if (chip.boolKeys.some(key => Number(item[key]) === 1)) return true;
+  const text = amenityText(item);
+  return chip.keywords.some(k => text.includes(k));
+};
+
 const splitImages = (value) => {
   if (!value) return [];
   if (Array.isArray(value)) return value;
@@ -299,70 +324,159 @@ const splitImages = (value) => {
 const ListingCard = ({ item, saved, onToggleSave }) => {
   const images = splitImages(item.images);
   const cover = images[0] || defaultHeroImage;
-  const isVip = item.premium_until && new Date(item.premium_until) > new Date();
+  const badge = getPremiumBadge(item);
 
   return (
-    <div className="group overflow-hidden rounded-[14px] border border-[#e2e8f0] bg-white transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_12px_30px_rgba(0,0,0,0.08)]">
-      <Link to={`/tenant/room/${item.room_id}`} className="block">
+    <div className="group overflow-hidden rounded-card border border-[#e2e8f0] bg-white transition-shadow duration-300 hover:shadow-lg">
+      <Link to={`/guest/room/${item.room_id}`} className="block">
         <div className="relative aspect-[4/5] overflow-hidden bg-slate-100">
-          <img src={cover} alt={item.title} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0c1a3a]/70 via-transparent to-transparent" />
-          <div className="absolute left-4 top-4 flex flex-wrap gap-2">
-            {isVip && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#943700] px-3 py-1 text-[11px] font-semibold text-white shadow-sm">
-                <Sparkles size={12} fill="currentColor" /> VIP
+          <img src={cover} alt={item.title} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110" />
+          {badge && (
+            <div className="absolute left-4 top-4">
+              <span className={`inline-flex items-center gap-1 rounded-full ${badge.className} px-3 py-1 text-[11px] font-semibold text-white shadow-sm`}>
+                {badge.Icon && <badge.Icon size={12} fill={badge.filled ? 'currentColor' : 'none'} />} {badge.label}
               </span>
-            )}
-            <span className="inline-flex items-center rounded-full bg-white/90 px-3 py-1 text-[11px] font-semibold text-[#0c1a3a] shadow-sm backdrop-blur">
-              {item.property_type || item.category_name || item.type_name || item.room_type || 'Tin đăng'}
-            </span>
-          </div>
+            </div>
+          )}
           <button
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
               onToggleSave(item.listing_id);
             }}
-            className={`absolute right-4 top-4 inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/20 backdrop-blur-md transition-colors ${saved ? 'bg-[#ba1a1a] text-white' : 'bg-white/90 text-[#ba1a1a] hover:bg-[#ba1a1a] hover:text-white'}`}
+            className="absolute right-4 top-4 inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur-md transition-colors hover:text-[#ba1a1a]"
             aria-label={saved ? 'Bỏ lưu tin' : 'Lưu tin'}
           >
-            <Heart size={18} className={saved ? 'fill-white' : ''} />
+            <Heart size={18} className={saved ? 'fill-[#ba1a1a] text-[#ba1a1a]' : ''} />
           </button>
-          <div className="absolute bottom-4 left-4 right-4 text-white text-[12px] font-medium flex items-center gap-2">
-            <MapPin size={14} />
-            <span className="line-clamp-1">{item.building_name || item.address || 'Đang cập nhật địa chỉ'}</span>
+          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent p-4">
+            <p className="text-[13px] font-medium text-white line-clamp-1">{item.building_name || item.address || 'Đang cập nhật địa chỉ'}</p>
           </div>
         </div>
       </Link>
-      <div className="p-4 md:p-5">
-        <Link to={`/tenant/room/${item.room_id}`}>
-          <h3 className="mb-2 line-clamp-2 text-[18px] font-semibold leading-7 text-[#191b23] transition-colors group-hover:text-[#004ac6]">{item.title}</h3>
+      <div className="p-4">
+        <Link to={`/guest/room/${item.room_id}`}>
+          <h4 className="mb-2 truncate text-[18px] font-semibold text-[#191b23] transition-colors group-hover:text-[var(--primary)]">{item.title}</h4>
         </Link>
-        <div className="mb-4 flex flex-wrap items-center gap-4 text-[14px] text-[#434655]">
-          <span className="inline-flex items-center gap-1"><Ruler size={16} /> {item.area ? `${item.area}m²` : 'Đang cập nhật'}</span>
-          <span className="inline-flex items-center gap-1"><Home size={16} /> {item.bedrooms ? `${item.bedrooms} PN` : '1 PN'}</span>
-        </div>
-        <div className="mb-4 flex items-center gap-2 text-[12px] text-[#515d81]">
-          <Star size={14} className="fill-[#943700] text-[#943700]" />
-          <span className="font-semibold text-[#191b23]">4.9</span>
-          <span>·</span>
-          <span className="line-clamp-1">{item.address || item.building_name || 'Khu vực trung tâm'}</span>
+        <div className="mb-4 flex items-center gap-4 text-[14px] text-[#737686]">
+          <span className="inline-flex items-center gap-1"><Ruler size={18} /> {item.area ? `${item.area}m²` : 'Đang cập nhật'}</span>
+          <span className="inline-flex items-center gap-1"><Bed size={18} /> {item.bedrooms ? `${item.bedrooms} PN` : '1 PN'}</span>
         </div>
         <div className="flex items-center justify-between border-t border-[#e2e8f0] pt-4">
-          <div>
-            <p className="text-[12px] font-medium text-[#737686]">Giá thuê</p>
-            <p className="text-[24px] font-bold tracking-tight text-[#004ac6]">
-              {formatCurrency(item.rent_price || 0)}<span className="text-[14px] font-medium text-[#737686]">/tháng</span>
-            </p>
+          <div className="flex flex-col">
+            <span className="text-[12px] text-[#737686]">Giá thuê</span>
+            <span className="text-[24px] font-bold text-[var(--primary)]">
+              {formatPriceCompact(item.rent_price)}<span className="text-[14px] font-normal text-[#737686]">/tháng</span>
+            </span>
           </div>
-          <Link to={`/tenant/room/${item.room_id}`} className="inline-flex h-11 w-11 items-center justify-center rounded-[8px] bg-[#dae2ff] text-[#0c1a3a] transition-colors hover:bg-[#004ac6] hover:text-white" aria-label="Xem chi tiết">
-            <MoveRight size={18} />
+          <Link to={`/guest/room/${item.room_id}`} className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-[#dae2ff] text-[#0c1a3a] transition-colors hover:bg-[var(--primary)] hover:text-white" aria-label="Xem chi tiết">
+            <ChevronRight size={20} />
           </Link>
         </div>
       </div>
     </div>
   );
 };
+
+const InlineFilterPanel = ({
+  priceMax,
+  setPriceMax,
+  areaBucket,
+  setAreaBucket,
+  selectedAmenities,
+  toggleAmenity,
+  petsOnly,
+  setPetsOnly,
+  roommateOnly,
+  setRoommateOnly,
+  windowOnly,
+  setWindowOnly,
+  onReset,
+}) => (
+  <div className="rounded-card border border-[#e2e8f0] bg-white p-5">
+    <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-3">
+      <div>
+        <div className="mb-4 flex items-center justify-between">
+          <h3 className="text-[18px] font-bold text-[#191b23]">Khoảng giá</h3>
+          <span className="rounded-full bg-[var(--primary)]/10 px-2.5 py-0.5 text-[12px] font-semibold text-[var(--primary)]">
+            {priceMax >= PRICE_SLIDER_MAX ? `0 – ${PRICE_SLIDER_MAX / 1000000}tr+` : `0 – ${Math.round(priceMax / 1000000)}tr`}
+          </span>
+        </div>
+        <div className="px-2">
+          <input
+            type="range"
+            min="0"
+            max={PRICE_SLIDER_MAX / 1000000}
+            step="1"
+            value={Math.round(priceMax / 1000000)}
+            onChange={(e) => setPriceMax(Number(e.target.value) * 1000000)}
+            className="h-2 w-full cursor-pointer appearance-none rounded-lg bg-[#e1e2ed] accent-[var(--primary)]"
+          />
+          <div className="mt-3 flex justify-between text-[12px] font-medium text-[#737686]">
+            <span>0 tr</span>
+            <span>20 tr+</span>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <h3 className="mb-4 text-[18px] font-bold text-[#191b23]">Diện tích</h3>
+        <div className="flex flex-wrap gap-2">
+          {AREA_RANGES.map(range => (
+            <button
+              key={range.id}
+              type="button"
+              onClick={() => setAreaBucket(range.id)}
+              className={`rounded-lg border px-3 py-1.5 text-[13px] font-semibold transition-colors ${areaBucket === range.id ? 'border-[var(--primary)] bg-[var(--primary)]/5 text-[var(--primary)]' : 'border-[#e2e8f0] text-[#434655] hover:border-gray-300'}`}
+            >
+              {range.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <h3 className="mb-4 text-[18px] font-bold text-[#191b23]">Tiện nghi</h3>
+        <div className="flex flex-wrap gap-2">
+          {AMENITY_CHIPS.map(chip => {
+            const active = selectedAmenities.includes(chip.id);
+            const Icon = chip.icon;
+            return (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => toggleAmenity(chip.id)}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] font-medium transition-colors ${active ? 'border-[var(--primary)] bg-[var(--primary)]/5 text-[var(--primary)]' : 'border-[#e2e8f0] text-[#434655] hover:border-gray-300'}`}
+              >
+                <Icon size={14} /> {chip.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-4 border-t border-[#e2e8f0] pt-4">
+      <div className="flex flex-wrap items-center gap-6">
+        <label className="inline-flex cursor-pointer items-center gap-2 text-[14px] font-medium text-[#191b23]">
+          <input type="checkbox" checked={petsOnly} onChange={(e) => setPetsOnly(e.target.checked)} className="rounded border-[#c3c6d7] text-[var(--primary)] accent-[var(--primary)] focus:ring-0" />
+          <PawPrint size={16} className="text-[#737686]" /> Cho phép nuôi thú cưng
+        </label>
+        <label className="inline-flex cursor-pointer items-center gap-2 text-[14px] font-medium text-[#191b23]">
+          <input type="checkbox" checked={roommateOnly} onChange={(e) => setRoommateOnly(e.target.checked)} className="rounded border-[#c3c6d7] text-[var(--primary)] accent-[var(--primary)] focus:ring-0" />
+          <Users2 size={16} className="text-[#737686]" /> Ở ghép
+        </label>
+        <label className="inline-flex cursor-pointer items-center gap-2 text-[14px] font-medium text-[#191b23]">
+          <input type="checkbox" checked={windowOnly} onChange={(e) => setWindowOnly(e.target.checked)} className="rounded border-[#c3c6d7] text-[var(--primary)] accent-[var(--primary)] focus:ring-0" />
+          <Home size={16} className="text-[#737686]" /> Có cửa sổ
+        </label>
+      </div>
+      <button type="button" onClick={onReset} className="text-[13px] font-semibold text-[#737686] transition-colors hover:text-[var(--primary)]">
+        Đặt lại bộ lọc
+      </button>
+    </div>
+  </div>
+);
 
 const DiscoverRooms = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -375,11 +489,13 @@ const DiscoverRooms = () => {
   const [searchTerm, setSearchTerm] = useState(searchParams.get('search') || '');
   const [selectedLocation, setSelectedLocation] = useState(null);
   const [selectedCategory, setSelectedCategory] = useState(searchParams.get('category') || 'all');
-  const [selectedPrice, setSelectedPrice] = useState('all');
-  const [selectedArea, setSelectedArea] = useState('all');
-  const [selectedHighlights, setSelectedHighlights] = useState([]);
-  const [activeTab, setActiveTab] = useState('recommended');
-  const [sortBy, setSortBy] = useState('newest');
+  const [priceMax, setPriceMax] = useState(PRICE_SLIDER_MAX);
+  const [areaBucket, setAreaBucket] = useState('all');
+  const [selectedAmenities, setSelectedAmenities] = useState([]);
+  const [petsOnly, setPetsOnly] = useState(false);
+  const [roommateOnly, setRoommateOnly] = useState(false);
+  const [windowOnly, setWindowOnly] = useState(false);
+  const [sortBy, setSortBy] = useState('recommended');
   const [listings, setListings] = useState([]);
   const [banners, setBanners] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -396,34 +512,11 @@ const DiscoverRooms = () => {
     return () => clearInterval(interval);
   }, []);
 
-  // Advanced Filter Modal States
-  const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
-  const [tempPrice, setTempPrice] = useState('all');
-  const [tempCategory, setTempCategory] = useState('all');
-  const [tempArea, setTempArea] = useState('all');
-  const [tempHighlights, setTempHighlights] = useState([]);
+  // Bộ lọc hiển thị dạng panel mở rộng ngay dưới thanh lọc nhanh, áp dụng ngay khi thay đổi.
+  const [isFilterPanelOpen, setIsFilterPanelOpen] = useState(false);
 
-  const openFiltersModal = () => {
-    setTempPrice(selectedPrice);
-    setTempCategory(selectedCategory);
-    setTempArea(selectedArea);
-    setTempHighlights([...selectedHighlights]);
-    setIsFilterModalOpen(true);
-  };
-
-  const applyFilters = () => {
-    setSelectedPrice(tempPrice);
-    setSelectedCategory(tempCategory);
-    setSelectedArea(tempArea);
-    setSelectedHighlights(tempHighlights);
-    setIsFilterModalOpen(false);
-  };
-
-  const clearTempFilters = () => {
-    setTempPrice('all');
-    setTempCategory('all');
-    setTempArea('all');
-    setTempHighlights([]);
+  const toggleAmenity = (id) => {
+    setSelectedAmenities(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
   };
 
   useEffect(() => {
@@ -490,75 +583,46 @@ const DiscoverRooms = () => {
       }
       
       const matchesCategory = selectedCategory === 'all' || item.category_id === Number(selectedCategory);
-      const priceRange = PRICE_RANGES.find(r => r.id === selectedPrice);
-      const matchesPrice = selectedPrice === 'all' || (priceRange && (item.rent_price || 0) >= priceRange.min && (item.rent_price || 0) <= priceRange.max);
-      
-      let itemAm = {};
-      try {
-        itemAm = typeof item.amenities === 'string' ? JSON.parse(item.amenities) : (item.amenities || {});
-      } catch {
-        itemAm = {};
-      }
+      const matchesPrice = priceMax >= PRICE_SLIDER_MAX || (item.rent_price || 0) <= priceMax;
 
-      const checkHighlight = (amObj, hlId) => {
-        if (hlId === 'refrigerator' || hlId === 'fridge') {
-          return amObj.refrigerator || amObj.fridge;
-        }
-        if (hlId === 'air_conditioner') {
-          return amObj.air_conditioner || amObj.airConditioner || amObj.ac;
-        }
-        if (hlId === 'washing_machine') {
-          return amObj.washing_machine || amObj.washingMachine;
-        }
-        if (hlId === 'kitchen_shelf') {
-          return amObj.kitchen_shelf || amObj.kitchen || amObj.kitchenShelf;
-        }
-        if (hlId === 'no_landlord') {
-          return amObj.no_landlord || amObj.noLandlord;
-        }
-        if (hlId === 'free_time') {
-          return amObj.free_time || amObj.freeTime || amObj.hours;
-        }
-        if (hlId === 'parking_basement') {
-          return amObj.parking_basement || amObj.parkingBasement || amObj.parking;
-        }
-        return amObj[hlId];
-      };
+      const areaRange = AREA_RANGES.find(r => r.id === areaBucket);
+      const matchesArea = areaBucket === 'all' || (areaRange && (item.area || 0) >= areaRange.min && (item.area || 0) <= areaRange.max);
 
-      const areaRange = AREA_RANGES.find(r => r.id === selectedArea);
-      const matchesArea = selectedArea === 'all' || (areaRange && (item.area || 0) >= areaRange.min && (item.area || 0) <= areaRange.max);
+      const matchesAmenities = selectedAmenities.length === 0 || selectedAmenities.every(id => {
+        const chip = AMENITY_CHIPS.find(c => c.id === id);
+        return chip && matchesAmenityChip(item, chip);
+      });
 
-      const matchesHighlights = selectedHighlights.length === 0 || selectedHighlights.every(hl => checkHighlight(itemAm, hl));
+      const matchesPets = !petsOnly || Number(item.allow_pets) === 1;
+      const matchesRoommate = !roommateOnly || Number(item.max_occupants || 0) >= 2;
+      const matchesWindow = !windowOnly || Number(item.has_window) === 1;
 
-      return matchesSearch && matchesCategory && matchesPrice && matchesArea && matchesHighlights;
+      return matchesSearch && matchesCategory && matchesPrice && matchesArea && matchesAmenities && matchesPets && matchesRoommate && matchesWindow;
     });
 
     const sortFunction = (a, b) => {
       if (sortBy === 'price_asc') return Number(a.rent_price || 0) - Number(b.rent_price || 0);
       if (sortBy === 'price_desc') return Number(b.rent_price || 0) - Number(a.rent_price || 0);
-
-      if (activeTab === 'newest') {
-        return new Date(b.created_at || 0) - new Date(a.created_at || 0);
-      }
+      if (sortBy === 'newest') return new Date(b.created_at || 0) - new Date(a.created_at || 0);
 
       const aVip = a.premium_until && new Date(a.premium_until) > new Date();
       const bVip = b.premium_until && new Date(b.premium_until) > new Date();
-      
+
       if (aVip && !bVip) return -1;
       if (!aVip && bVip) return 1;
-      
+
       return new Date(b.created_at || 0) - new Date(a.created_at || 0);
     };
 
     return [...result].sort(sortFunction);
-  }, [listings, searchTerm, selectedLocation, selectedCategory, selectedPrice, sortBy, selectedArea, selectedHighlights, activeTab]);
+  }, [listings, searchTerm, selectedLocation, selectedCategory, priceMax, sortBy, areaBucket, selectedAmenities, petsOnly, roommateOnly, windowOnly]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / itemsPerPage));
   const visibleListings = filtered.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchTerm, selectedCategory, selectedPrice, itemsPerPage, sortBy, selectedArea, selectedHighlights, activeTab]);
+  }, [searchTerm, selectedCategory, priceMax, itemsPerPage, sortBy, areaBucket, selectedAmenities, petsOnly, roommateOnly, windowOnly]);
 
   const heroBanner = banners.find(b => b.type === 'home_banner');
   const heroImage = splitImages(heroBanner?.image_url)[0] || defaultHeroImage;
@@ -571,17 +635,31 @@ const DiscoverRooms = () => {
       .slice(0, 5);
   }, [listings]);
 
+  const featuredListings = useMemo(() => {
+    return listings
+      .filter(item => item.premium_until && new Date(item.premium_until) > new Date())
+      .sort((a, b) => Number(b.reputation_score || 0) - Number(a.reputation_score || 0))
+      .slice(0, 3);
+  }, [listings]);
+
   const primary = themeConfig.primary_color || '#004ac6';
+
+  const quickCategoryTabs = useMemo(() => resolveQuickCategoryTabs(categories), [categories]);
+
+  const activeFilterCount = (priceMax < PRICE_SLIDER_MAX ? 1 : 0) + (areaBucket !== 'all' ? 1 : 0) + selectedAmenities.length
+    + (petsOnly ? 1 : 0) + (roommateOnly ? 1 : 0) + (windowOnly ? 1 : 0);
 
   const resetFilters = () => {
     setSearchTerm('');
     setSelectedLocation(null);
     setSelectedCategory('all');
-    setSelectedPrice('all');
-    setSelectedArea('all');
-    setSelectedHighlights([]);
-    setSortBy('newest');
-    setActiveTab('recommended');
+    setPriceMax(PRICE_SLIDER_MAX);
+    setAreaBucket('all');
+    setSelectedAmenities([]);
+    setPetsOnly(false);
+    setRoommateOnly(false);
+    setWindowOnly(false);
+    setSortBy('recommended');
   };
 
   return (
@@ -589,42 +667,40 @@ const DiscoverRooms = () => {
       <style>{`:root { --primary: ${primary}; } .no-scrollbar::-webkit-scrollbar { display: none; } .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }`}</style>
 
       <TenantSiteNavbar primaryColor={primary}>
-        <div className="border-t border-[#e2e8f0] bg-white shadow-sm">
-          <div className="mx-auto max-w-[1280px] px-4 md:px-8 py-4 flex items-center gap-8 overflow-x-auto no-scrollbar scroll-smooth">
-            {[
-              { id: '1', name: 'Phòng trọ' },
-              { id: '3', name: 'Nhà nguyên căn' },
-              { id: '2', name: 'Căn hộ chung cư' },
-              { id: '8', name: 'Căn hộ mini' },
-              { id: '5', name: 'Ở ghép' },
-              { id: 'roommates', name: 'Tìm bạn cùng phòng' }
-            ].filter(cat => cat.id !== 'roommates' || user?.role === 'tenant').map(cat => {
-              const isActive = selectedCategory === cat.id;
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => {
-                    if (cat.id === 'roommates') {
-                      navigate('/tenant/roommates');
-                      return;
-                    }
-                    setSelectedCategory(cat.id);
-                    setSearchParams(prev => {
-                      prev.set('category', cat.id);
-                      return prev;
-                    });
-                  }}
-                  className={`pb-1 transition-all border-b-2 whitespace-nowrap text-[13px] ${
-                    isActive
-                      ? 'border-[var(--primary)] text-[var(--primary)] font-bold'
-                      : 'border-transparent text-[#515d81] hover:text-[var(--primary)] hover:border-[var(--primary)]/30 font-semibold'
-                  }`}
-                >
-                  {cat.name}
-                </button>
-              );
-            })}
+        <div className="border-t border-[#e2e8f0] bg-white">
+          <div className="mx-auto max-w-[1280px] px-4 md:px-8 py-3 flex items-center gap-3 overflow-x-auto no-scrollbar">
+            <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar scroll-smooth">
+              {[
+                ...quickCategoryTabs,
+                { id: 'roommates', name: 'Tìm bạn cùng phòng' }
+              ].map(cat => {
+                const isActive = selectedCategory === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => {
+                      if (cat.id === 'roommates') {
+                        navigate(`${getRoleBasePath(user?.role)}/roommates`);
+                        return;
+                      }
+                      setSelectedCategory(cat.id);
+                      setSearchParams(prev => {
+                        prev.set('category', cat.id);
+                        return prev;
+                      });
+                    }}
+                    className={`rounded-full border px-4 py-2 text-[13px] whitespace-nowrap transition-colors shrink-0 ${
+                      isActive
+                        ? 'border-[var(--primary)] bg-[var(--primary)] text-white font-bold shadow-sm'
+                        : 'border-[#e2e8f0] text-[#515d81] hover:border-[var(--primary)]/40 hover:text-[var(--primary)] font-semibold'
+                    }`}
+                  >
+                    {cat.name}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
       </TenantSiteNavbar>
@@ -633,19 +709,17 @@ const DiscoverRooms = () => {
         <section className="relative z-[45]">
           <div className="absolute inset-0">
             <img src={heroImage} alt="Discover rooms hero" className="h-full w-full object-cover" />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#0c1a3a]/85 via-[#0c1a3a]/55 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#0c1a3a]/80 to-transparent" />
           </div>
-            <div className="relative mx-auto flex min-h-[520px] max-w-[1280px] items-center px-4 py-20 md:py-24 md:px-8">
-              <div className="max-w-3xl w-full">
-                <span className="mb-5 inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-[12px] font-semibold uppercase tracking-[0.2em] text-white backdrop-blur">
-                  <Sparkles size={14} /> Danh sách phòng
-                </span>
-                <h1 className="mb-6 text-[36px] font-bold leading-[44px] tracking-[-0.01em] text-white md:text-[52px] md:leading-[60px]">{heroTitle}</h1>
-                <p className="mb-10 max-w-xl text-[16px] leading-7 text-white/85 md:text-[18px] md:leading-8">{heroSubtitle}</p>
-                <div className="rounded-[16px] border border-white/10 bg-white/95 backdrop-blur-md p-4 shadow-[0_20px_50px_rgba(12,26,58,0.15)] md:p-5 mt-2">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1.5fr_1.1fr_1.1fr_auto_auto] gap-4 items-center">
-                    <LocationSelector 
-                      value={searchTerm} 
+            <div className="relative mx-auto flex h-[500px] max-w-[1280px] items-center px-4 md:px-8 w-full">
+              <div className="max-w-2xl w-full">
+                <h1 className="mb-6 text-[36px] font-bold leading-[44px] tracking-[-0.01em] text-white md:text-[48px] md:leading-[56px]">{heroTitle}</h1>
+                <p className="mb-8 text-[16px] leading-7 text-white/80 md:text-[18px] md:leading-7">{heroSubtitle}</p>
+                <div className="rounded-xl bg-white p-2 shadow-lg flex flex-col md:flex-row items-stretch md:items-center gap-2">
+                  <div className="flex-1 flex items-center px-4 border-[#c3c6d7] md:border-r w-full">
+                    <MapPin size={18} className="text-[#737686] mr-2 shrink-0" />
+                    <LocationSelector
+                      value={searchTerm}
                       onChange={(val) => {
                         setSearchTerm(val);
                         setSelectedLocation(null);
@@ -655,88 +729,103 @@ const DiscoverRooms = () => {
                         setSearchTerm(loc.district ? `${loc.district}, ${loc.province}` : loc.province);
                       }}
                     />
-                    <div className="flex items-center gap-3 rounded-[10px] border border-[#e2e8f0] px-4 py-3.5 bg-white hover:border-gray-300 focus-within:border-[var(--primary)] focus-within:ring-2 focus-within:ring-[var(--primary)]/10 transition-all">
-                      <SlidersHorizontal size={18} className="text-[#737686]" />
-                      <select value={selectedPrice} onChange={(e) => setSelectedPrice(e.target.value)} className="w-full border-none bg-transparent p-0 text-[16px] outline-none cursor-pointer font-medium text-gray-700 bg-white">
-                        {PRICE_RANGES.map(range => <option key={range.id} value={range.id}>{range.label}</option>)}
-                      </select>
-                    </div>
-                    <div className="flex items-center gap-3 rounded-[10px] border border-[#e2e8f0] px-4 py-3.5 bg-white hover:border-gray-300 focus-within:border-[var(--primary)] focus-within:ring-2 focus-within:ring-[var(--primary)]/10 transition-all">
-                      <span className="text-[14px] text-[#737686] whitespace-nowrap font-medium">Sắp xếp:</span>
-                      <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="w-full border-none bg-transparent p-0 text-[16px] outline-none cursor-pointer font-bold text-gray-700 bg-white">
-                        <option value="newest">Mới nhất</option>
-                        <option value="price_asc">Giá thấp đến cao</option>
-                        <option value="price_desc">Giá cao đến thấp</option>
-                      </select>
-                    </div>
-                    <button 
-                      type="button"
-                      onClick={openFiltersModal} 
-                      className="inline-flex h-[52px] items-center justify-center gap-2 rounded-[10px] border border-[var(--primary)] bg-[var(--primary)]/5 px-5 py-3.5 text-[14px] font-bold text-[var(--primary)] transition-all hover:bg-[var(--primary)]/10 hover:shadow-sm"
-                    >
-                      <Filter size={18} />
-                      <span>Bộ lọc</span>
-                      {(selectedArea !== 'all' || selectedHighlights.length > 0) && (
-                        <span className="ml-1 rounded-full bg-[var(--primary)] px-1.5 py-0.5 text-[10px] font-bold text-white">
-                          {(selectedArea !== 'all' ? 1 : 0) + selectedHighlights.length}
-                        </span>
-                      )}
-                    </button>
-                    <button onClick={() => document.getElementById('discover')?.scrollIntoView({ behavior: 'smooth' })} className="rounded-[10px] bg-[var(--primary)] px-6 py-3.5 h-[52px] text-[14px] font-bold text-white transition-all hover:opacity-95 hover:shadow-md whitespace-nowrap">
-                      Tìm kiếm ngay
-                    </button>
                   </div>
+                  <div className="flex-1 flex items-center px-4 border-[#c3c6d7] md:border-r w-full">
+                    <Banknote size={18} className="text-[#737686] mr-2 shrink-0" />
+                    <input
+                      type="number"
+                      min="0"
+                      max={PRICE_SLIDER_MAX / 1000000}
+                      placeholder="Mức giá tối đa"
+                      value={priceMax >= PRICE_SLIDER_MAX ? '' : Math.round(priceMax / 1000000)}
+                      onChange={(e) => setPriceMax(e.target.value === '' ? PRICE_SLIDER_MAX : Number(e.target.value) * 1000000)}
+                      className="w-full border-none bg-transparent p-0 py-3 text-[16px] outline-none placeholder:text-[#737686]"
+                    />
+                  </div>
+                  <button onClick={() => document.getElementById('discover')?.scrollIntoView({ behavior: 'smooth' })} className="rounded-lg bg-[var(--primary)] px-8 py-3 text-[14px] font-bold text-white transition-all hover:opacity-95 w-full md:w-auto whitespace-nowrap">
+                    Tìm kiếm ngay
+                  </button>
                 </div>
               </div>
             </div>
         </section>
 
-        <section id="discover" className="mx-auto max-w-[1280px] px-4 py-12 md:px-8 md:py-16 pb-28 md:pb-16">
-          <div className="grid gap-10 lg:grid-cols-[1fr_320px]">
+        <div className="sticky top-16 z-40 bg-white border-b border-[#e2e8f0]">
+          <div className="mx-auto max-w-[1280px] px-4 md:px-8 py-4 flex items-center gap-4 overflow-x-auto no-scrollbar">
+            <button
+              type="button"
+              onClick={() => setIsFilterPanelOpen(prev => !prev)}
+              aria-expanded={isFilterPanelOpen}
+              className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-[13px] font-bold shrink-0 transition-colors ${isFilterPanelOpen ? 'border-[var(--primary)] bg-[var(--primary)] text-white' : 'border-[var(--primary)] bg-[var(--primary)]/5 text-[var(--primary)] hover:bg-[var(--primary)]/10'}`}
+            >
+              <SlidersHorizontal size={15} /> Tất cả bộ lọc
+              {activeFilterCount > 0 && (
+                <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${isFilterPanelOpen ? 'bg-white text-[var(--primary)]' : 'bg-[var(--primary)] text-white'}`}>{activeFilterCount}</span>
+              )}
+            </button>
+            {quickCategoryTabs.length > 0 && (
+              <>
+                <div className="h-6 w-px bg-[#c3c6d7] shrink-0" />
+                {quickCategoryTabs.slice(0, 4).map(cat => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedCategory(cat.id);
+                      setSearchParams(prev => {
+                        prev.set('category', cat.id);
+                        return prev;
+                      });
+                    }}
+                    className={`rounded-full border px-4 py-2 text-[13px] font-semibold shrink-0 transition-colors ${selectedCategory === cat.id ? 'border-[var(--primary)] text-[var(--primary)] bg-[var(--primary)]/5' : 'border-[#c3c6d7] text-[#191b23] hover:border-[var(--primary)]'}`}
+                  >
+                    {cat.name}
+                  </button>
+                ))}
+              </>
+            )}
+          </div>
+        </div>
 
-            <main>
-              <div className="mb-8 flex items-center justify-between border-b border-[#e2e8f0]">
-                <div className="flex gap-8 text-[16px] font-bold text-gray-500">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveTab('recommended');
-                      setSortBy('newest');
-                    }}
-                    className={`pb-3 border-b-2 transition-all ${
-                      activeTab === 'recommended' && sortBy === 'newest'
-                        ? 'border-[var(--primary)] text-[var(--primary)] font-extrabold'
-                        : 'border-transparent hover:text-gray-800'
-                    }`}
-                  >
-                    Đề xuất
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveTab('newest');
-                      setSortBy('newest');
-                    }}
-                    className={`pb-3 border-b-2 transition-all ${
-                      activeTab === 'newest' && sortBy === 'newest'
-                        ? 'border-[var(--primary)] text-[var(--primary)] font-extrabold'
-                        : 'border-transparent hover:text-gray-800'
-                    }`}
-                  >
-                    Mới đăng
-                  </button>
-                </div>
-                
-                <span className="text-[12px] font-semibold uppercase tracking-wider text-gray-400 pb-3">
-                  {filtered.length} kết quả
-                </span>
+        <section id="discover" className="mx-auto max-w-[1280px] px-4 py-12 md:px-8 md:py-16 pb-28 md:pb-16">
+          {isFilterPanelOpen && (
+            <div className="mb-8">
+              <InlineFilterPanel
+                priceMax={priceMax}
+                setPriceMax={setPriceMax}
+                areaBucket={areaBucket}
+                setAreaBucket={setAreaBucket}
+                selectedAmenities={selectedAmenities}
+                toggleAmenity={toggleAmenity}
+                petsOnly={petsOnly}
+                setPetsOnly={setPetsOnly}
+                roommateOnly={roommateOnly}
+                setRoommateOnly={setRoommateOnly}
+                windowOnly={windowOnly}
+                setWindowOnly={setWindowOnly}
+                onReset={resetFilters}
+              />
+            </div>
+          )}
+
+          <div className="flex flex-col gap-6 lg:flex-row">
+            <main className="min-w-0 flex-1">
+              <div className="mb-4 flex items-center gap-2">
+                <span className="text-[14px] text-[#737686] whitespace-nowrap">Sắp xếp:</span>
+                <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="border-none bg-transparent p-0 text-[14px] font-bold text-[#191b23] outline-none cursor-pointer">
+                  <option value="recommended">Đề xuất</option>
+                  <option value="newest">Mới nhất</option>
+                  <option value="price_asc">Giá thấp đến cao</option>
+                  <option value="price_desc">Giá cao đến thấp</option>
+                </select>
+                <span className="ml-auto text-[13px] font-medium text-[#737686] whitespace-nowrap">{filtered.length} kết quả</span>
               </div>
 
               {loading ? (
                 <div className="flex items-center justify-center py-24"><div className="h-10 w-10 animate-spin rounded-full border-2 border-[var(--primary)] border-t-transparent" /></div>
               ) : visibleListings.length > 0 ? (
                 <>
-                  <div className="grid grid-cols-1 gap-8 md:grid-cols-2 xl:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
                     {visibleListings.map(item => (
                       <ListingCard
                         key={item.listing_id}
@@ -758,43 +847,29 @@ const DiscoverRooms = () => {
                     ))}
                   </div>
 
-                  <div className="mt-12 grid gap-6 rounded-[16px] border border-[#e2e8f0] bg-white p-6 md:grid-cols-3 shadow-sm">
-                    <div>
-                      <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-[#737686]">Danh mục đang lọc</p>
-                      <p className="mt-1.5 text-[16px] font-semibold text-[#191b23]">{selectedCategory === 'all' ? 'Tất cả danh mục' : (categories.find(cat => String(cat.category_id) === String(selectedCategory))?.name || 'Danh mục')}</p>
-                    </div>
-                    <div>
-                      <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-[#737686]">Khoảng diện tích</p>
-                      <p className="mt-1.5 text-[16px] font-semibold text-[#191b23]">{AREA_RANGES.find(r => r.id === selectedArea)?.label || 'Tất cả'}</p>
-                    </div>
-                    <div>
-                      <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-[#737686]">Đặc điểm nổi bật</p>
-                      <p className="mt-1.5 text-[16px] font-semibold text-[#191b23]">{selectedHighlights.length > 0 ? `${selectedHighlights.length} đặc điểm` : 'Không giới hạn'}</p>
-                    </div>
-                  </div>
-
                   {totalPages > 1 && (
-                    <div className="mt-14 flex items-center justify-center gap-3">
-                      <button disabled={currentPage === 1} onClick={() => setCurrentPage(p => p - 1)} className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#e2e8f0] text-[#191b23] transition-colors hover:border-[var(--primary)] hover:text-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-40">
+                    <div className="mt-8 flex items-center justify-center gap-2">
+                      <button aria-label="Trang trước" disabled={currentPage === 1} onClick={() => setCurrentPage(p => p - 1)} className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#e2e8f0] text-[#737686] transition-colors hover:border-[var(--primary)] hover:text-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-40">
                         <ChevronLeft size={18} />
                       </button>
                       {Array.from({ length: totalPages }).map((_, index) => {
                         const page = index + 1;
                         if (totalPages > 7 && page !== 1 && page !== totalPages && Math.abs(page - currentPage) > 2) {
-                          if (page === 2 || page === totalPages - 1) return <span key={page} className="px-1 text-[#c3c6d7]">…</span>;
+                          if (page === 2 || page === totalPages - 1) return <span key={page} className="flex h-10 w-10 items-center justify-center text-[#737686]">…</span>;
                           return null;
                         }
                         return (
                           <button
                             key={page}
+                            aria-current={currentPage === page ? 'page' : undefined}
                             onClick={() => setCurrentPage(page)}
-                            className={`inline-flex h-11 w-11 items-center justify-center rounded-full border text-[14px] font-semibold transition-colors ${currentPage === page ? 'border-[var(--primary)] bg-[var(--primary)] text-white' : 'border-[#e2e8f0] text-[#434655] hover:border-[var(--primary)] hover:text-[var(--primary)]'}`}
+                            className={`inline-flex h-10 w-10 items-center justify-center rounded-lg border text-[14px] font-bold transition-colors ${currentPage === page ? 'border-[var(--primary)] bg-[var(--primary)] text-white' : 'border-[#e2e8f0] text-[#191b23] hover:border-[var(--primary)] hover:text-[var(--primary)]'}`}
                           >
                             {page}
                           </button>
                         );
                       })}
-                      <button disabled={currentPage === totalPages} onClick={() => setCurrentPage(p => p + 1)} className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#e2e8f0] text-[#191b23] transition-colors hover:border-[var(--primary)] hover:text-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-40">
+                      <button aria-label="Trang sau" disabled={currentPage === totalPages} onClick={() => setCurrentPage(p => p + 1)} className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#e2e8f0] text-[#191b23] transition-colors hover:border-[var(--primary)] hover:text-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-40">
                         <ChevronRight size={18} />
                       </button>
                     </div>
@@ -806,74 +881,113 @@ const DiscoverRooms = () => {
                   <p className="text-[14px] text-[#737686]">Thử xóa bộ lọc hoặc thay đổi từ khóa tìm kiếm.</p>
                   <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
                     <button onClick={resetFilters} className="rounded-[8px] bg-[var(--primary)] px-5 py-3 text-[14px] font-semibold text-white">Xóa bộ lọc</button>
-                    <Link to="/tenant/saved" className="rounded-[8px] border border-[#e2e8f0] px-5 py-3 text-[14px] font-semibold text-[#191b23] transition-colors hover:border-[var(--primary)] hover:text-[var(--primary)]">Tin đã lưu</Link>
-                    <Link to="/tenant/bookings" className="rounded-[8px] border border-[#e2e8f0] px-5 py-3 text-[14px] font-semibold text-[#191b23] transition-colors hover:border-[var(--primary)] hover:text-[var(--primary)]">Lịch hẹn</Link>
+                    {(!user || user.role === 'guest') && (
+                      <Link to={`${getRoleBasePath(user?.role)}/saved`} className="rounded-[8px] border border-[#e2e8f0] px-5 py-3 text-[14px] font-semibold text-[#191b23] transition-colors hover:border-[var(--primary)] hover:text-[var(--primary)]">Tin đã lưu</Link>
+                    )}
+                    <Link to={`${getRoleBasePath(user?.role)}/bookings`} className="rounded-[8px] border border-[#e2e8f0] px-5 py-3 text-[14px] font-semibold text-[#191b23] transition-colors hover:border-[var(--primary)] hover:text-[var(--primary)]">Lịch hẹn</Link>
                   </div>
                 </div>
               )}
             </main>
 
-            <aside className="hidden lg:block">
-              <div className="sticky top-[140px] space-y-6 bg-white rounded-2xl border border-[#e2e8f0] p-6 shadow-sm">
-                <h3 className="text-[18px] font-bold text-[#0c1a3a] mb-5 pb-3 border-b border-[#e2e8f0]">
-                  Tin mới đăng
-                </h3>
-                {newestListings.length > 0 ? (
-                  <div className="space-y-5">
-                    {newestListings.map(item => {
+            <aside className="w-full shrink-0 space-y-6 lg:w-[300px] xl:w-[320px]">
+              {featuredListings.length > 0 && (
+                <div className="rounded-card border border-[#e2e8f0] bg-white p-5">
+                  <div className="mb-4 flex items-center justify-between">
+                    <h3 className="flex items-center gap-2 text-[18px] font-bold text-[#191b23]">
+                      <Flame size={20} className="text-[var(--primary)]" /> Tin nổi bật
+                    </h3>
+                    <button type="button" onClick={() => document.getElementById('discover')?.scrollIntoView({ behavior: 'smooth' })} className="text-[13px] font-medium text-[var(--primary)] hover:underline">
+                      Xem tất cả
+                    </button>
+                  </div>
+                  <div className="space-y-0">
+                    {featuredListings.map((item, index) => {
                       const images = splitImages(item.images);
                       const cover = images[0] || defaultHeroImage;
+                      const badge = getPremiumBadge(item);
                       return (
-                        <div key={item.listing_id} className="flex gap-4 pb-5 border-b border-[#e2e8f0] last:border-0 last:pb-0">
-                          <Link to={`/tenant/room/${item.room_id}`} className="block w-20 h-20 rounded-xl overflow-hidden shrink-0 bg-slate-100 group">
-                            <img 
-                              src={cover} 
-                              alt={item.title} 
-                              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" 
-                            />
-                          </Link>
-                          <div className="flex flex-col justify-between flex-1 min-w-0">
-                            <Link 
-                              to={`/tenant/room/${item.room_id}`}
-                              className="block text-[13px] font-bold text-[#004ac6] hover:text-[var(--primary)] hover:underline line-clamp-2 leading-snug transition-colors"
-                            >
-                              {item.title}
-                            </Link>
-                            <div className="flex items-center justify-between mt-2 gap-2">
-                              <span className="text-[13px] font-bold text-[#10b981]">
-                                {formatCompactPrice(item.rent_price)}
+                        <Link
+                          key={item.listing_id}
+                          to={`/guest/room/${item.room_id}`}
+                          className={`group flex gap-3 ${index > 0 ? 'border-t border-[#e2e8f0]/60 pt-3 mt-3' : ''}`}
+                        >
+                          <div className="relative w-20 h-20 rounded-lg overflow-hidden shrink-0 bg-slate-100">
+                            <img src={cover} alt={item.title} className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                            {badge && (
+                              <span className={`absolute top-1 left-1 inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-bold text-white ${badge.className}`}>
+                                {badge.Icon && <badge.Icon size={10} fill={badge.filled ? 'currentColor' : 'none'} />} {badge.label}
                               </span>
-                              <span className="text-[11px] text-gray-500 font-medium">
-                                {timeAgo(item.created_at, now)}
-                              </span>
-                            </div>
+                            )}
                           </div>
-                        </div>
+                          <div className="flex-1 min-w-0 flex flex-col justify-between">
+                            <div>
+                              <h4 className="text-[14px] font-semibold text-[#191b23] truncate group-hover:text-[var(--primary)] transition-colors">{item.title}</h4>
+                              <p className="text-[#737686] text-[12px] truncate">{item.building_name || item.address || 'Đang cập nhật'}</p>
+                            </div>
+                            <p className="text-[#191b23] font-bold text-[15px]">
+                              {formatPriceCompact(item.rent_price)}<span className="text-[12px] font-normal text-[#737686]">/tháng</span>
+                            </p>
+                          </div>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div className="rounded-card border border-[#e2e8f0] bg-white p-5">
+                <div className="mb-4 flex items-center justify-between">
+                  <h3 className="flex items-center gap-2 text-[18px] font-bold text-[#191b23]">
+                    <Clock3 size={20} className="text-[var(--primary)]" /> Tin mới đăng
+                  </h3>
+                  <button type="button" onClick={() => { setSortBy('newest'); document.getElementById('discover')?.scrollIntoView({ behavior: 'smooth' }); }} className="text-[13px] font-medium text-[var(--primary)] hover:underline">
+                    Mới nhất
+                  </button>
+                </div>
+                {newestListings.length > 0 ? (
+                  <div className="space-y-0">
+                    {newestListings.map((item, index) => {
+                      const label = timeAgo(item.created_at, now);
+                      const isBrandNew = label === 'Vừa xong';
+                      return (
+                        <Link
+                          key={item.listing_id}
+                          to={`/guest/room/${item.room_id}`}
+                          className={`group block ${index > 0 ? 'border-t border-[#e2e8f0]/60 pt-3 mt-3' : ''}`}
+                        >
+                          <div className="mb-1 flex items-center justify-between gap-2">
+                            <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${isBrandNew ? 'bg-emerald-50 text-emerald-600' : 'bg-[#ededf9] text-[#434655]'}`}>
+                              {label}
+                            </span>
+                            <span className="text-[var(--primary)] font-bold text-[14px] shrink-0">{formatPriceCompact(item.rent_price)}/tháng</span>
+                          </div>
+                          <h4 className="text-[14px] font-semibold text-[#191b23] truncate transition-colors group-hover:text-[var(--primary)]">{item.title}</h4>
+                          <p className="text-[#737686] text-[12px] truncate">{item.building_name || item.address || 'Đang cập nhật'}</p>
+                        </Link>
                       );
                     })}
                   </div>
                 ) : (
-                  <div className="text-center text-[14px] text-gray-400 py-6">
-                    Không có tin mới nào.
-                  </div>
+                  <div className="py-6 text-center text-[14px] text-[#737686]">Không có tin mới nào.</div>
                 )}
               </div>
             </aside>
           </div>
         </section>
 
-        <section id="commitments" className="border-y border-[#e2e8f0] bg-white py-20 md:py-24">
+        <section id="commitments" className="mt-16 border-t border-[#e2e8f0] bg-[#ededf9] py-16">
           <div className="mx-auto max-w-[1280px] px-4 md:px-8">
             <div className="mb-12 text-center">
-              <h2 className="text-[30px] font-semibold leading-10 text-[#191b23] md:text-[36px] md:leading-[44px]">Cam kết dịch vụ từ PropTech</h2>
-              <p className="mx-auto mt-3 max-w-2xl text-[16px] leading-7 text-[#434655]">Chúng tôi mang lại trải nghiệm thuê nhà minh bạch, an toàn và thuận tiện cho người thuê.</p>
+              <h2 className="text-[30px] font-semibold leading-[38px] text-[#191b23]">Cam kết dịch vụ từ PropTech</h2>
+              <p className="mx-auto mt-3 max-w-xl text-[16px] leading-6 text-[#737686]">Chúng tôi mang lại sự an tâm tuyệt đối cho khách thuê với những quy chuẩn khắt khe nhất.</p>
             </div>
-            <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-8 md:grid-cols-4">
               {COMMITMENTS.map(({ icon: Icon, title, desc }) => (
-                <div key={title} className="rounded-[16px] border border-[#e2e8f0] bg-[#faf8ff] p-8 text-center shadow-sm">
-                  <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-[#dae2ff] text-[#004ac6]"><Icon size={28} /></div>
+                <div key={title} className="rounded-card border border-[#e2e8f0] bg-white p-8 text-center">
+                  <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-[var(--primary)]/10 text-[var(--primary)]"><Icon size={28} /></div>
                   <h3 className="mb-3 text-[18px] font-semibold text-[#191b23]">{title}</h3>
-                  <p className="text-[14px] leading-6 text-[#434655]">{desc}</p>
+                  <p className="text-[14px] text-[#737686]">{desc}</p>
                 </div>
               ))}
             </div>
@@ -881,164 +995,8 @@ const DiscoverRooms = () => {
         </section>
       </main>
 
-      <footer id="footer" className="bg-[#0c1a3a] py-16 md:py-20 text-white">
-        <div className="mx-auto grid max-w-[1280px] gap-12 px-4 md:grid-cols-4 md:px-8">
-          <div className="md:col-span-2">
-            <div className="mb-5 text-[24px] font-bold tracking-tight">PropTech</div>
-            <p className="max-w-md text-[14px] leading-6 text-[#c7d3fd]">Hệ sinh thái công nghệ bất động sản giúp việc tìm kiếm và quản lý không gian sống trở nên dễ dàng hơn.</p>
-          </div>
-          <div>
-            <h4 className="mb-5 text-[14px] font-semibold uppercase tracking-[0.16em] text-[#dae2ff]">Khám phá</h4>
-            <ul className="space-y-3.5 text-[14px] text-[#c7d3fd]">
-              <li><a className="transition-colors hover:text-white" href="#discover">Danh sách phòng</a></li>
-              <li><a className="transition-colors hover:text-white" href="#commitments">Cam kết</a></li>
-              <li><a className="transition-colors hover:text-white" href="#footer">Liên hệ</a></li>
-            </ul>
-          </div>
-          <div>
-            <h4 className="mb-5 text-[14px] font-semibold uppercase tracking-[0.16em] text-[#dae2ff]">Liên hệ</h4>
-            <ul className="space-y-3.5 text-[14px] text-[#c7d3fd]">
-              <li>info@proptech.com</li>
-              <li>1900 6789</li>
-            </ul>
-          </div>
-        </div>
-        <div className="mx-auto mt-14 max-w-[1280px] border-t border-white/10 px-4 pt-8 text-center text-[12px] text-[#c7d3fd] md:px-8">© 2024 PropTech. All rights reserved.</div>
-      </footer>
+      <Footer />
 
-      {isFilterModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
-          <div className="bg-white rounded-2xl w-full max-w-[600px] max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
-            
-            <div className="flex items-center justify-between border-b border-[#e2e8f0] px-6 py-4">
-              <h3 className="text-[18px] font-bold text-[#191b23]">Bộ lọc nâng cao</h3>
-              <button 
-                type="button"
-                onClick={() => setIsFilterModalOpen(false)}
-                className="text-gray-400 hover:text-gray-600 transition-colors text-xl font-bold"
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="flex-1 overflow-y-auto p-6 space-y-6 no-scrollbar">
-              
-              <div>
-                <h4 className="text-[16px] font-bold text-[#191b23] mb-3">Khoảng giá</h4>
-                <div className="grid grid-cols-2 gap-3">
-                  {PRICE_RANGES.map(range => (
-                    <label 
-                      key={range.id} 
-                      className={`flex cursor-pointer items-center gap-3 p-3 rounded-xl border transition-all ${tempPrice === range.id ? 'border-[var(--primary)] bg-[var(--primary)]/5 font-semibold text-[#191b23]' : 'border-[#e2e8f0] hover:border-gray-300 text-[#434655]'}`}
-                    >
-                      <input 
-                        type="radio" 
-                        name="tempPrice" 
-                        checked={tempPrice === range.id} 
-                        onChange={() => setTempPrice(range.id)} 
-                        className="h-4 w-4 border-[#c3c6d7] text-[var(--primary)] focus:ring-[var(--primary)]" 
-                      />
-                      <span className="text-[14px]">{range.label}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <h4 className="text-[16px] font-bold text-[#191b23] mb-3">Khoảng diện tích</h4>
-                <div className="flex flex-wrap gap-2">
-                  {AREA_RANGES.map(range => (
-                    <button
-                      key={range.id}
-                      type="button"
-                      onClick={() => setTempArea(range.id)}
-                      className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-[13px] font-semibold transition-all duration-200 cursor-pointer ${tempArea === range.id ? 'border-[var(--primary)] bg-[var(--primary)]/5 text-[var(--primary)] ring-1 ring-[var(--primary)]/30' : 'border-[#e2e8f0] bg-white text-[#434655] hover:border-gray-300'}`}
-                    >
-                      {range.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <h4 className="text-[16px] font-bold text-[#191b23] mb-3">Đặc điểm nổi bật</h4>
-                <div className="flex flex-wrap gap-2">
-                  {HIGHLIGHTS.map(hl => {
-                    const active = tempHighlights.includes(hl.id);
-                    return (
-                      <button
-                        key={hl.id}
-                        type="button"
-                        onClick={() => setTempHighlights(prev => prev.includes(hl.id) ? prev.filter(x => x !== hl.id) : [...prev, hl.id])}
-                        className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-[13px] font-semibold transition-all duration-200 cursor-pointer ${active ? 'border-[var(--primary)] bg-[var(--primary)]/5 text-[var(--primary)] ring-1 ring-[var(--primary)]/30' : 'border-[#e2e8f0] bg-white text-[#434655] hover:border-gray-300'}`}
-                      >
-                        {hl.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div>
-                <h4 className="text-[16px] font-bold text-[#191b23] mb-3">Danh mục</h4>
-                <div className="space-y-2">
-                  <button 
-                    type="button"
-                    onClick={() => setTempCategory('all')} 
-                    className={`block w-full rounded-xl border px-4 py-2.5 text-left text-[14px] transition-colors ${tempCategory === 'all' ? 'border-[var(--primary)] bg-[var(--primary)]/5 text-[var(--primary)] font-semibold' : 'border-[#e2e8f0] text-[#434655] hover:border-gray-300'}`}
-                  >
-                    Tất cả danh mục
-                  </button>
-                  {categories.map(cat => (
-                    <div key={cat.category_id} className="space-y-2">
-                      <button 
-                        type="button"
-                        onClick={() => setTempCategory(String(cat.category_id))} 
-                        className={`block w-full rounded-xl border px-4 py-2.5 text-left text-[14px] transition-colors ${tempCategory === String(cat.category_id) ? 'border-[var(--primary)] bg-[var(--primary)]/5 text-[var(--primary)] font-semibold' : 'border-[#e2e8f0] text-[#434655] hover:border-gray-300'}`}
-                      >
-                        {cat.name}
-                      </button>
-                      {(cat.children || []).length > 0 && (
-                        <div className="pl-4 grid grid-cols-2 gap-2">
-                          {(cat.children || []).map(sub => (
-                            <button 
-                              key={sub.category_id} 
-                              type="button"
-                              onClick={() => setTempCategory(String(sub.category_id))} 
-                              className={`block w-full rounded-lg px-3 py-2 text-left text-[13px] transition-colors ${tempCategory === String(sub.category_id) ? 'bg-[var(--primary)]/5 text-[var(--primary)] font-semibold border border-[var(--primary)]/20' : 'bg-gray-50 text-gray-500 hover:bg-gray-100'}`}
-                            >
-                              {sub.name}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-            </div>
-
-            <div className="flex items-center justify-between border-t border-[#e2e8f0] px-6 py-4 bg-gray-50">
-              <button 
-                type="button"
-                onClick={clearTempFilters}
-                className="text-[14px] font-semibold text-gray-500 hover:text-red-500 transition-colors"
-              >
-                Xóa tất cả
-              </button>
-              <button 
-                type="button"
-                onClick={applyFilters}
-                className="px-6 py-3 bg-[var(--primary)] text-white text-[14px] font-semibold rounded-xl hover:opacity-90 transition-opacity shadow-lg shadow-[var(--primary)]/10"
-              >
-                Hoàn tất
-              </button>
-            </div>
-
-          </div>
-        </div>
-      )}
     </div>
   );
 };

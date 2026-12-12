@@ -33,7 +33,7 @@ const monetizationService = {
     },
 
     topUpWallet: async (token, payload) => {
-        const response = await axios.post(`${API_URL}/wallet/topup`, payload, {
+        const response = await axios.post(`/api/wallet-topups/topup`, payload, {
             headers: { Authorization: `Bearer ${token}` }
         });
         return response.data;
@@ -46,6 +46,13 @@ const monetizationService = {
     },
     pollWalletTopups: async (token) => {
         const response = await axios.post(`/api/wallet-topups/topup/poll`, {}, {
+            headers: { Authorization: `Bearer ${token}` }
+        });
+        return response.data;
+    },
+
+    getStandardRenewalPrice: async (token) => {
+        const response = await axios.get(`${API_URL}/standard-renewal-price`, {
             headers: { Authorization: `Bearer ${token}` }
         });
         return response.data;

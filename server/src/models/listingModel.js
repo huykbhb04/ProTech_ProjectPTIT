@@ -32,9 +32,11 @@ class Listing {
 
         // Query only active and non-expired listings, prioritizing premium ones
         const [rows] = await db.execute(`
-            SELECT rl.*, r.room_number, r.area, r.images, r.amenities as room_amenities, 
+            SELECT rl.*, r.room_number, r.area, r.images, r.amenities as room_amenities,
+                   r.bedrooms, r.bathrooms, r.max_occupants,
+                   r.has_ac, r.has_wifi, r.has_balcony, r.has_elevator, r.has_parking, r.has_private_bathroom, r.has_water_heater, r.has_window,
                    b.name as building_name, b.address_full as address, b.type as type,
-                   b.coordinates,
+                   b.coordinates, b.has_elevator as building_has_elevator,
                    ps.badge_type as premium_badge,
                    c.name as category_name, c.slug as category_slug, c.icon as category_icon, c.color as category_color,
                    u.reputation_score

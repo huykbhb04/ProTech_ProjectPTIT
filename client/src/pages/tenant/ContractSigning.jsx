@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import { useSelector } from 'react-redux';
 import {
     ArrowLeft, CircleCheck, ShieldCheck, PenTool,
     Building2, User, FileText, Calendar, Users, Upload,
@@ -8,7 +9,9 @@ import {
 } from 'lucide-react';
 import SignaturePad from 'react-signature-canvas';
 import { toast } from 'react-hot-toast';
+import axios from 'axios';
 import contractService from '../../services/contractService';
+import { getRoleBasePath } from '../../utils/rolePaths';
 
 /* ─── constants ─────────────────────────────────────── */
 const DURATION_OPTIONS = [
@@ -82,6 +85,8 @@ const ContractSigning = () => {
     const bookingId = searchParams.get('bookingId');
     const navigate = useNavigate();
     const signaturePadRef = useRef(null);
+    const { user } = useSelector(state => state.auth);
+    const basePath = getRoleBasePath(user?.role);
 
     /* state */
     const [contract, setContract]   = useState(null);
@@ -91,6 +96,15 @@ const ContractSigning = () => {
 
     /* personal info */
     const [info, setInfo] = useState({ full_name: '', id_number: '', dob: '', address: '' });
+
+    /* address select (tỉnh/quận/phường qua API) */
+    const [addressDetail, setAddressDetail] = useState('');
+    const [provinces, setProvinces] = useState([]);
+    const [districts, setDistricts] = useState([]);
+    const [wards, setWards] = useState([]);
+    const [selProvince, setSelProvince] = useState('');
+    const [selDistrict, setSelDistrict] = useState('');
+    const [selWard, setSelWard] = useState('');
 
     /* CCCD images */
     const [frontFile, setFrontFile]       = useState(null);
@@ -117,7 +131,7 @@ const ContractSigning = () => {
     useEffect(() => {
         (async () => {
             try {
-                const data = await contractService.getContractDetail(id);
+                const data = await contractService.getContractDetail(id, bookingId);
                 setContract(data);
                 setStartDate(data.start_date ? data.start_date.split('T')[0] : '');
                 // pre-fill if tenant info already saved
@@ -128,6 +142,10 @@ const ContractSigning = () => {
                         dob: data.tenant_dob ? data.tenant_dob.split('T')[0] : '',
                         address: data.tenant_address || ''
                     });
+                    // Địa chỉ cũ được lưu dạng chuỗi tự do, không tách lại được
+                    // thành tỉnh/quận/phường — giữ nguyên trong ô số nhà/đường để
+                    // không mất dữ liệu, tenant chọn lại 3 cấp nếu muốn cập nhật.
+                    setAddressDetail(data.tenant_address || '');
                 }
                 // detect contract duration from DB and snap to nearest option
                 if (data.start_date && data.end_date) {
@@ -145,7 +163,36 @@ const ContractSigning = () => {
                 setLoading(false);
             }
         })();
-    }, [id]);
+    }, [id, bookingId]);
+
+    /* ── address cascading select (tỉnh → quận/huyện → phường/xã) ── */
+    useEffect(() => {
+        axios.get('https://provinces.open-api.vn/api/?depth=1')
+            .then(r => setProvinces(r.data))
+            .catch(() => {});
+    }, []);
+
+    useEffect(() => {
+        if (!selProvince) { setDistricts([]); return; }
+        axios.get(`https://provinces.open-api.vn/api/p/${selProvince}?depth=2`)
+            .then(r => { setDistricts(r.data.districts); setSelDistrict(''); setWards([]); })
+            .catch(() => setDistricts([]));
+    }, [selProvince]);
+
+    useEffect(() => {
+        if (!selDistrict) { setWards([]); return; }
+        axios.get(`https://provinces.open-api.vn/api/d/${selDistrict}?depth=2`)
+            .then(r => { setWards(r.data.wards); setSelWard(''); })
+            .catch(() => setWards([]));
+    }, [selDistrict]);
+
+    useEffect(() => {
+        const provinceName = provinces.find(p => p.code == selProvince)?.name;
+        const districtName = districts.find(d => d.code == selDistrict)?.name;
+        const wardName = wards.find(w => w.code == selWard)?.name;
+        const full = [addressDetail, wardName, districtName, provinceName].filter(Boolean).join(', ');
+        setInfo(p => ({ ...p, address: full }));
+    }, [addressDetail, selProvince, selDistrict, selWard, provinces, districts, wards]);
 
     /* ── file handlers ── */
     const handleFile = (side) => (e) => {
@@ -170,15 +217,24 @@ const ContractSigning = () => {
     /* ── sign submit ── */
     const handleSign = async () => {
         if (!startDate || !endDate || !bookingId) { toast.error('Vui lòng chọn ngày bắt đầu và thời hạn thuê'); return; }
+        if (signaturePadRef.current?.isEmpty()) { toast.error('Vui lòng ký tên bằng chuột hoặc màn hình cảm ứng'); return; }
         try {
             setSigning(true);
             const signature = signaturePadRef.current.toDataURL('image/png');
+            // claimDraft is idempotent for the tenant who already owns this
+            // draft (see claimDraftForTenant), so it's always safe to call —
+            // this is also what persists the start date/duration the tenant
+            // picked in step 3, even when the contract was auto-created with
+            // placeholder dates when the booking was marked completed.
             await contractService.claimDraft(id, { bookingId: Number(bookingId), start_date: startDate, end_date: endDate });
             await contractService.updatePersonalInfo(id, info);
+            if (frontFile && backFile) {
+                await contractService.uploadCCCD(id, frontFile, backFile);
+            }
             await contractService.saveTenantSignature(id, signature);
             await contractService.tenantSign(id);
             toast.success('Ký hợp đồng thành công! Chờ chủ nhà xác nhận.');
-            navigate(`/tenant/my-contract/${id}`);
+            navigate(`${basePath}/my-contract/${id}`);
         } catch (err) {
             toast.error(err.response?.data?.message || err.message || 'Lỗi khi ký hợp đồng');
         } finally {
@@ -381,14 +437,45 @@ const ContractSigning = () => {
                                             />
                                         </div>
                                         {/* Address */}
-                                        <div className="p-4 bg-white/50 rounded-2xl border border-white/70">
-                                            <label className="text-[9px] font-black text-gray-400 uppercase tracking-widest block mb-1">Địa chỉ thường trú *</label>
+                                        <div className="p-4 bg-white/50 rounded-2xl border border-white/70 space-y-3">
+                                            <label className="text-[9px] font-black text-gray-400 uppercase tracking-widest block">Địa chỉ thường trú *</label>
                                             <input
-                                                value={info.address}
-                                                onChange={e => setInfo(p => ({ ...p, address: e.target.value }))}
+                                                value={addressDetail}
+                                                onChange={e => setAddressDetail(e.target.value)}
                                                 className="w-full bg-transparent font-bold text-gray-900 border-none p-0 focus:ring-0 placeholder-gray-300 text-sm"
-                                                placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/TP"
+                                                placeholder="Số nhà, tên đường"
                                             />
+                                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                                <select
+                                                    value={selProvince}
+                                                    onChange={e => setSelProvince(e.target.value)}
+                                                    className="w-full bg-white/70 rounded-xl border border-gray-200 text-xs font-bold text-gray-700 px-2 py-2 focus:outline-none focus:border-indigo-400"
+                                                >
+                                                    <option value="">Tỉnh/Thành</option>
+                                                    {provinces.map(p => <option key={p.code} value={p.code}>{p.name}</option>)}
+                                                </select>
+                                                <select
+                                                    value={selDistrict}
+                                                    onChange={e => setSelDistrict(e.target.value)}
+                                                    disabled={!selProvince}
+                                                    className="w-full bg-white/70 rounded-xl border border-gray-200 text-xs font-bold text-gray-700 px-2 py-2 focus:outline-none focus:border-indigo-400 disabled:opacity-50"
+                                                >
+                                                    <option value="">Quận/Huyện</option>
+                                                    {districts.map(d => <option key={d.code} value={d.code}>{d.name}</option>)}
+                                                </select>
+                                                <select
+                                                    value={selWard}
+                                                    onChange={e => setSelWard(e.target.value)}
+                                                    disabled={!selDistrict}
+                                                    className="w-full bg-white/70 rounded-xl border border-gray-200 text-xs font-bold text-gray-700 px-2 py-2 focus:outline-none focus:border-indigo-400 disabled:opacity-50"
+                                                >
+                                                    <option value="">Phường/Xã</option>
+                                                    {wards.map(w => <option key={w.code} value={w.code}>{w.name}</option>)}
+                                                </select>
+                                            </div>
+                                            {info.address && (
+                                                <p className="text-[11px] text-gray-500 font-semibold italic">→ {info.address}</p>
+                                            )}
                                         </div>
                                     </div>
 
@@ -454,7 +541,7 @@ const ContractSigning = () => {
                                             <div className="mt-4 p-4 bg-indigo-50/60 rounded-2xl flex items-center gap-3">
                                                 <Info size={14} className="text-indigo-400 flex-shrink-0" />
                                                 <p className="text-[11px] text-gray-600 font-bold">
-                                                    Từ <span className="text-indigo-600">{fmtDate(contract.start_date)}</span> đến <span className="text-indigo-600">{fmtDate(endDate)}</span>
+                                                    Từ <span className="text-indigo-600">{fmtDate(startDate)}</span> đến <span className="text-indigo-600">{fmtDate(endDate)}</span>
                                                 </p>
                                             </div>
                                         )}
@@ -489,7 +576,10 @@ const ContractSigning = () => {
                                         className="flex-1 py-4 bg-white/60 text-gray-600 rounded-2xl font-black uppercase tracking-wider border border-gray-200 hover:bg-white transition-all">
                                         ← Quay lại
                                     </button>
-                                    <button onClick={() => setActiveStep(3)}
+                                    <button onClick={() => {
+                                        if (!startDate) { toast.error('Vui lòng chọn ngày bắt đầu thuê'); return; }
+                                        setActiveStep(3);
+                                    }}
                                         className="flex-1 py-4 bg-indigo-600 text-white rounded-2xl font-black uppercase tracking-wider shadow-lg shadow-indigo-200 hover:bg-indigo-700 transition-all">
                                         Tiếp theo →
                                     </button>

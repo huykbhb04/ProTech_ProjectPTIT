@@ -115,7 +115,7 @@ const SavedListings = () => {
               const coverImage = images[0] || defaultHeroImage;
               return (
                 <div key={item.listing_id} className="group overflow-hidden rounded-[14px] border border-[#c3c6d7] bg-white transition-all duration-300 hover:border-[#004ac6]/30">
-                  <Link to={`/tenant/room/${item.room_id}`} className="block">
+                  <Link to={`/guest/room/${item.room_id}`} className="block">
                     <div className="relative h-56 overflow-hidden">
                       <img src={coverImage} alt={item.title} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
                       <div className="absolute bottom-4 left-4">
@@ -148,7 +148,7 @@ const SavedListings = () => {
             <div className="mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-[#e7e7f3]"><Heart size={48} className="text-[#737686]" /></div>
             <h3 className="mb-2 text-[24px] font-semibold leading-8 text-[#191b23]">Chưa có phòng nào được lưu</h3>
             <p className="mb-8 max-w-sm text-[16px] leading-6 text-[#434655]">Hãy khám phá các phòng đang cho thuê và nhấn vào biểu tượng trái tim để lưu lại những nơi bạn yêu thích.</p>
-            <Link to="/tenant/discover" className="flex items-center gap-2 rounded-lg bg-[#2563eb] px-8 py-3 text-[14px] font-medium text-white transition-all hover:bg-[#004ac6]"><ArrowRight size={18} /> Khám phá ngay</Link>
+            <Link to="/guest/discover" className="flex items-center gap-2 rounded-lg bg-[#2563eb] px-8 py-3 text-[14px] font-medium text-white transition-all hover:bg-[#004ac6]"><ArrowRight size={18} /> Khám phá ngay</Link>
           </div>
         )}
 

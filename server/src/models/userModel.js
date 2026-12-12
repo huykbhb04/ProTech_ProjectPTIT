@@ -31,12 +31,19 @@ class User {
         return rows[0];
     }
 
+    static async updatePassword(userId, passwordHash) {
+        const query = 'UPDATE users SET password_hash = ? WHERE user_id = ?';
+        const [result] = await db.execute(query, [passwordHash, userId]);
+        return result.affectedRows > 0;
+    }
+
     static async updateProfile(userId, data) {
         const fields = [];
         const values = [];
 
         Object.keys(data).forEach(key => {
-            if (['full_name', 'email', 'phone_number', 'date_of_birth', 'address', 'avatar_url', 'identity_card_number', 'is_verified'].includes(key)) {
+            // is_verified is intentionally excluded: it must only be set by verifyIdentity after a real CCCD OCR cross-check.
+            if (['full_name', 'email', 'phone_number', 'date_of_birth', 'address', 'avatar_url', 'identity_card_number'].includes(key)) {
                 fields.push(`${key} = ?`);
                 values.push(data[key]);
             }
@@ -47,6 +54,13 @@ class User {
         values.push(userId);
         const query = `UPDATE users SET ${fields.join(', ')} WHERE user_id = ?`;
         const [result] = await db.execute(query, values);
+        return result.affectedRows > 0;
+    }
+
+    // Dedicated setter so is_verified can only be flipped by a successful CCCD OCR cross-check (verifyIdentity), never via the generic updateProfile whitelist.
+    static async markVerified(userId, identityCardNumber) {
+        const query = 'UPDATE users SET is_verified = 1, identity_card_number = ?, reputation_score = reputation_score + 10 WHERE user_id = ? AND is_verified = 0';
+        const [result] = await db.execute(query, [identityCardNumber, userId]);
         return result.affectedRows > 0;
     }
 

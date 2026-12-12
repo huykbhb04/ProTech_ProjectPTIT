@@ -1,16 +1,20 @@
 import React from 'react';
 import { Link, Outlet, matchPath, useLocation, useNavigate } from 'react-router-dom';
-import { 
+import {
     Home, Search, CreditCard, MessageSquare, User,
-    LogOut, Heart, Calendar, X, Users, Menu
+    LogOut, Heart, Calendar, X, Users, Menu, FileText
 } from 'lucide-react';
 import { useSelector, useDispatch } from 'react-redux';
 import { logout, reset } from '../features/auth/authSlice';
 import { resetSavedListings } from '../features/savedListings/savedListingsSlice';
 import TopNavbar from '../components/layout/TopNavbar';
 import TenantSiteNavbar from '../components/layout/TenantSiteNavbar';
+import { getRoleBasePath } from '../utils/rolePaths';
 
-const tenantSitePaths = ['/tenant/profile', '/tenant/saved', '/tenant/bookings', '/tenant/messages'];
+const tenantSitePaths = [
+    '/guest/profile', '/guest/saved', '/guest/bookings', '/guest/messages',
+    '/tenant/profile', '/tenant/bookings', '/tenant/messages',
+];
 
 const TenantLayout = () => {
     const navigate = useNavigate();
@@ -23,16 +27,26 @@ const TenantLayout = () => {
         dispatch(logout()); dispatch(reset()); dispatch(resetSavedListings()); navigate('/');
     };
 
-    const navItems = [
-        { icon: Home, label: 'Tổng quan', path: '/tenant/dashboard' },
-        { icon: Search, label: 'Tìm phòng', path: '/tenant/discover' },
-        ...(user?.role === 'tenant' ? [{ icon: Users, label: 'Tìm bạn', path: '/tenant/roommates' }] : []),
-        { icon: CreditCard, label: 'Hóa đơn', path: '/tenant/bills' },
-        { icon: MessageSquare, label: 'Tin nhắn', path: '/tenant/messages' },
-        { icon: Calendar, label: 'Lịch hẹn', path: '/tenant/bookings' },
-        { icon: Heart, label: 'Đã lưu', path: '/tenant/saved', badge: state => state.savedListings?.savedIds?.length || 0 },
-        { icon: User, label: 'Cá nhân', path: '/tenant/profile' },
-    ];
+    const basePath = getRoleBasePath(user?.role);
+
+    // Tenant (đã ký hợp đồng): dashboard gọn gồm 4 mục chính, không còn các
+    // chức năng chỉ dành cho guest (Tin đã lưu...).
+    // Guest (chưa thuê): các tiện ích tìm phòng/bạn ở ghép, chưa có hợp đồng/hóa đơn.
+    const navItems = user?.role === 'tenant'
+        ? [
+            { icon: Home, label: 'Tổng quan', path: '/tenant/dashboard' },
+            { icon: FileText, label: 'Hợp Đồng', path: '/tenant/contract', activeMatch: '/tenant/my-contract' },
+            { icon: CreditCard, label: 'Ví & Thanh toán', path: '/tenant/bills' },
+            { icon: Search, label: 'Trang Chủ', path: '/guest/discover' },
+        ]
+        : [
+            { icon: Search, label: 'Tìm phòng', path: '/guest/discover' },
+            { icon: Calendar, label: 'Lịch hẹn', path: '/guest/bookings' },
+            { icon: Users, label: 'Tìm bạn', path: '/guest/roommates' },
+            { icon: MessageSquare, label: 'Tin nhắn', path: '/guest/messages' },
+            { icon: Heart, label: 'Đã lưu', path: '/guest/saved', badge: state => state.savedListings?.savedIds?.length || 0 },
+            { icon: User, label: 'Cá nhân', path: '/guest/profile' },
+        ];
 
     const SidebarHeader = ({ showClose }) => (
         <div className="flex h-14 items-center justify-between px-4 border-b border-gray-100 flex-shrink-0">
@@ -61,7 +75,7 @@ const TenantLayout = () => {
                 </div>
                 <div className="min-w-0">
                     <p className="text-sm font-bold text-black truncate">{user?.full_name}</p>
-                    <span className="text-[9px] font-black uppercase tracking-widest text-indigo-600">Người thuê</span>
+                    <span className="text-[9px] font-black uppercase tracking-widest text-indigo-600">{user?.role === 'tenant' ? 'Người thuê' : 'Khách'}</span>
                 </div>
             </Link>
         </div>
@@ -74,7 +88,9 @@ const TenantLayout = () => {
             <nav className="flex-1 overflow-y-auto py-3 px-2 space-y-0.5 scrollbar-hide">
                 {navItems.map((item) => {
                     const Icon = item.icon;
-                    const isActive = location.pathname === item.path;
+                    const isActive = location.pathname === item.path
+                        || location.pathname.startsWith(`${item.path}/`)
+                        || (item.activeMatch && location.pathname.startsWith(item.activeMatch));
                     const badgeValue = item.badge ? item.badge({ savedListings: { savedIds } }) : 0;
                     return (
                         <Link key={item.path} to={item.path}
@@ -110,7 +126,8 @@ const TenantLayout = () => {
 
     const [isSidebarOpen, setIsSidebarOpen] = React.useState(false);
     const [isDesktopSidebarOpen, setIsDesktopSidebarOpen] = React.useState(true);
-    const showDesktopSidebar = !usesSiteNavbar && user && isDesktopSidebarOpen;
+    const isTenant = user?.role === 'tenant';
+    const showDesktopSidebar = !usesSiteNavbar && isTenant && isDesktopSidebarOpen;
 
     return (
         <div className="flex flex-col min-h-screen bg-white">
@@ -118,15 +135,18 @@ const TenantLayout = () => {
                 <TenantSiteNavbar />
             ) : (
                 <div className="hidden lg:block">
-                    <TopNavbar user={user} toggleSidebar={() => setIsDesktopSidebarOpen(open => !open)} />
+                    <TopNavbar
+                        user={user}
+                        toggleSidebar={isTenant ? () => setIsDesktopSidebarOpen(open => !open) : undefined}
+                    />
                 </div>
             )}
 
             <div className="flex flex-1 relative">
-                {/* Desktop Sidebar (toggled via header hamburger menu) */}
-                {!usesSiteNavbar && user && (
+                {/* Desktop Sidebar (tenant role only, toggled via header menu) */}
+                {!usesSiteNavbar && isTenant && (
                     <aside className={`fixed inset-y-0 left-0 z-40 w-64 pt-[72px] flex flex-col bg-white border-r border-gray-100 shadow-sm transition-transform duration-300 ease-in-out hidden lg:flex ${isDesktopSidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
-                        <UserInfo linkPath="/tenant/profile" />
+                        <UserInfo linkPath={`${basePath}/profile`} />
                         <NavList />
                         <LogoutBtn />
                     </aside>
@@ -160,7 +180,7 @@ const TenantLayout = () => {
                         </Link>
                     </div>
                     <div className="flex items-center gap-3">
-                        <Link to="/tenant/profile" className="w-8 h-8 rounded-full border border-indigo-100 overflow-hidden shrink-0 shadow-sm">
+                        <Link to={`${basePath}/profile`} className="w-8 h-8 rounded-full border border-indigo-100 overflow-hidden shrink-0 shadow-sm">
                             <img
                                 src={user?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(user?.full_name || 'T')}&background=4f46e5&color=fff`}
                                 alt="Avatar"
@@ -177,7 +197,7 @@ const TenantLayout = () => {
                     <div className="absolute inset-0 bg-black/20 backdrop-blur-sm" onClick={() => setIsSidebarOpen(false)} />
                     <aside className="absolute left-0 top-0 h-full w-64 flex flex-col bg-white border-r border-gray-100 shadow-xl">
                         <SidebarHeader showClose />
-                        <UserInfo linkPath="/tenant/profile" />
+                        <UserInfo linkPath={`${basePath}/profile`} />
                         <NavList onLinkClick={() => setIsSidebarOpen(false)} />
                         <LogoutBtn />
                     </aside>

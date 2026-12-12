@@ -1,9 +1,13 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { Link } from 'react-router-dom';
+import { useSelector } from 'react-redux';
 import api from '../../services/api';
+import notificationService from '../../services/notificationService';
+import monetizationService from '../../services/monetizationService';
 import {
-    Megaphone, Plus, Clock, Eye, Pencil, Trash2, RefreshCw, X,
-    ChevronLeft, ChevronRight as ChevronRightIcon, Image, ListFilter, Download,
-    TrendingUp, Eye as EyeIcon, ArrowUp, Timer, CirclePlus, EyeOff
+    Plus, Eye, Trash2, RefreshCw, X, Bell,
+    ChevronLeft, ChevronRight as ChevronRightIcon, Image, Download,
+    TrendingUp, Search, UserRound, ChevronDown, ArrowUp, Timer, PlusCircle, Wallet, Filter
 } from 'lucide-react';
 
 const LIMIT = 10;
@@ -14,34 +18,117 @@ const formatDateTime = (value) => value
     ? new Date(value).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })
     : 'Chưa xác định';
 const getCampaignStatus = (campaign) => campaign.current_status || campaign.status;
+const STATUS_OPTIONS = [
+    { value: 'active', label: 'Đang chạy' },
+    { value: 'pending', label: 'Đang duyệt' },
+    { value: 'rejected', label: 'Từ chối' },
+    { value: 'expired', label: 'Hết hạn' },
+    { value: 'cancelled', label: 'Đã hủy' },
+];
+
+const Avatar = ({ src, size }) => (
+    src ? (
+        <img src={src} alt="" className="shrink-0 rounded-full border object-cover" style={{ width: size, height: size, borderColor: '#c3c6d7' }} />
+    ) : (
+        <span className="flex shrink-0 items-center justify-center rounded-full border" style={{ width: size, height: size, borderColor: '#c3c6d7', backgroundColor: '#f3f3fe', color: '#2563eb' }}>
+            <UserRound size={Math.round(size * 0.55)} />
+        </span>
+    )
+);
+
+const TopAppBar = ({ unreadCount, user, wallet, search, onSearchChange }) => (
+    <header
+        className="fixed top-16 md:top-0 left-0 md:left-[260px] right-0 h-20 flex items-center justify-between gap-4 px-4 md:px-6 z-30 border-b"
+        style={{ backgroundColor: '#faf8ff', borderColor: '#c3c6d7' }}
+    >
+        <div className="flex items-center gap-4 flex-1 min-w-0">
+            <h2 className="text-[20px] font-semibold shrink-0" style={{ color: '#191b23' }}>Quảng cáo</h2>
+            <div className="relative w-full max-w-sm hidden sm:block">
+                <Search style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', width: 16, height: 16, color: '#737686' }} />
+                <input
+                    value={search}
+                    onChange={(e) => onSearchChange(e.target.value)}
+                    placeholder="Tìm kiếm chiến dịch..."
+                    className="w-full pl-8 pr-3 py-2 rounded-lg border text-[14px] focus:outline-none focus:border-[#2563eb]"
+                    style={{ borderColor: '#c3c6d7', backgroundColor: '#f3f3fe', color: '#191b23' }}
+                />
+            </div>
+        </div>
+        <div className="flex items-center gap-3 shrink-0">
+            <Link to="/landlord/wallet" className="flex items-center gap-1.5 px-3 py-1.5 rounded-full transition-colors hover:opacity-90" style={{ backgroundColor: '#dbe1ff', color: '#191b23' }} title="Số dư ví">
+                <Wallet style={{ width: 16, height: 16 }} />
+                <span className="text-[12px] font-semibold">{formatVND(wallet)}</span>
+            </Link>
+            <Link to="/landlord/notifications" className="p-1.5 rounded-full hover:bg-[#f1f4fb] transition-all relative">
+                <Bell style={{ color: '#434655', width: 20, height: 20 }} />
+                {unreadCount > 0 && <span className="absolute top-1 right-1 w-2 h-2 rounded-full border-2" style={{ backgroundColor: '#ba1a1a', borderColor: '#faf8ff' }} />}
+            </Link>
+            <div className="h-6 w-px" style={{ backgroundColor: '#c3c6d7' }} />
+            <Link to="/landlord/profile" className="flex items-center gap-2 rounded-lg">
+                <Avatar src={user?.avatar_url} size={32} />
+            </Link>
+        </div>
+    </header>
+);
 
 /* ── Stat Card ── */
-const StatCard = ({ label, value, subtitle, trend }) => (
-    <div className="bg-white rounded-xl border p-4" style={{ borderColor: '#e2e8f0' }}>
-        <p className="text-[11.5px] text-[#737686] uppercase tracking-wider mb-1">{label}</p>
-        <h3 className="text-[20px] font-bold text-[#0c1a3a]">{value}</h3>
-        {trend && (
-            <div className="flex items-center gap-1 text-[#004ac6] mt-1">
-                <ArrowUp style={{ width: 12, height: 12 }} />
-                <span className="text-[11.5px]">{trend}</span>
-            </div>
-        )}
-        {subtitle && (
-            <p className="text-[11.5px] text-[#434655] mt-1">{subtitle}</p>
-        )}
-    </div>
-);
+const StatCard = ({ label, value, subtitle, icon: Icon, tone = 'primary' }) => {
+    const toneColor = tone === 'alert' ? '#a16207' : tone === 'muted' ? '#737686' : '#2563eb';
+    return (
+        <div className="bg-white rounded-xl border p-4" style={{ borderColor: '#c3c6d7' }}>
+            <p className="text-[11.5px] text-[#737686] uppercase tracking-wider mb-1">{label}</p>
+            <h3 className="text-[20px] font-bold" style={{ color: '#191b23' }}>{value}</h3>
+            {subtitle && (
+                <div className="flex items-center gap-1 mt-2" style={{ color: toneColor }}>
+                    {Icon && <Icon style={{ width: 14, height: 14 }} />}
+                    <span className="text-[11.5px] font-medium">{subtitle}</span>
+                </div>
+            )}
+        </div>
+    );
+};
+
+/* ── Dropdown Filter ── */
+const DropdownFilter = ({ value, options, onChange }) => {
+    const [isOpen, setIsOpen] = useState(false);
+    const ref = useRef(null);
+    useEffect(() => {
+        const handleClickOutside = (e) => { if (ref.current && !ref.current.contains(e.target)) setIsOpen(false); };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, []);
+    const activeLabel = options.find(o => o.value === value)?.label;
+    return (
+        <div className="relative" ref={ref}>
+            <button onClick={() => setIsOpen(!isOpen)} className="flex items-center gap-1 px-3 py-2 rounded-lg border text-[14px] font-semibold hover:bg-[#f1f4fb] transition-colors" style={{ borderColor: '#c3c6d7', color: activeLabel ? '#191b23' : '#434655' }}>
+                <Filter style={{ width: 16, height: 16 }} />
+                {activeLabel || 'Bộ lọc'}
+                <ChevronDown size={14} className={`transition-transform ${isOpen ? 'rotate-180' : ''}`} style={{ color: '#737686' }} />
+            </button>
+            {isOpen && (
+                <div className="absolute right-0 top-full z-50 mt-1 w-44 rounded-lg border bg-white py-1 shadow-xl" style={{ borderColor: '#c3c6d7' }}>
+                    <button onClick={() => { onChange(''); setIsOpen(false); }} className="w-full px-4 py-2 text-left text-sm hover:bg-[#faf8ff]" style={{ color: '#737686' }}>Tất cả</button>
+                    {options.map(opt => (
+                        <button key={opt.value} onClick={() => { onChange(opt.value); setIsOpen(false); }} className="w-full px-4 py-2 text-left text-sm hover:bg-[#faf8ff]" style={{ color: value === opt.value ? '#2563eb' : '#191b23', fontWeight: value === opt.value ? 600 : 400 }}>
+                            {opt.label}
+                        </button>
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+};
 
 /* ── Status Badge ── */
 const StatusBadge = ({ status }) => {
     const statusMap = {
-        active: { label: 'Đang chạy', bg: 'rgba(0, 74, 198, 0.1)', color: '#003b9e' },
+        active: { label: 'Đang chạy', bg: 'rgba(37, 99, 235, 0.1)', color: '#2563eb' },
         pending: { label: 'Đang duyệt', bg: 'rgba(234, 179, 8, 0.1)', color: '#a16207' },
         rejected: { label: 'Từ chối', bg: '#fee2e2', color: '#dc2626' },
-        expired: { label: 'Hết hạn', bg: '#f3f4f6', color: '#737686' },
-        cancelled: { label: 'Đã hủy', bg: '#f3f4f6', color: '#737686' }
+        expired: { label: 'Hết hạn', bg: '#ededf9', color: '#737686' },
+        cancelled: { label: 'Đã hủy', bg: '#ededf9', color: '#737686' }
     };
-    const s = statusMap[status] || { label: status, bg: '#f3f4f6', color: '#737686' };
+    const s = statusMap[status] || { label: status, bg: '#ededf9', color: '#737686' };
     return (
         <span className="px-3 py-1 rounded-full text-[11.5px] font-semibold" style={{ backgroundColor: s.bg, color: s.color }}>
             {s.label}
@@ -55,27 +142,27 @@ const Pagination = ({ currentPage, totalPages, onPageChange, total, pageSize }) 
     const end = Math.min(currentPage * pageSize, total);
     const pages = Array.from({ length: totalPages }, (_, index) => index + 1);
     return (
-    <div className="flex items-center justify-between px-6 py-4 border-t" style={{ borderColor: '#e2e8f0', backgroundColor: '#f8fafc' }}>
+    <div className="flex items-center justify-between px-6 py-4 border-t" style={{ borderColor: '#c3c6d7', backgroundColor: '#f3f3fe' }}>
         <span className="text-[11.5px] text-[#737686]">Hiển thị {start}–{end} trên {total} chiến dịch</span>
         <div className="flex items-center gap-1">
             <button onClick={() => onPageChange(currentPage - 1)} disabled={currentPage === 1}
-                className="p-2 rounded border hover:bg-[#f1f4fb] disabled:opacity-30"
-                style={{ borderColor: '#e2e8f0' }}>
+                className="w-8 h-8 flex items-center justify-center rounded-md border hover:bg-white disabled:opacity-30"
+                style={{ borderColor: '#c3c6d7' }}>
                 <ChevronLeft style={{ width: 16, height: 16, color: '#737686' }} />
             </button>
             {pages.map(p => (
                 <button key={p} onClick={() => onPageChange(p)}
-                    className="w-8 h-8 rounded text-[11.5px] font-bold flex items-center justify-center transition-colors"
+                    className="w-8 h-8 rounded-md text-[11.5px] font-bold flex items-center justify-center transition-colors border"
                     style={currentPage === p
-                        ? { backgroundColor: '#004ac6', color: 'white' }
-                        : { borderColor: '#e2e8f0', backgroundColor: 'white', color: '#737686' }
+                        ? { backgroundColor: '#2563eb', color: 'white', borderColor: '#2563eb' }
+                        : { borderColor: '#c3c6d7', backgroundColor: 'white', color: '#737686' }
                     }>
                     {p}
                 </button>
             ))}
             <button onClick={() => onPageChange(currentPage + 1)} disabled={currentPage === totalPages}
-                className="p-2 rounded border hover:bg-[#f1f4fb] disabled:opacity-30"
-                style={{ borderColor: '#e2e8f0' }}>
+                className="w-8 h-8 flex items-center justify-center rounded-md border hover:bg-white disabled:opacity-30"
+                style={{ borderColor: '#c3c6d7' }}>
                 <ChevronRightIcon style={{ width: 16, height: 16, color: '#737686' }} />
             </button>
         </div>
@@ -84,6 +171,11 @@ const Pagination = ({ currentPage, totalPages, onPageChange, total, pageSize }) 
 };
 
 const AdCampaigns = () => {
+    const { token, user } = useSelector((s) => s.auth);
+    const tableRef = useRef(null);
+    const [wallet, setWallet] = useState(0);
+    const [search, setSearch] = useState('');
+    const [statusFilter, setStatusFilter] = useState('');
     const [requests, setRequests] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -100,13 +192,18 @@ const AdCampaigns = () => {
     const [page, setPage] = useState(1);
     const [totalPages, setTotalPages] = useState(1);
     const [total, setTotal] = useState(0);
+    const [unreadCount, setUnreadCount] = useState(0);
 
     const fetchBannerServices = async () => {
         try {
             const res = await api.get('/monetization/premium-services');
             if (res.data) {
                 const services = Array.isArray(res.data) ? res.data : [];
-                setBannerServices(services.filter(s => s.is_active));
+                // Trang này chỉ quản lý banner_requests (Trang chủ/Sidebar) — có quy trình duyệt
+                // và vòng đời (pending/active/expired) riêng. Đẩy tin Nổi bật/Top/VIP là một tính
+                // năng khác, áp dụng trực tiếp lên tin đăng, đã có giao diện riêng ở trang Tin đăng
+                // (PromoteModal). Gộp chung 2 hệ thống vào bảng này trước đây gây lỗi thêm/sửa.
+                setBannerServices(services.filter(s => s.is_active && (s.badge_type === 'home_banner' || s.badge_type === 'sidebar_banner')));
             }
         } catch (err) {
             console.error('Lỗi lấy danh sách dịch vụ banner', err);
@@ -179,6 +276,28 @@ const AdCampaigns = () => {
         fetchLandlordActiveListings();
     }, [page]);
 
+    useEffect(() => {
+        notificationService.getNotifications()
+            .then((list) => setUnreadCount((list || []).filter((n) => !n.is_read).length))
+            .catch(() => {});
+    }, []);
+
+    useEffect(() => {
+        if (!token) return;
+        monetizationService.getWalletInfo(token)
+            .then((w) => setWallet(w?.balance || 0))
+            .catch(() => {});
+    }, [token]);
+
+    const scrollToTable = () => tableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+    const displayedRequests = requests.filter((item) => {
+        if (statusFilter && getCampaignStatus(item) !== statusFilter) return false;
+        if (!search.trim()) return true;
+        const term = search.trim().toLowerCase();
+        return (item.listing_title || '').toLowerCase().includes(term) || String(item.request_id).includes(term);
+    });
+
     const calculateFee = () => {
         const selected = bannerServices.find(s => s.badge_type === formData.type);
         const base = selected ? selected.price_per_day : 0;
@@ -206,22 +325,11 @@ const AdCampaigns = () => {
         e.preventDefault();
         setSubmitting(true);
         try {
-            const isBanner = formData.type === 'home_banner' || formData.type === 'sidebar_banner';
-            if (isBanner) {
-                const selected = landlordListings.find((item) => String(item.listing_id) === String(formData.listing_id));
-                if (!selected) throw new Error('Vui lòng chọn một tin active hợp lệ');
-                const payload = { ...formData, image_url: selected.preview_image || formData.image_url, fee_paid: calculateFee() };
-                await api.post('/landlord/banners/request', payload);
-                alert('Đăng ký chạy Quảng cáo thành công!');
-            } else {
-                const selected = bannerServices.find(s => s.badge_type === formData.type);
-                if (!selected) throw new Error('Dịch vụ không hợp lệ');
-                await api.post('/monetization/pay', {
-                    listingId: formData.listing_id, paymentType: 'premium_service',
-                    amount: calculateFee(), paymentMethod: 'wallet',
-                    referenceId: selected.service_id, durationDays: formData.duration_days
-                });
-            }
+            const selected = landlordListings.find((item) => String(item.listing_id) === String(formData.listing_id));
+            if (!selected) throw new Error('Vui lòng chọn một tin active hợp lệ');
+            const payload = { ...formData, image_url: selected.preview_image || formData.image_url, fee_paid: calculateFee() };
+            await api.post('/landlord/banners/request', payload);
+            alert('Đăng ký chạy Quảng cáo thành công! Chờ Admin duyệt.');
             setShowModal(false);
             setFormData({ listing_id: '', type: 'home_banner', image_url: '', duration_days: 7 });
             setPreviewImage('');
@@ -237,12 +345,8 @@ const AdCampaigns = () => {
         if (!selectedCampaign) return;
         setSubmitting(true);
         try {
-            const selected = bannerServices.find(s => s.badge_type === selectedCampaign.type);
-            if (!selected) throw new Error('Dịch vụ không hợp lệ');
-            await api.post('/monetization/pay', {
-                listingId: selectedCampaign.listing_id, paymentType: 'premium_service',
-                amount: calculateRenewFee(), paymentMethod: 'wallet',
-                referenceId: selected.service_id, durationDays: renewData.duration_days
+            await api.put(`/landlord/banners/request/${selectedCampaign.request_id}/renew`, {
+                duration_days: renewData.duration_days
             });
             alert('Gia hạn chiến dịch thành công!');
             setShowRenewModal(false);
@@ -267,6 +371,27 @@ const AdCampaigns = () => {
         }
     };
 
+    const handleExport = () => {
+        const header = ['ID', 'Tin đăng', 'Loại banner', 'Trạng thái', 'Chi phí', 'Lượt xem', 'Ngày tạo'];
+        const rows = displayedRequests.map(r => [
+            r.request_id,
+            r.listing_title || '',
+            r.type === 'home_banner' ? 'Trang chủ' : 'Sidebar',
+            getCampaignStatus(r),
+            r.fee_paid,
+            r.views || 0,
+            formatDateTime(r.created_at),
+        ]);
+        const csv = [header, ...rows].map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+        const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `chien-dich-quang-cao-${new Date().toISOString().substring(0, 10)}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+    };
+
     const openDetail = (campaign) => {
         setSelectedCampaign(campaign);
         setShowDetailModal(true);
@@ -278,49 +403,61 @@ const AdCampaigns = () => {
         setShowRenewModal(true);
     };
 
-    // Calculate stats from real API data
+    // Calculate stats from real API data only — no fabricated trends/CTR
+    const activeCampaignList = requests.filter(r => getCampaignStatus(r) === 'active');
+    const endingSoonCount = activeCampaignList.filter(r => {
+        if (!r.end_date) return false;
+        const daysLeft = (new Date(r.end_date) - Date.now()) / (1000 * 60 * 60 * 24);
+        return daysLeft >= 0 && daysLeft <= 3;
+    }).length;
+    const totalViews = requests.reduce((sum, r) => sum + Number(r.views || 0), 0);
+    const avgViews = requests.length > 0 ? Math.round(totalViews / requests.length) : 0;
     const stats = {
-        totalBudget: requests.length > 0 ? formatVND(requests.reduce((sum, r) => sum + Number(r.fee_paid || 0), 0)) : '0đ',
-        impressions: requests.length > 0 ? requests.reduce((sum, r) => sum + Number(r.views || 0), 0).toLocaleString('vi-VN') : '0',
-        activeCampaigns: requests.filter(r => getCampaignStatus(r) === 'active').length || 0,
-        newCustomers: requests.length > 0 ? requests.reduce((sum, r) => sum + Number(r.views || 0), 0).toLocaleString('vi-VN') : '0'
+        totalBudget: formatVND(requests.reduce((sum, r) => sum + Number(r.fee_paid || 0), 0)),
+        impressions: totalViews.toLocaleString('vi-VN'),
+        activeCampaigns: activeCampaignList.length,
+        endingSoon: endingSoonCount,
     };
 
     return (
         <div
-            className="min-h-screen pb-20"
+            className="min-h-screen pb-20 pt-20"
             style={{
                 backgroundColor: '#faf8ff',
                 fontFamily: "'Be Vietnam Pro', sans-serif",
-                paddingTop: '80px',
                 paddingLeft: '24px',
                 paddingRight: '24px',
                 maxWidth: '1280px',
                 margin: '0 auto'
             }}
         >
+            <TopAppBar unreadCount={unreadCount} user={user} wallet={wallet} search={search} onSearchChange={setSearch} />
             {/* Hero Banner */}
             <div
-                className="relative rounded-xl p-8 mb-6 overflow-hidden flex items-center"
+                className="relative rounded-xl p-8 mb-6 overflow-hidden flex items-center mt-2"
                 style={{
-                    background: 'linear-gradient(to right, #312e81, #7c3aed)',
-                    minHeight: '280px'
+                    background: 'linear-gradient(to right, #003ea8, #2563eb)',
+                    minHeight: '220px'
                 }}
             >
                 <div className="z-10 max-w-xl">
-                    <h1 className="text-white text-[32px] font-bold mb-2">Tăng gấp 5 lần lượt xem</h1>
+                    <h1 className="text-white text-[28px] font-bold mb-2">Tăng gấp 5 lần lượt xem</h1>
                     <p className="text-white/80 text-[16px] mb-6">
-                        Tiếp cận hàng nghìn khách hàng tiềm năng đang tìm kiếm căn hộ mỗi ngày.
+                        Tiếp cận hàng nghìn khách hàng tiềm năng đang tìm kiếm căn hộ mỗi ngày. Tối ưu hóa hiệu quả hiển thị chỉ với vài bước đơn giản.
                     </p>
                     <div className="flex gap-3">
                         <button
                             onClick={() => setShowModal(true)}
                             className="px-6 py-3 rounded-lg font-bold text-[14px] hover:opacity-90 transition-colors shadow-lg"
-                            style={{ backgroundColor: 'white', color: '#4f46e5' }}
+                            style={{ backgroundColor: 'white', color: '#2563eb' }}
                         >
                             Tạo chiến dịch
                         </button>
-                        <button className="px-6 py-3 rounded-lg font-bold text-[14px] text-white border border-white/20 hover:bg-white/20 transition-colors">
+                        <button
+                            onClick={scrollToTable}
+                            className="px-6 py-3 rounded-lg font-bold text-[14px] border border-white/20 text-white hover:bg-white/20 transition-colors"
+                            style={{ backgroundColor: 'rgba(255,255,255,0.1)' }}
+                        >
                             Tìm hiểu thêm
                         </button>
                     </div>
@@ -332,10 +469,32 @@ const AdCampaigns = () => {
 
             {/* Stats Grid */}
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-                <StatCard label="Tổng ngân sách" value={stats.totalBudget} trend="12% so với tháng trước" />
-                <StatCard label="Lượt hiển thị" value={stats.impressions} trend="4.5% tỷ lệ CTR" />
-                <StatCard label="Chiến dịch đang chạy" value={stats.activeCampaigns} subtitle="3 chiến dịch sắp kết thúc" />
-                <StatCard label="Khách hàng mới" value={stats.newCustomers} subtitle="Tăng trưởng ổn định" />
+                <StatCard
+                    label="Tổng ngân sách"
+                    value={stats.totalBudget}
+                    icon={ArrowUp}
+                    subtitle={stats.activeCampaigns > 0 ? `Từ ${stats.activeCampaigns} chiến dịch đang chạy` : 'Chưa có chiến dịch nào đang chạy'}
+                />
+                <StatCard
+                    label="Lượt hiển thị"
+                    value={stats.impressions}
+                    icon={ArrowUp}
+                    subtitle={requests.length > 0 ? `Trung bình ${avgViews.toLocaleString('vi-VN')} lượt/chiến dịch` : 'Chưa có dữ liệu'}
+                />
+                <StatCard
+                    label="Chiến dịch đang chạy"
+                    value={stats.activeCampaigns}
+                    icon={Timer}
+                    tone={stats.endingSoon > 0 ? 'alert' : 'muted'}
+                    subtitle={stats.endingSoon > 0 ? `${stats.endingSoon} chiến dịch sắp kết thúc` : 'Không có chiến dịch sắp hết hạn'}
+                />
+                <StatCard
+                    label="Tổng chiến dịch"
+                    value={total}
+                    icon={PlusCircle}
+                    tone="muted"
+                    subtitle="Tính trên toàn bộ tài khoản"
+                />
             </div>
 
             {/* Error Alert */}
@@ -346,15 +505,12 @@ const AdCampaigns = () => {
             )}
 
             {/* Table Section */}
-            <div className="bg-white rounded-xl border overflow-hidden" style={{ borderColor: '#e2e8f0' }}>
-                <div className="p-4 border-b flex justify-between items-center" style={{ borderColor: '#e2e8f0' }}>
-                    <h3 className="text-[20px] font-bold text-[#0c1a3a]">Quản lý chiến dịch</h3>
+            <div ref={tableRef} className="bg-white rounded-xl border overflow-hidden scroll-mt-24" style={{ borderColor: '#c3c6d7' }}>
+                <div className="p-4 border-b flex justify-between items-center" style={{ borderColor: '#c3c6d7' }}>
+                    <h3 className="text-[20px] font-bold" style={{ color: '#191b23' }}>Quản lý chiến dịch</h3>
                     <div className="flex gap-3">
-                        <button className="flex items-center gap-1 px-3 py-2 rounded-lg border text-[14px] font-semibold hover:bg-[#f1f4fb] transition-colors" style={{ borderColor: '#e2e8f0', color: '#434655' }}>
-                            <ListFilter style={{ width: 16, height: 16 }} />
-                            Bộ lọc
-                        </button>
-                        <button className="flex items-center gap-1 px-3 py-2 rounded-lg border text-[14px] font-semibold hover:bg-[#f1f4fb] transition-colors" style={{ borderColor: '#e2e8f0', color: '#434655' }}>
+                        <DropdownFilter value={statusFilter} options={STATUS_OPTIONS} onChange={setStatusFilter} />
+                        <button onClick={handleExport} className="flex items-center gap-1 px-3 py-2 rounded-lg border text-[14px] font-semibold hover:bg-[#f1f4fb] transition-colors" style={{ borderColor: '#c3c6d7', color: '#434655' }}>
                             <Download style={{ width: 16, height: 16 }} />
                             Xuất báo cáo
                         </button>
@@ -362,7 +518,7 @@ const AdCampaigns = () => {
                 </div>
                 <div className="overflow-x-auto">
                     <table className="w-full text-left">
-                        <thead style={{ backgroundColor: '#f3f5fc' }}>
+                        <thead style={{ backgroundColor: '#f3f3fe' }}>
                             <tr>
                                 <th className="px-6 py-4 text-[14px] font-bold text-[#434655]">Chiến dịch</th>
                                 <th className="px-6 py-4 text-[14px] font-bold text-[#434655]">Loại Banner</th>
@@ -373,28 +529,28 @@ const AdCampaigns = () => {
                                 <th className="px-6 py-4 text-[14px] font-bold text-[#434655]">Thao tác</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y" style={{ borderColor: '#e2e8f0' }}>
+                        <tbody className="divide-y" style={{ borderColor: '#c3c6d7' }}>
                             {loading ? (
                                 <tr><td colSpan="7" className="px-6 py-16 text-center">Đang tải...</td></tr>
-                            ) : requests.length === 0 ? (
-                                <tr><td colSpan="7" className="px-6 py-16 text-center text-[#737686]">Bạn chưa có chiến dịch nào.</td></tr>
-                            ) : requests.map((item) => (
+                            ) : displayedRequests.length === 0 ? (
+                                <tr><td colSpan="7" className="px-6 py-16 text-center text-[#737686]">{requests.length === 0 ? 'Bạn chưa có chiến dịch nào.' : 'Không tìm thấy chiến dịch phù hợp.'}</td></tr>
+                            ) : displayedRequests.map((item) => (
                                 <tr key={item.request_id} className="hover:bg-[#faf8ff] transition-colors">
                                     <td className="px-6 py-4">
-                                        <div className="font-semibold text-[14px] text-[#0c1a3a]">{item.listing_title || 'Tin đăng'}</div>
+                                        <div className="font-semibold text-[14px]" style={{ color: '#191b23' }}>{item.listing_title || 'Tin đăng'}</div>
                                         <div className="text-[11.5px] text-[#737686]">ID: {item.request_id}</div>
                                     </td>
                                     <td className="px-6 py-4">
                                         <span className="px-3 py-1 rounded-full text-[11.5px] font-bold"
-                                            style={{ backgroundColor: item.type === 'home_banner' ? '#e0e7ff' : '#f3e8ff', color: item.type === 'home_banner' ? '#4338ca' : '#7c3aed' }}>
+                                            style={{ backgroundColor: item.type === 'home_banner' ? '#dbe1ff' : '#c7d3fd', color: '#191b23' }}>
                                             {item.type === 'home_banner' ? 'Trang chủ' : 'Sidebar'}
                                         </span>
                                     </td>
                                     <td className="px-6 py-4">
                                         {item.image_url ? (
-                                            <img src={item.image_url} alt="Banner" className="w-[80px] h-[45px] rounded-md object-cover border" style={{ borderColor: '#e2e8f0' }} />
+                                            <img src={item.image_url} alt="Banner" className="w-[80px] h-[45px] rounded-md object-cover border" style={{ borderColor: '#c3c6d7' }} />
                                         ) : (
-                                            <div className="w-[80px] h-[45px] rounded-md border flex items-center justify-center" style={{ backgroundColor: '#f1f4fb', borderColor: '#e2e8f0' }}>
+                                            <div className="w-[80px] h-[45px] rounded-md border flex items-center justify-center" style={{ backgroundColor: '#f3f3fe', borderColor: '#c3c6d7' }}>
                                                 <Image style={{ width: 20, height: 20, color: '#737686' }} />
                                             </div>
                                         )}
@@ -406,13 +562,13 @@ const AdCampaigns = () => {
                                     <td className="px-6 py-4 text-[14px]">{item.views || 0}</td>
                                     <td className="px-6 py-4">
                                         <div className="flex items-center gap-1">
-                                            <button onClick={() => openDetail(item)} className="p-2 rounded border hover:border-[#004ac6] hover:text-[#004ac6] transition-colors" style={{ borderColor: '#e2e8f0', color: '#737686' }}>
+                                            <button onClick={() => openDetail(item)} className="p-2 rounded-md border hover:border-[#2563eb] hover:text-[#2563eb] transition-colors" style={{ borderColor: '#c3c6d7', color: '#737686' }} title="Xem chi tiết">
                                                 <Eye style={{ width: 18, height: 18 }} />
                                             </button>
-                                            <button onClick={() => openRenew(item)} className="p-2 rounded border hover:border-[#004ac6] hover:text-[#004ac6] transition-colors" style={{ borderColor: '#e2e8f0', color: '#737686' }}>
+                                            <button onClick={() => openRenew(item)} className="p-2 rounded-md border hover:border-[#2563eb] hover:text-[#2563eb] transition-colors" style={{ borderColor: '#c3c6d7', color: '#737686' }} title="Gia hạn">
                                                 <RefreshCw style={{ width: 18, height: 18 }} />
                                             </button>
-                                            <button onClick={() => handleDelete(item)} className="p-2 rounded border hover:border-[#dc2626] hover:text-[#dc2626] transition-colors" style={{ borderColor: '#e2e8f0', color: '#737686' }}>
+                                            <button onClick={() => handleDelete(item)} className="p-2 rounded-md border hover:border-[#ba1a1a] hover:text-[#ba1a1a] transition-colors" style={{ borderColor: '#c3c6d7', color: '#737686' }} title="Hủy chiến dịch">
                                                 <Trash2 style={{ width: 18, height: 18 }} />
                                             </button>
                                         </div>
@@ -429,7 +585,7 @@ const AdCampaigns = () => {
             <button
                 onClick={() => setShowModal(true)}
                 className="fixed bottom-6 right-6 flex items-center gap-2 px-6 py-3 rounded-full shadow-xl hover:opacity-90 active:scale-95 transition-all z-50"
-                style={{ backgroundColor: '#004ac6', color: 'white' }}
+                style={{ backgroundColor: '#2563eb', color: 'white' }}
             >
                 <Plus style={{ width: 20, height: 20 }} />
                 <span className="text-[14px] font-bold">Chiến dịch mới</span>
@@ -510,7 +666,7 @@ const AdCampaigns = () => {
 
                             <button type="submit" disabled={submitting || !formData.listing_id}
                                 className="w-full py-3 rounded-lg text-white font-bold hover:opacity-90 transition disabled:opacity-50"
-                                style={{ backgroundColor: '#004ac6' }}>
+                                style={{ backgroundColor: '#2563eb' }}>
                                 {submitting ? 'Đang xử lý...' : 'Thanh toán từ số dư ví'}
                             </button>
                         </form>
@@ -576,7 +732,7 @@ const AdCampaigns = () => {
                         </div>
                         <div className="flex gap-3 px-6 py-4 border-t" style={{ borderColor: '#e2e8f0', backgroundColor: '#faf8ff' }}>
                             <button onClick={() => { setShowDetailModal(false); openRenew(selectedCampaign); }}
-                                className="flex-1 py-3 rounded-lg text-white font-bold hover:opacity-90 transition" style={{ backgroundColor: '#004ac6' }}>
+                                className="flex-1 py-3 rounded-lg text-white font-bold hover:opacity-90 transition" style={{ backgroundColor: '#2563eb' }}>
                                 Gia hạn
                             </button>
                             <button onClick={() => { setShowDetailModal(false); handleDelete(selectedCampaign); }}
@@ -621,7 +777,7 @@ const AdCampaigns = () => {
                         </div>
                         <div className="flex gap-3 px-6 py-4 border-t" style={{ borderColor: '#e2e8f0', backgroundColor: '#faf8ff' }}>
                             <button onClick={() => setShowRenewModal(false)} className="flex-1 py-3 rounded-lg border font-bold hover:bg-[#f1f4fb] transition" style={{ borderColor: '#e2e8f0', color: '#434655' }}>Hủy</button>
-                            <button onClick={handleRenew} disabled={submitting} className="flex-1 py-3 rounded-lg text-white font-bold hover:opacity-90 transition disabled:opacity-50" style={{ backgroundColor: '#004ac6' }}>
+                            <button onClick={handleRenew} disabled={submitting} className="flex-1 py-3 rounded-lg text-white font-bold hover:opacity-90 transition disabled:opacity-50" style={{ backgroundColor: '#2563eb' }}>
                                 {submitting ? 'Đang xử lý...' : 'Xác nhận gia hạn'}
                             </button>
                         </div>

@@ -123,6 +123,291 @@ class Bill {
         return rows.map(r => this.formatBillRow(r));
     }
 
+    static formatBillCode(billingMonth, billId) {
+        if (!billingMonth) return `#HD-${String(billId || 0).padStart(6, '0')}`;
+        const d = new Date(billingMonth);
+        if (Number.isNaN(d.getTime())) return `#HD-${String(billId || 0).padStart(6, '0')}`;
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        return `#HD-${y}${m}`;
+    }
+
+    static parseServiceFees(raw) {
+        if (!raw) return {};
+        if (typeof raw === 'object') return raw;
+        try {
+            const parsed = JSON.parse(raw);
+            return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+        } catch {
+            return {};
+        }
+    }
+
+    static async getBaseUtilityPrice(landlordId, type) {
+        const [rows] = await db.execute(
+            `SELECT price FROM utility_configs WHERE landlord_id = ? AND type = ? ORDER BY from_index ASC LIMIT 1`,
+            [landlordId, type]
+        );
+        return rows[0] ? parseFloat(rows[0].price) : null;
+    }
+
+    static async getTenantSummary(tenantId) {
+        const [rows] = await db.execute(`
+            SELECT b.*,
+                   r.room_number,
+                   bld.name AS building_name,
+                   bld.landlord_id,
+                   ul.full_name AS landlord_name,
+                   ul.bank_name AS landlord_bank_name,
+                   ul.bank_account_number AS landlord_bank_account_number,
+                   ul.bank_account_name AS landlord_bank_account_name
+            FROM bills b
+            JOIN contracts c ON b.contract_id = c.contract_id
+            JOIN rooms r ON b.room_id = r.room_id
+            JOIN buildings bld ON r.building_id = bld.building_id
+            JOIN users ul ON bld.landlord_id = ul.user_id
+            WHERE c.tenant_id = ? AND b.status <> 'cancelled'
+            ORDER BY b.billing_month DESC, b.bill_id DESC
+        `, [tenantId]);
+
+        const formatted = rows.map(r => {
+            const base = this.formatBillRow(r);
+            const fees = this.parseServiceFees(r.service_fees);
+            return {
+                ...base,
+                bill_code: this.formatBillCode(r.billing_month, r.bill_id),
+                total_amount: parseFloat(r.total_amount || 0),
+                service_fees_parsed: fees,
+                service_fees_label: Object.keys(fees).length > 0 ? Object.keys(fees).join(', ') : 'Không có phí dịch vụ',
+                landlord_id: r.landlord_id,
+                landlord_name: r.landlord_name,
+                landlord_bank_name: r.landlord_bank_name,
+                landlord_bank_account_number: r.landlord_bank_account_number,
+                landlord_bank_account_name: r.landlord_bank_account_name,
+            };
+        });
+
+        const totalPaid = formatted
+            .filter(b => b.status === 'paid')
+            .reduce((sum, b) => sum + b.total_amount, 0);
+
+        const unpaidBills = formatted.filter(b => ['pending', 'confirmed', 'overdue'].includes(b.status));
+        const payableBills = formatted.filter(b => ['confirmed', 'overdue'].includes(b.status));
+        const pendingApprovalBills = formatted.filter(b => b.status === 'pending_approval');
+
+        const currentDebt = unpaidBills.reduce((sum, b) => sum + b.total_amount, 0);
+        const payableTotal = payableBills.reduce((sum, b) => sum + b.total_amount, 0);
+        const pendingApprovalTotal = pendingApprovalBills.reduce((sum, b) => sum + b.total_amount, 0);
+
+        // Pick the most urgent unpaid bill: overdue > confirmed > pending, earliest due_date
+        const priority = { overdue: 0, confirmed: 1, pending: 2 };
+        const sortedUnpaid = [...unpaidBills].sort((a, b) => {
+            const pa = priority[a.status] ?? 9;
+            const pb = priority[b.status] ?? 9;
+            if (pa !== pb) return pa - pb;
+            const da = a.due_date ? new Date(a.due_date).getTime() : Number.MAX_SAFE_INTEGER;
+            const dbTime = b.due_date ? new Date(b.due_date).getTime() : Number.MAX_SAFE_INTEGER;
+            return da - dbTime;
+        });
+
+        let currentBill = sortedUnpaid[0] || pendingApprovalBills[0] || null;
+        if (currentBill) {
+            const eConsumption = Number(currentBill.electricity_consumption || 0);
+            const wConsumption = Number(currentBill.water_consumption || 0);
+            const eAmount = Number(currentBill.electric_cost || 0);
+            const wAmount = Number(currentBill.water_cost || 0);
+
+            const [baseElec, baseWater] = await Promise.all([
+                this.getBaseUtilityPrice(currentBill.landlord_id, 'electricity'),
+                this.getBaseUtilityPrice(currentBill.landlord_id, 'water'),
+            ]);
+
+            currentBill = {
+                ...currentBill,
+                electricity_unit_price: eConsumption > 0 && eAmount > 0 ? Math.round(eAmount / eConsumption) : baseElec,
+                water_unit_price: wConsumption > 0 && wAmount > 0 ? Math.round(wAmount / wConsumption) : baseWater,
+            };
+        }
+
+        // Earliest due date among unpaid bills
+        const withDue = unpaidBills.filter(b => b.due_date);
+        withDue.sort((a, b) => new Date(a.due_date) - new Date(b.due_date));
+        const nextDueDate = withDue[0]?.due_date || null;
+
+        let daysUntilDue = null;
+        if (nextDueDate) {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const due = new Date(`${String(nextDueDate).slice(0, 10)}T00:00:00`);
+            daysUntilDue = Math.round((due - today) / (1000 * 60 * 60 * 24));
+        }
+
+        const yearSet = new Set(formatted.map(b => b.year).filter(Boolean));
+        const availableYears = [...yearSet].sort((a, b) => b - a);
+
+        return {
+            totalPaid,
+            currentDebt,
+            payableTotal,
+            pendingApprovalTotal,
+            unpaidCount: unpaidBills.length,
+            payableCount: payableBills.length,
+            nextDueDate,
+            daysUntilDue,
+            currentBill,
+            payableBillIds: payableBills.map(b => b.bill_id),
+            availableYears,
+        };
+    }
+
+    static async getTenantHistory(tenantId, { year, status, page = 1, limit = 5 } = {}) {
+        const where = ['c.tenant_id = ?', "b.status <> 'cancelled'"];
+        const params = [tenantId];
+
+        if (year && year !== 'all') {
+            where.push('YEAR(b.billing_month) = ?');
+            params.push(Number(year));
+        }
+        if (status && status !== 'all') {
+            where.push('b.status = ?');
+            params.push(status);
+        }
+
+        const whereSql = where.join(' AND ');
+        const safeLimit = Math.min(Math.max(parseInt(limit, 10) || 5, 1), 50);
+        const safePage = Math.max(parseInt(page, 10) || 1, 1);
+        const offset = (safePage - 1) * safeLimit;
+
+        const [[countRow]] = await db.execute(`
+            SELECT COUNT(*) AS total
+            FROM bills b
+            JOIN contracts c ON b.contract_id = c.contract_id
+            WHERE ${whereSql}
+        `, params);
+        const total = Number(countRow?.total || 0);
+
+        const [rows] = await db.execute(`
+            SELECT b.bill_id, b.billing_month, b.paid_at, b.due_date, b.payment_method,
+                   b.total_amount, b.status, b.transaction_ref,
+                   r.room_number, bld.name AS building_name
+            FROM bills b
+            JOIN contracts c ON b.contract_id = c.contract_id
+            JOIN rooms r ON b.room_id = r.room_id
+            JOIN buildings bld ON r.building_id = bld.building_id
+            WHERE ${whereSql}
+            ORDER BY b.billing_month DESC, b.bill_id DESC
+            LIMIT ${safeLimit} OFFSET ${offset}
+        `, params);
+
+        const items = rows.map(row => {
+            const billingDate = new Date(row.billing_month);
+            const month = billingDate.getMonth() + 1;
+            const rowYear = billingDate.getFullYear();
+            return {
+                bill_id: row.bill_id,
+                bill_code: this.formatBillCode(row.billing_month, row.bill_id),
+                transaction_code: row.transaction_ref || `#GD-${String(row.bill_id).padStart(6, '0')}`,
+                billing_month: row.billing_month,
+                month,
+                year: rowYear,
+                paid_at: row.paid_at,
+                due_date: row.due_date,
+                payment_method: row.payment_method,
+                total_amount: parseFloat(row.total_amount || 0),
+                status: row.status,
+                room_number: row.room_number,
+                building_name: row.building_name,
+            };
+        });
+
+        return {
+            items,
+            pagination: {
+                page: safePage,
+                limit: safeLimit,
+                total,
+                totalPages: Math.max(1, Math.ceil(total / safeLimit)),
+            },
+        };
+    }
+
+    static async getPayableBillsForTenant(tenantId, billIds = null) {
+        const params = [tenantId];
+        let idFilter = '';
+        if (Array.isArray(billIds) && billIds.length > 0) {
+            const cleanIds = billIds.map(Number).filter(n => Number.isInteger(n) && n > 0);
+            if (!cleanIds.length) return [];
+            idFilter = ` AND b.bill_id IN (${cleanIds.map(() => '?').join(',')})`;
+            params.push(...cleanIds);
+        }
+
+        const [rows] = await db.execute(`
+            SELECT b.bill_id, b.room_id, b.total_amount, b.billing_month, b.status,
+                   r.room_number, bld.landlord_id,
+                   ul.bank_name, ul.bank_account_number, ul.bank_account_name
+            FROM bills b
+            JOIN contracts c ON b.contract_id = c.contract_id
+            JOIN rooms r ON b.room_id = r.room_id
+            JOIN buildings bld ON r.building_id = bld.building_id
+            JOIN users ul ON bld.landlord_id = ul.user_id
+            WHERE c.tenant_id = ?
+              AND b.status IN ('confirmed', 'overdue')${idFilter}
+            ORDER BY b.due_date ASC, b.bill_id ASC
+        `, params);
+        return rows;
+    }
+
+    static async submitBulkPayment(tenantId, billIds, paymentData) {
+        const { payment_method = 'transfer', payment_proof_url, payment_note, transaction_ref } = paymentData;
+        const safeMethod = ['cash', 'transfer', 'qr'].includes(payment_method) ? payment_method : 'transfer';
+        const connection = await db.getConnection();
+        try {
+            await connection.beginTransaction();
+            const cleanIds = billIds.map(Number).filter(n => Number.isInteger(n) && n > 0);
+            if (!cleanIds.length) {
+                await connection.rollback();
+                return { count: 0, totalAmount: 0 };
+            }
+            const placeholders = cleanIds.map(() => '?').join(',');
+            const [eligible] = await connection.execute(`
+                SELECT b.bill_id, b.total_amount
+                FROM bills b
+                JOIN contracts c ON b.contract_id = c.contract_id
+                WHERE c.tenant_id = ?
+                  AND b.bill_id IN (${placeholders})
+                  AND b.status IN ('confirmed', 'overdue')
+            `, [tenantId, ...cleanIds]);
+
+            if (!eligible.length) {
+                await connection.rollback();
+                return { count: 0, totalAmount: 0 };
+            }
+
+            const eligibleIds = eligible.map(r => r.bill_id);
+            const totalAmount = eligible.reduce((s, r) => s + parseFloat(r.total_amount || 0), 0);
+            const updPlaceholders = eligibleIds.map(() => '?').join(',');
+
+            await connection.execute(`
+                UPDATE bills
+                SET status = 'pending_approval',
+                    payment_method = ?,
+                    payment_proof_url = ?,
+                    payment_note = ?,
+                    transaction_ref = ?
+                WHERE bill_id IN (${updPlaceholders})
+                  AND status IN ('confirmed', 'overdue')
+            `, [safeMethod, payment_proof_url, payment_note || null, transaction_ref, ...eligibleIds]);
+
+            await connection.commit();
+            return { count: eligibleIds.length, totalAmount };
+        } catch (error) {
+            await connection.rollback();
+            throw error;
+        } finally {
+            connection.release();
+        }
+    }
+
     static async getLandlordBills(landlordId, filters = {}) {
         let query = `
             SELECT b.*, r.room_number, bld.name as building_name,

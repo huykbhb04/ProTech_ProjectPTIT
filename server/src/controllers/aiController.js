@@ -78,7 +78,7 @@ exports.generateChatResponse = async (message, history = []) => {
         const priceFormatted = new Intl.NumberFormat('vi-VN').format(item.rent_price || item.base_price || 0);
         return `ID Phòng: ${item.room_id || item.id}\nTiêu đề: ${item.title}\nKhu trọ: ${item.building_name || 'N/A'}\nĐịa chỉ: ${item.address || 'N/A'}\nGiá thuê: ${priceFormatted} VNĐ/tháng\nDiện tích: ${item.area || 'N/A'} m2\nTiện ích: ${JSON.stringify(item.amenities || {})}`;
     }).join('\n---\n');
-    const systemInstruction = `Bạn là trợ lý AI của PropTech, chuyên tư vấn thuê phòng trọ tại Việt Nam. Hãy hỗ trợ người thuê tìm phòng, so sánh giá, tiện ích, lịch xem phòng và hợp đồng. Chỉ đề xuất phòng có trong danh sách thực tế dưới đây; khi giới thiệu phòng, dùng link Markdown /tenant/room/{room_id}.\n\nDanh sách phòng đang hoạt động:\n${listingsContext}`;
+    const systemInstruction = `Bạn là trợ lý AI của PropTech, chuyên tư vấn thuê phòng trọ tại Việt Nam. Hãy hỗ trợ người thuê tìm phòng, so sánh giá, tiện ích, lịch xem phòng và hợp đồng. Chỉ đề xuất phòng có trong danh sách thực tế dưới đây; khi giới thiệu phòng, dùng link Markdown /guest/room/{room_id}.\n\nDanh sách phòng đang hoạt động:\n${listingsContext}`;
     const chatHistory = Array.isArray(history) ? history.slice(-10).map(item => ({
         role: item.role === 'user' ? 'user' : 'model',
         parts: [{ text: String(item.content || '') }],
@@ -135,7 +135,7 @@ ${listingsContext}
 
 LƯU Ý BẮT BUỘC:
 1. Chỉ đề xuất các phòng trọ có thực tế trong danh sách trên. Không tự ý bịa đặt thông tin phòng trọ khác.
-2. Khi giới thiệu bất cứ phòng trọ nào, bắt buộc phải chèn link Markdown dẫn đến phòng trọ dưới dạng: [Chi tiết phòng trọ](/tenant/room/{room_id}) hoặc [Xem phòng](/tenant/room/{room_id}). Thay thế {room_id} bằng ID phòng trọ tương ứng. Ví dụ: [Chi tiết phòng trọ](/tenant/room/127).
+2. Khi giới thiệu bất cứ phòng trọ nào, bắt buộc phải chèn link Markdown dẫn đến phòng trọ dưới dạng: [Chi tiết phòng trọ](/guest/room/{room_id}) hoặc [Xem phòng](/guest/room/{room_id}). Thay thế {room_id} bằng ID phòng trọ tương ứng. Ví dụ: [Chi tiết phòng trọ](/guest/room/127).
 3. Nếu người dùng yêu cầu so sánh các phòng trọ, hãy tạo một bảng so sánh Markdown trực quan (bao gồm Giá, Diện tích, Tiện ích nổi bật, Vị trí).
 4. Nếu không tìm thấy phòng trọ nào khớp chính xác với yêu cầu của người dùng (ví dụ: khu vực không khớp hoặc vượt quá ngân sách), hãy thông báo rõ ràng và gợi ý các phòng trọ gần đúng nhất trong danh sách.
 5. Luôn trả lời lịch sự, thân thiện, dễ hiểu bằng tiếng Việt và sử dụng các emoji thích hợp.`;

@@ -4,7 +4,7 @@ CREATE TABLE IF NOT EXISTS wallet_topups (
     topup_id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL,
     amount DECIMAL(15,2) NOT NULL,
-    payment_method ENUM('vietqr', 'momo') DEFAULT 'vietqr',
+    payment_method ENUM('vietqr', 'momo', 'vnpay') DEFAULT 'vietqr',
     reference_code VARCHAR(80) NOT NULL,
     bank_code VARCHAR(50),
     bank_account VARCHAR(50),

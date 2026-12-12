@@ -11,6 +11,16 @@ const userService = {
         return response.data;
     },
 
+    requestEmailChange: async (newEmail) => {
+        const response = await api.post('/users/email/request-change', { newEmail });
+        return response.data;
+    },
+
+    confirmEmailChange: async (otp) => {
+        const response = await api.post('/users/email/confirm-change', { otp });
+        return response.data;
+    },
+
     uploadAvatar: async (formData) => {
         const response = await api.post('/users/avatar', formData, {
             headers: { 'Content-Type': 'multipart/form-data' }
@@ -33,8 +43,12 @@ const userService = {
         return response.data;
     },
 
-    verifyIdentity: async (identityData) => {
-        const response = await api.post('/users/verify-id', { identityData });
+    verifyIdentity: async (idCardFile) => {
+        const formData = new FormData();
+        formData.append('idCardImage', idCardFile);
+        const response = await api.post('/users/verify-id', formData, {
+            headers: { 'Content-Type': 'multipart/form-data' }
+        });
         return response.data;
     }
 };

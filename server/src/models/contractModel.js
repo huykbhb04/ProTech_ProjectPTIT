@@ -1,5 +1,15 @@
 const db = require('../config/database');
 
+// Human-readable contract number, e.g. CT-2026-0042.
+const CONTRACT_CODE_SQL = "CONCAT('CT-', YEAR(COALESCE(c.start_date, CURDATE())), '-', LPAD(c.contract_id, 4, '0'))";
+
+// Base (lowest-tier) unit price of a utility for the landlord that owns the contract's building.
+const utilityPriceSql = (type) => `(
+    SELECT uc.price FROM utility_configs uc
+    WHERE uc.landlord_id = b.landlord_id AND uc.type = '${type}'
+    ORDER BY uc.from_index ASC LIMIT 1
+)`;
+
 class Contract {
     static async createFromBooking(booking, contractData) {
         return this.createDraft({
@@ -14,17 +24,20 @@ class Contract {
     static async createDraft(data) {
         const {
             bookingId = null, tenantId, roomId, buildingId, start_date, end_date,
-            deposit_amount, monthly_price, contract_content, template_key = null
+            deposit_amount, monthly_price, contract_content, template_key = null,
+            payment_day = 5, management_fee = 0, internet_fee = 0
         } = data;
         const query = `
             INSERT INTO contracts
                 (booking_id, tenant_id, room_id, building_id, start_date, end_date,
-                 deposit_amount, monthly_price, contract_content, template_key, status)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft')
+                 deposit_amount, monthly_price, contract_content, template_key,
+                 payment_day, management_fee, internet_fee, status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft')
         `;
         const [result] = await db.execute(query, [
             bookingId, tenantId, roomId, buildingId, start_date, end_date,
-            deposit_amount, monthly_price, JSON.stringify(contract_content), template_key
+            deposit_amount, monthly_price, JSON.stringify(contract_content), template_key,
+            payment_day, management_fee, internet_fee
         ]);
         return result.insertId;
     }
@@ -86,14 +99,18 @@ class Contract {
     }
 
     static async claimDraftForTenant(contractId, tenantId, bookingId, landlordId, startDate, endDate) {
+        // Idempotent for the tenant who already claimed this draft (e.g. a
+        // contract auto-created from their own completed booking, or a retry
+        // after this tenant adjusted the start date/duration on step 3) —
+        // only a different, as-yet-unclaimed tenant is blocked from re-claiming.
         const [result] = await db.execute(`
             UPDATE contracts c
             JOIN rooms r ON r.room_id = c.room_id
             JOIN buildings b ON b.building_id = r.building_id
             SET c.tenant_id = ?, c.booking_id = ?, c.start_date = ?, c.end_date = ?
-            WHERE c.contract_id = ? AND c.tenant_id IS NULL AND c.booking_id IS NULL
+            WHERE c.contract_id = ? AND (c.tenant_id IS NULL OR c.tenant_id = ?)
               AND c.status = 'draft' AND b.landlord_id = ?`,
-            [tenantId, bookingId, startDate, endDate, contractId, landlordId]
+            [tenantId, bookingId, startDate, endDate, contractId, tenantId, landlordId]
         );
         return result.affectedRows > 0;
     }
@@ -105,7 +122,8 @@ class Contract {
         const values = [];
         const allowed = {
             start_date: 'start_date', end_date: 'end_date', deposit_amount: 'deposit_amount',
-            monthly_price: 'monthly_price', contract_content: 'contract_content', template_key: 'template_key'
+            monthly_price: 'monthly_price', contract_content: 'contract_content', template_key: 'template_key',
+            payment_day: 'payment_day', management_fee: 'management_fee', internet_fee: 'internet_fee'
         };
         for (const [key, column] of Object.entries(allowed)) {
             if (data[key] === undefined) continue;
@@ -141,6 +159,10 @@ class Contract {
                    c.tenant_signed_at, c.landlord_signed_at,
                    c.terms_accepted, c.handover_electricity_index, c.handover_water_index,
                    c.handover_date, c.service_commitments, c.additional_services,
+                   c.payment_day, c.management_fee, c.internet_fee,
+                   ${CONTRACT_CODE_SQL} AS contract_code,
+                   ${utilityPriceSql('electricity')} AS electricity_price,
+                   ${utilityPriceSql('water')} AS water_price,
                    CASE
                        WHEN c.tenant_signed_at IS NOT NULL AND c.status = 'draft' THEN 'signed_by_tenant'
                        ELSE c.status
@@ -157,6 +179,52 @@ class Contract {
         `;
         const [rows] = await db.execute(query, [contractId]);
         return rows[0];
+    }
+
+    // The contract the tenant is living under right now: the active one, or
+    // failing that the one they signed and that is waiting on the landlord.
+    static async getCurrentContractId(tenantId) {
+        const [rows] = await db.execute(`
+            SELECT c.contract_id
+            FROM contracts c
+            WHERE c.tenant_id = ?
+              AND (c.status = 'active'
+                   OR (c.status IN ('draft', 'signed_by_tenant') AND c.tenant_signed_at IS NOT NULL))
+            ORDER BY (c.status = 'active') DESC, c.contract_id DESC
+            LIMIT 1
+        `, [tenantId]);
+        return rows[0]?.contract_id || null;
+    }
+
+    // Every contract the tenant has signed (or is waiting on the landlord for),
+    // newest first. Drafts and rejected contracts are not part of "my contracts".
+    static async getTenantContracts(tenantId) {
+        const [rows] = await db.execute(`
+            SELECT c.contract_id, c.booking_id, c.tenant_id, c.room_id, c.building_id,
+                   c.start_date, c.end_date, c.deposit_amount, c.monthly_price,
+                   c.payment_day, c.management_fee, c.internet_fee,
+                   c.tenant_full_name, c.tenant_signed_at, c.landlord_signed_at,
+                   ${CONTRACT_CODE_SQL} AS contract_code,
+                   ${utilityPriceSql('electricity')} AS electricity_price,
+                   ${utilityPriceSql('water')} AS water_price,
+                   CASE
+                       WHEN c.tenant_signed_at IS NOT NULL AND c.status = 'draft' THEN 'signed_by_tenant'
+                       ELSE c.status
+                   END AS status,
+                   b.landlord_id, r.room_number, b.name AS building_name, b.address_full AS building_address,
+                   ut.full_name AS tenant_name,
+                   ul.full_name AS landlord_name, ul.phone_number AS landlord_phone
+            FROM contracts c
+            JOIN rooms r ON c.room_id = r.room_id
+            JOIN buildings b ON r.building_id = b.building_id
+            LEFT JOIN users ut ON c.tenant_id = ut.user_id
+            JOIN users ul ON b.landlord_id = ul.user_id
+            WHERE c.tenant_id = ?
+              AND (c.tenant_signed_at IS NOT NULL OR c.status IN ('signed_by_tenant', 'active', 'expired', 'terminated'))
+              AND c.status <> 'cancelled'
+            ORDER BY c.contract_id DESC
+        `, [tenantId]);
+        return rows;
     }
 
     static async getByBookingId(bookingId) {
@@ -314,15 +382,17 @@ class Contract {
         try {
             await connection.beginTransaction();
             
+            // Only the contract's own status reflects signing progress — the
+            // underlying booking (viewing appointment) stays 'completed'.
+            // It previously got bounced to 'confirmed' here, which let a
+            // tenant who had already signed the contract still cancel the
+            // booking via MyBookings (cancelBooking allows 'confirmed'), and
+            // hid the "view/sign contract" link (which requires 'completed')
+            // until the landlord counter-signed.
             await connection.execute(
                 "UPDATE contracts SET status = 'signed_by_tenant', tenant_signed_at = NOW(), terms_accepted = TRUE WHERE contract_id = ? AND status = 'draft'",
                 [contractId]
             );
-
-            const [contract] = await connection.execute('SELECT booking_id FROM contracts WHERE contract_id = ?', [contractId]);
-            if (contract.length && contract[0].booking_id) {
-                await connection.execute("UPDATE bookings SET status = 'confirmed' WHERE booking_id = ?", [contract[0].booking_id]);
-            }
 
             await connection.commit();
             return true;
@@ -341,7 +411,7 @@ class Contract {
             await connection.beginTransaction();
 
             const [contract] = await connection.execute(
-                `SELECT c.room_id, c.handover_electricity_index, c.handover_water_index, r.room_number
+                `SELECT c.room_id, c.tenant_id, c.handover_electricity_index, c.handover_water_index, r.room_number
                  FROM contracts c
                  JOIN rooms r ON c.room_id = r.room_id
                  WHERE c.contract_id = ?`,
@@ -363,6 +433,12 @@ class Contract {
             );
             if (!updated.affectedRows) throw new Error('Hợp đồng không còn ở trạng thái chờ ký');
 
+            // Contract fully active: the guest who signed it becomes a real tenant.
+            await connection.execute(
+                "UPDATE users SET role = 'tenant' WHERE user_id = ? AND role = 'guest'",
+                [contract[0].tenant_id]
+            );
+
             const [bookingInfo] = await connection.execute(
                 `SELECT b.booking_id, b.type, b.deposit_amount, b.status, bl.landlord_id 
                  FROM contracts c 
@@ -373,9 +449,11 @@ class Contract {
                 [contractId]
             );
 
+            // The booking was already 'completed' before signing started and
+            // is left untouched here — only contracts.status drives the
+            // sign-off state machine (see the note in tenantSign()).
             if (bookingInfo.length) {
                 const b = bookingInfo[0];
-                await connection.execute("UPDATE bookings SET status = 'completed' WHERE booking_id = ?", [b.booking_id]);
 
                 if (b.type === 'reservation' && b.status === 'deposited') {
                     await connection.execute(
@@ -469,7 +547,7 @@ class Contract {
             await connection.beginTransaction();
 
             const [contracts] = await connection.execute(
-                'SELECT contract_id, booking_id, status FROM contracts WHERE contract_id = ?',
+                'SELECT contract_id, booking_id, room_id, status FROM contracts WHERE contract_id = ?',
                 [contractId]
             );
             if (!contracts.length) throw new Error('Contract not found');
@@ -478,6 +556,14 @@ class Contract {
             await connection.execute(
                 "UPDATE contracts SET status = 'terminated' WHERE contract_id = ?",
                 [contractId]
+            );
+
+            // landlordSign() moves the room to 'occupied'; releasing it back to
+            // 'available' here is what lets the room be re-listed or put into a
+            // new contract after this one ends.
+            await connection.execute(
+                "UPDATE rooms SET status = 'available' WHERE room_id = ?",
+                [contracts[0].room_id]
             );
 
             if (contracts[0].booking_id) {
