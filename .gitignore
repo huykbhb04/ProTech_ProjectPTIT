@@ -152,4 +152,3 @@ firebase-service-account.json
 # không cần lưu trong lịch sử git (mỗi file ~50-75MB)
 # =============================================================
 ai_service/models/production/*.pkl
-
