@@ -1,3 +1,4 @@
+
 const mysql = require('mysql2');
 const dotenv = require('dotenv');
 
@@ -17,5 +18,15 @@ const pool = mysql.createPool({
 });
 
 const promisePool = pool.promise();
+
+// Kiểm tra kết nối MySQL
+promisePool.query('SELECT 1 AS connected, DATABASE() AS database_name')
+  .then(([rows]) => {
+    console.log('[MYSQL] Connected successfully!');
+    console.log('[MYSQL] Database:', rows[0].database_name);
+  })
+  .catch(error => {
+    console.error('[MYSQL] Connection failed:', error.code || error.message);
+  });
 
 module.exports = promisePool;
