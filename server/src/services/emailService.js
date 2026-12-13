@@ -1,28 +1,20 @@
-const nodemailer = require('nodemailer');
+const { Resend } = require('resend');
 
-const getTransporter = () => {
-    const user = process.env.SMTP_USER;
-    const pass = process.env.SMTP_PASS;
-    const host = process.env.SMTP_HOST || (user?.includes('@gmail.com') ? 'smtp.gmail.com' : null);
-    const port = Number(process.env.SMTP_PORT || (user?.includes('@gmail.com') ? 465 : 587));
-
-    if (!host) {
-        return null;
-    }
-
-    return nodemailer.createTransport({
-        host,
-        port,
-        secure: port === 465,
-        auth: user && pass ? { user, pass } : null
-    });
+// Railway (and most PaaS hosts) block outbound SMTP ports, so email goes out
+// over Resend's HTTPS API instead of nodemailer/SMTP.
+let resendClient = null;
+const getResendClient = () => {
+    const apiKey = process.env.RESEND_API_KEY;
+    if (!apiKey) return null;
+    if (!resendClient) resendClient = new Resend(apiKey);
+    return resendClient;
 };
 
 const sendEmail = async ({ to, subject, html, text }) => {
-    const transporter = getTransporter();
-    const from = process.env.SMTP_FROM || process.env.SMTP_USER || 'no-reply@proptech.com';
+    const client = getResendClient();
+    const from = process.env.EMAIL_FROM || 'PropTech <onboarding@resend.dev>';
 
-    if (!transporter) {
+    if (!client) {
         console.log(`[EMAIL MOCK] Would send email to: ${to}`);
         console.log(`  Subject: ${subject}`);
         console.log(`  Content (Text): ${text}`);
@@ -30,15 +22,13 @@ const sendEmail = async ({ to, subject, html, text }) => {
     }
 
     try {
-        const info = await transporter.sendMail({
-            from,
-            to,
-            subject,
-            text,
-            html
-        });
-        console.log(`[EMAIL] Sent email to ${to}: ${info.messageId}`);
-        return info;
+        const { data, error } = await client.emails.send({ from, to, subject, html, text });
+        if (error) {
+            console.error(`[EMAIL ERROR] Failed to send email to ${to}:`, error.message || error);
+            return { error: error.message || String(error) };
+        }
+        console.log(`[EMAIL] Sent email to ${to}: ${data.id}`);
+        return data;
     } catch (err) {
         console.error(`[EMAIL ERROR] Failed to send email to ${to}:`, err.message);
         return { error: err.message };
@@ -132,6 +122,7 @@ const notifyAccountBlocked = async (landlordEmail, landlordName, reason) => {
 };
 
 module.exports = {
+    sendEmail,
     notifyListingAutoHidden,
     notifyListingLocked,
     notifyAccountBlocked

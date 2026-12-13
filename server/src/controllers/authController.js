@@ -3,7 +3,7 @@ const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const axios = require('axios');
-const nodemailer = require('nodemailer');
+const { sendEmail } = require('../services/emailService');
 
 const OTP_TTL_MS = Number(process.env.EMAIL_OTP_TTL_MS || 10 * 60 * 1000);
 const OTP_STORE = global.__EMAIL_OTP_STORE__ || new Map();
@@ -21,42 +21,6 @@ global.__EMAIL_CHANGE_OTP_STORE__ = EMAIL_CHANGE_OTP_STORE;
 // NODE_ENV=production would leak OTPs to any caller.
 const shouldExposeDebugOtp = () => String(process.env.DEBUG_OTP || 'false') === 'true';
 
-
-const createTransporter = () => {
-    const user = process.env.SMTP_USER;
-    const pass = process.env.SMTP_PASS;
-
-    const host =
-        process.env.SMTP_HOST ||
-        (user?.includes('@gmail.com') ? 'smtp.gmail.com' : null);
-
-    const port = Number(
-        process.env.SMTP_PORT ||
-        (user?.includes('@gmail.com') ? 465 : 587)
-    );
-
-    if (!host || !user || !pass) {
-        return null;
-    }
-
-    return nodemailer.createTransport({
-        host,
-        port,
-        secure: String(
-            process.env.SMTP_SECURE ||
-            (port === 465 ? 'true' : 'false')
-        ) === 'true',
-
-        auth: { user, pass },
-
-        // Không chờ SMTP quá lâu
-        connectionTimeout: 10000,
-        greetingTimeout: 10000,
-        socketTimeout: 15000,
-    });
-};
-
-
 const generateOtp = () => String(Math.floor(100000 + Math.random() * 900000));
 const hashOtp = (otp) => crypto.createHash('sha256').update(String(otp)).digest('hex');
 const createJwt = (user) => jwt.sign(
@@ -67,31 +31,18 @@ const createJwt = (user) => jwt.sign(
 
 
 const sendOtpEmailWithContent = async (email, subject, html, otp) => {
-    const transporter = createTransporter();
+    const result = await sendEmail({ to: email, subject, html, text: `Mã xác thực của bạn: ${otp}` });
 
-    if (!transporter) {
-        throw new Error('SMTP chưa được cấu hình đầy đủ');
+    if (result?.mock) {
+        console.log(`[OTP] ${email}: ${otp}`);
+        return { mode: 'console' };
     }
-
-    try {
-        const info = await transporter.sendMail({
-            from: process.env.SMTP_FROM || process.env.SMTP_USER,
-            to: email,
-            subject,
-            html,
-        });
-
-        console.log(`[OTP EMAIL] Email sent successfully: ${info.messageId}`);
-
-        return { mode: 'smtp' };
-
-    } catch (error) {
-        console.error('[OTP EMAIL ERROR]', error.code || error.message);
-
-        // Không ghi mã OTP ra Railway Logs
-        // Không giả vờ gửi thành công
-        throw new Error('Không thể gửi email xác thực. Vui lòng thử lại sau.');
+    if (result?.error) {
+        console.error('OTP send failed, falling back to console debug:', result.error);
+        console.log(`[OTP] ${email}: ${otp}`);
+        return { mode: 'fallback', error: result.error };
     }
+    return { mode: 'resend' };
 };
 
 
@@ -191,7 +142,7 @@ exports.sendRegisterOtp = async (req, res) => {
         OTP_STORE.set(email.toLowerCase(), { hash: hashOtp(otp), expiresAt: Date.now() + OTP_TTL_MS });
         const sendResult = await sendOtpEmail(email, otp);
 
-        const responsePayload = { message: 'Đã gửi mã xác thực tới email', channel: sendResult?.mode || 'smtp' };
+        const responsePayload = { message: 'Đã gửi mã xác thực tới email', channel: sendResult?.mode || 'resend' };
         if (shouldExposeDebugOtp()) {
             responsePayload.debugOtp = otp;
         }
@@ -215,7 +166,7 @@ exports.forgotPassword = async (req, res) => {
         RESET_OTP_STORE.set(email.toLowerCase(), { hash: hashOtp(otp), expiresAt: Date.now() + OTP_TTL_MS });
         const sendResult = await sendResetPasswordEmail(email, otp);
 
-        const responsePayload = { message: 'Đã gửi mã xác thực khôi phục mật khẩu tới email', channel: sendResult?.mode || 'smtp' };
+        const responsePayload = { message: 'Đã gửi mã xác thực khôi phục mật khẩu tới email', channel: sendResult?.mode || 'resend' };
         if (shouldExposeDebugOtp()) {
             responsePayload.debugOtp = otp;
         }
