@@ -64,6 +64,7 @@ app.use('/api/admin/stats', require('./routes/adminStatisticsRoutes'));
 app.use('/api/reports', require('./routes/reportRoutes'));
 app.use('/api/landlord/maintenance', require('./routes/maintenanceRoutes'));
 app.use('/api/firebase', require('./routes/firebaseRoutes'));
+app.use('/api/payments', require('./routes/sepayIpnRoutes'));
 
 // Basic route
 app.get('/', (req, res) => {

@@ -233,6 +233,18 @@ const applyBillPaymentMatch = async ({ intentId, bankRef, description }) => {
     }
 };
 
+// Used by the SePay IPN. applyBillPaymentMatch locks the row, so a repeated
+// notification (or the browser return arriving first) cannot pay twice.
+exports.creditSepayPayment = async ({ referenceCode, amount, bankRef }) => {
+    const intent = await BillPaymentIntent.findByReference(referenceCode);
+    if (!intent || intent.method !== 'vietqr') return 'not_found';
+    if (Number(intent.amount) !== amount) return 'amount_mismatch';
+    if (intent.status === 'credited') return 'credited';
+    if (await applyBillPaymentMatch({ intentId: intent.intent_id, bankRef, description: `SEPAY ${referenceCode}` })) return 'credited';
+    const latest = await BillPaymentIntent.findByReference(referenceCode);
+    return latest?.status === 'credited' ? 'credited' : 'not_applied';
+};
+
 exports.receiveBillPaymentWebhook = async (req, res) => {
     try {
         if (!isValidWebhookSignature(req)) {
