@@ -148,12 +148,16 @@ const getSepayClient = () => {
 // (SePay's checkout needs the signed POST fields).
 const buildSepayCheckout = ({ orderInvoiceNumber, amount, orderDescription, successUrl, errorUrl, cancelUrl, customData }) => {
     const client = getSepayClient();
+    // The SDK signs, and the form posts, in the order of these keys, so they
+    // follow the order in SePay's documentation.
     const formFields = client.checkout.initOneTimePaymentFields({
-        payment_method: 'BANK_TRANSFER',
-        order_invoice_number: orderInvoiceNumber,
         order_amount: amount,
+        merchant: SEPAY_MERCHANT_ID,
         currency: 'VND',
+        operation: 'PURCHASE',
         order_description: orderDescription || `Thanh toan ${orderInvoiceNumber}`,
+        order_invoice_number: orderInvoiceNumber,
+        payment_method: 'BANK_TRANSFER',
         ...(successUrl ? { success_url: successUrl } : {}),
         ...(errorUrl ? { error_url: errorUrl } : {}),
         ...(cancelUrl ? { cancel_url: cancelUrl } : {}),
