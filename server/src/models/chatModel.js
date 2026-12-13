@@ -218,7 +218,8 @@ class Chat {
         const params = [userId, userId, conversationId];
         const cursor = before === null ? '' : ' AND m.message_id < ?';
         if (before !== null) params.push(before);
-        params.push(limit);
+        // MySQL 8 rejects a number bound to LIMIT/OFFSET, so checked integers go into the SQL.
+        const safeLimit = Math.max(parseInt(limit, 10) || 50, 1);
         const [rows] = await db.execute(`
             SELECT m.message_id, m.conversation_id, m.sender_id, m.kind, m.body,
                    m.attachment_url, m.attachment_name, m.attachment_size, m.attachment_mime,
@@ -230,7 +231,7 @@ class Chat {
             LEFT JOIN conversation_members other_member ON other_member.conversation_id = m.conversation_id AND other_member.user_id <> ?
             LEFT JOIN users u ON u.user_id = m.sender_id
             WHERE m.conversation_id = ?${cursor}
-            ORDER BY m.message_id DESC LIMIT ?`, params);
+            ORDER BY m.message_id DESC LIMIT ${safeLimit}`, params);
         return rows.reverse();
     }
 

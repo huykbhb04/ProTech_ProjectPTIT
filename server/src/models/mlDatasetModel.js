@@ -76,6 +76,8 @@ class MlDataset {
     }
 
     static async getTrainingCandidates({ limit = 10000 } = {}) {
+        // MySQL 8 rejects a number bound to LIMIT/OFFSET, so checked integers go into the SQL.
+        const safeLimit = Math.min(Math.max(parseInt(limit, 10) || 1, 1), 10000);
         const [rows] = await db.execute(
             `SELECT dataset_record_id, listing_id, record_version, dataset_added_at,
                     label_observed_at, feature_snapshot, target_price_vnd
@@ -84,8 +86,7 @@ class MlDataset {
                AND label_status = 'verified'
                AND target_price_vnd IS NOT NULL
              ORDER BY label_observed_at ASC, dataset_record_id ASC
-             LIMIT ?`,
-            [Math.min(Math.max(Number(limit) || 1, 1), 10000)]
+             LIMIT ${safeLimit}`
         );
         return rows;
     }

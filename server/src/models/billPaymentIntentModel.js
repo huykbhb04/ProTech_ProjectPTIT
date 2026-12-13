@@ -25,9 +25,10 @@ class BillPaymentIntent {
     }
 
     static async getPending(limit = 50) {
+        // MySQL 8 rejects a number bound to LIMIT/OFFSET, so checked integers go into the SQL.
+        const safeLimit = Math.max(parseInt(limit, 10) || 50, 1);
         const [rows] = await db.execute(
-            `SELECT * FROM bill_payment_intents WHERE status IN ('pending', 'matched') ORDER BY created_at DESC LIMIT ?`,
-            [limit]
+            `SELECT * FROM bill_payment_intents WHERE status IN ('pending', 'matched') ORDER BY created_at DESC LIMIT ${safeLimit}`
         );
         return rows;
     }

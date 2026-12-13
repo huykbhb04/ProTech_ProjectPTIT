@@ -23,12 +23,13 @@ class WalletTopup {
     }
 
     static async getPending(limit = 50) {
+        // MySQL 8 rejects a number bound to LIMIT/OFFSET, so checked integers go into the SQL.
+        const safeLimit = Math.max(parseInt(limit, 10) || 50, 1);
         const [rows] = await db.execute(
             `SELECT * FROM wallet_topups
              WHERE status IN ('pending', 'matched')
              ORDER BY created_at ASC
-             LIMIT ?`,
-            [limit]
+             LIMIT ${safeLimit}`
         );
         return rows;
     }

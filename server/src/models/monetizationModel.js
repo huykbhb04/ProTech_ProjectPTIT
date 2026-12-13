@@ -82,6 +82,9 @@ class Monetization {
 
     static async getPaymentHistoryPaginated(userId, { page = 1, limit = 10 } = {}) {
         const offset = (page - 1) * limit;
+        // MySQL 8 rejects a number bound to LIMIT/OFFSET, so checked integers go into the SQL.
+        const safeLimit = Math.max(parseInt(limit, 10) || 10, 1);
+        const safeOffset = Math.max(parseInt(offset, 10) || 0, 0);
 
         const [countRows] = await db.execute(
             `SELECT (
@@ -109,8 +112,8 @@ class Monetization {
                 WHERE t.user_id = ? AND t.status = 'credited'
             ) combined
             ORDER BY created_at DESC
-            LIMIT ? OFFSET ?`,
-            [userId, userId, limit, offset]
+            LIMIT ${safeLimit} OFFSET ${safeOffset}`,
+            [userId, userId]
         );
 
         return {
