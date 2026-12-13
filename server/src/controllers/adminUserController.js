@@ -106,6 +106,33 @@ exports.updateUserStatus = async (req, res) => {
     }
 };
 
+// @desc    Approve or reject a pending identity verification
+// @route   PATCH /api/admin/users/:id/verification
+// @access  Admin
+exports.reviewVerification = async (req, res) => {
+    try {
+        const userId = req.params.id;
+        const { action } = req.body;
+
+        if (!['approve', 'reject'].includes(action)) {
+            return res.status(400).json({ message: 'Hành động không hợp lệ' });
+        }
+
+        const success = action === 'approve'
+            ? await User.approveVerification(userId)
+            : await User.rejectVerification(userId);
+
+        if (success) {
+            res.json({ message: action === 'approve' ? 'Đã duyệt xác thực' : 'Đã từ chối xác thực' });
+        } else {
+            res.status(400).json({ message: 'Không có yêu cầu xác thực đang chờ duyệt' });
+        }
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ message: 'Lỗi khi xử lý xác thực' });
+    }
+};
+
 // @desc    Permanently delete user
 // @route   DELETE /api/admin/users/:id
 // @access  Admin

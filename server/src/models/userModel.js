@@ -42,7 +42,7 @@ class User {
         const values = [];
 
         Object.keys(data).forEach(key => {
-            // is_verified is intentionally excluded: it must only be set by verifyIdentity after a real CCCD OCR cross-check.
+            // is_verified is intentionally excluded: it must only be set via the identity-verification review (submit/approve/reject), never via the generic profile whitelist.
             if (['full_name', 'email', 'phone_number', 'date_of_birth', 'address', 'avatar_url', 'identity_card_number'].includes(key)) {
                 fields.push(`${key} = ?`);
                 values.push(data[key]);
@@ -57,10 +57,24 @@ class User {
         return result.affectedRows > 0;
     }
 
-    // Dedicated setter so is_verified can only be flipped by a successful CCCD OCR cross-check (verifyIdentity), never via the generic updateProfile whitelist.
-    static async markVerified(userId, identityCardNumber) {
-        const query = 'UPDATE users SET is_verified = 1, identity_card_number = ?, reputation_score = reputation_score + 10 WHERE user_id = ? AND is_verified = 0';
-        const [result] = await db.execute(query, [identityCardNumber, userId]);
+    // User submits a CCCD photo for an admin to review; no automated check happens here.
+    static async submitVerification(userId, cccdImageUrl) {
+        const query = "UPDATE users SET cccd_image_url = ?, verification_status = 'pending' WHERE user_id = ? AND is_verified = 0";
+        const [result] = await db.execute(query, [cccdImageUrl, userId]);
+        return result.affectedRows > 0;
+    }
+
+    // Admin approves a pending verification after looking at the uploaded photo.
+    static async approveVerification(userId) {
+        const query = "UPDATE users SET is_verified = 1, verification_status = 'none', reputation_score = reputation_score + 10 WHERE user_id = ? AND is_verified = 0";
+        const [result] = await db.execute(query, [userId]);
+        return result.affectedRows > 0;
+    }
+
+    // Admin rejects a pending verification; the user can submit a new photo afterwards.
+    static async rejectVerification(userId) {
+        const query = "UPDATE users SET verification_status = 'rejected' WHERE user_id = ? AND is_verified = 0";
+        const [result] = await db.execute(query, [userId]);
         return result.affectedRows > 0;
     }
 

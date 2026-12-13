@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { getAllUsers, createUser, updateUser, updateUserStatus, deleteUser, reset } from '../../features/admin/adminUserSlice';
-import { Search, UserPlus, Pencil, Trash2, UserX, UserCheck, CircleCheck, CircleX, X, Loader } from 'lucide-react';
+import { getAllUsers, createUser, updateUser, updateUserStatus, deleteUser, reviewVerification, reset } from '../../features/admin/adminUserSlice';
+import { Search, UserPlus, Pencil, Trash2, UserX, UserCheck, CircleCheck, CircleX, Clock, X, Loader } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 
 /* ── Role Badge ── */
@@ -39,6 +39,7 @@ const UserManagement = () => {
     const [showCreate, setShowCreate] = useState(false);
     const [showEdit, setShowEdit] = useState(false);
     const [selUser, setSelUser] = useState(null);
+    const [reviewUser, setReviewUser] = useState(null);
     const [formData, setFormData] = useState({ fullName: '', email: '', password: '', phoneNumber: '', role: 'tenant', status: 'active' });
 
     useEffect(() => { dispatch(getAllUsers(filters)); }, [dispatch, filters]);
@@ -80,6 +81,15 @@ const UserManagement = () => {
         const ns = u.status === 'active' ? 'blocked' : 'active';
         dispatch(updateUserStatus({ id: u.user_id, status: ns })).then(res => {
             if (!res.error) toast.success(`${ns === 'blocked' ? 'Đã chặn' : 'Đã mở chặn'} tài khoản`);
+        });
+    };
+
+    const handleReview = (id, action) => {
+        dispatch(reviewVerification({ id, action })).then(res => {
+            if (!res.error) {
+                toast.success(res.payload.message);
+                setReviewUser(null);
+            }
         });
     };
 
@@ -178,9 +188,16 @@ const UserManagement = () => {
                                     </td>
                                     <td className="table-cell"><RoleBadge role={u.role} /></td>
                                     <td className="table-cell">
-                                        {u.is_verified
-                                            ? <CircleCheck size={16} className="text-emerald-500" />
-                                            : <CircleX size={16} className="text-gray-300" />}
+                                        {u.is_verified ? (
+                                            <CircleCheck size={16} className="text-emerald-500" />
+                                        ) : u.verification_status === 'pending' ? (
+                                            <button onClick={() => setReviewUser(u)} title="Xem ảnh CCCD và duyệt"
+                                                className="flex items-center gap-1 text-amber-600 hover:text-amber-700 transition-colors">
+                                                <Clock size={16} /> <span className="text-[10px] font-black uppercase">Chờ duyệt</span>
+                                            </button>
+                                        ) : (
+                                            <CircleX size={16} className="text-gray-300" />
+                                        )}
                                     </td>
                                     <td className="table-cell"><StatusDot status={u.status} /></td>
                                     <td className="table-cell text-right">
@@ -203,6 +220,36 @@ const UserManagement = () => {
                     </table>
                 </div>
             </div>
+
+            {/* ── Modal Review Verification ── */}
+            {reviewUser && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+                    <div className="bg-white w-full max-w-md shadow-2xl animate-fade-in-up">
+                        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+                            <div>
+                                <p className="section-label mb-1">Xác thực danh tính</p>
+                                <h2 className="text-lg font-bold text-black tracking-tight">{reviewUser.full_name}</h2>
+                            </div>
+                            <button onClick={() => setReviewUser(null)} className="text-gray-400 hover:text-black transition-colors"><X size={20} /></button>
+                        </div>
+                        <div className="p-6 space-y-4">
+                            {reviewUser.cccd_image_url ? (
+                                <img src={reviewUser.cccd_image_url} alt="CCCD" className="w-full rounded-lg border border-gray-200" />
+                            ) : (
+                                <p className="empty-state-text">Không có ảnh CCCD</p>
+                            )}
+                            <div className="flex gap-3">
+                                <button onClick={() => handleReview(reviewUser.user_id, 'reject')} className="btn-ghost flex-1 justify-center text-red-600">
+                                    Từ chối
+                                </button>
+                                <button onClick={() => handleReview(reviewUser.user_id, 'approve')} className="btn-primary flex-1 justify-center">
+                                    Duyệt
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* ── Modal Create/Edit ── */}
             {(showCreate || showEdit) && (

@@ -53,6 +53,17 @@ export const updateUserStatus = createAsyncThunk('adminUsers/updateStatus', asyn
     }
 });
 
+// Approve or reject a pending identity verification
+export const reviewVerification = createAsyncThunk('adminUsers/reviewVerification', async ({ id, action }, thunkAPI) => {
+    try {
+        const response = await api.patch(`/admin/users/${id}/verification`, { action });
+        return { id, action, message: response.data.message };
+    } catch (error) {
+        const message = error.response?.data?.message || error.message || error.toString();
+        return thunkAPI.rejectWithValue(message);
+    }
+});
+
 // Delete user
 export const deleteUser = createAsyncThunk('adminUsers/delete', async (id, thunkAPI) => {
     try {
@@ -108,6 +119,17 @@ export const adminUserSlice = createSlice({
             })
             .addCase(deleteUser.fulfilled, (state, action) => {
                 state.users = state.users.filter(u => u.user_id !== action.payload.id);
+            })
+            .addCase(reviewVerification.fulfilled, (state, action) => {
+                const user = state.users.find(u => u.user_id === action.payload.id);
+                if (user) {
+                    if (action.payload.action === 'approve') {
+                        user.is_verified = 1;
+                        user.verification_status = 'none';
+                    } else {
+                        user.verification_status = 'rejected';
+                    }
+                }
             });
     },
 });

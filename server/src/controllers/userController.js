@@ -1,15 +1,5 @@
 const User = require('../models/userModel');
 const cloudinary = require('../config/cloudinary');
-const axios = require('axios');
-const FormData = require('form-data');
-
-const normalizeName = (str) => (str || '')
-    .normalize('NFD').replace(/[̀-ͯ]/g, '')
-    .replace(/đ/gi, 'd')
-    .toUpperCase()
-    .replace(/[^A-Z\s]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
 
 exports.getProfile = async (req, res) => {
     try {
@@ -91,6 +81,8 @@ exports.deletePaymentMethod = async (req, res) => {
     }
 };
 
+// Stores the uploaded CCCD photo and marks the account as pending; an admin
+// reviews the photo and approves/rejects it from UserManagement.
 exports.verifyIdentity = async (req, res) => {
     try {
         const userId = req.user.user_id;
@@ -101,38 +93,10 @@ exports.verifyIdentity = async (req, res) => {
         if (currentUser.is_verified) return res.status(400).json({ message: 'Tài khoản đã được xác thực trước đó.' });
 
         const cloudinaryUrl = req.file.path; // multer-cloudinary gives the uploaded Cloudinary URL, not a local path
-        let ocrData;
-        try {
-            const imageResponse = await axios.get(cloudinaryUrl, { responseType: 'arraybuffer' });
-            const formData = new FormData();
-            formData.append('file', Buffer.from(imageResponse.data), { filename: req.file.originalname || 'cccd.jpg', contentType: req.file.mimetype || 'image/jpeg' });
+        const success = await User.submitVerification(userId, cloudinaryUrl);
+        if (!success) return res.status(400).json({ message: 'Không thể gửi yêu cầu xác thực.' });
 
-            const aiResponse = await axios.post('http://localhost:8000/ocr/cccd', formData, { headers: formData.getHeaders() });
-            ocrData = aiResponse.data;
-        } catch (aiError) {
-            console.error('AI OCR service error:', aiError.message);
-            return res.status(503).json({ message: 'Dịch vụ xác thực CCCD tạm thời không khả dụng. Vui lòng thử lại sau.' });
-        }
-
-        const idNumber = ocrData?.data?.id_number;
-        if (!ocrData?.success || !idNumber) {
-            return res.status(400).json({ message: 'Không đọc được số CCCD/CMND từ ảnh. Vui lòng chụp ảnh rõ hơn, đủ sáng.' });
-        }
-
-        const extractedName = ocrData.data.full_name;
-        if (extractedName) {
-            const normalizedExtracted = normalizeName(extractedName);
-            const normalizedRegistered = normalizeName(currentUser.full_name);
-            const matches = normalizedRegistered && (normalizedExtracted.includes(normalizedRegistered) || normalizedRegistered.includes(normalizedExtracted));
-            if (!matches) {
-                return res.status(400).json({ message: `Họ tên trên CCCD ("${extractedName}") không khớp với họ tên đã đăng ký ("${currentUser.full_name}").` });
-            }
-        }
-
-        const success = await User.markVerified(userId, idNumber);
-        if (!success) return res.status(400).json({ message: 'Không thể cập nhật trạng thái xác thực.' });
-
-        res.json({ message: 'Xác thực danh tính thành công', is_verified: true });
+        res.json({ message: 'Đã gửi ảnh CCCD, vui lòng chờ admin duyệt.', verification_status: 'pending' });
     } catch (error) {
         res.status(500).json({ message: error.message });
     }
