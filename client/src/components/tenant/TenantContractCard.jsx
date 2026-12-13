@@ -227,11 +227,13 @@ const TenantContractCard = ({ contract }) => {
                 </div>
 
                 <h4 className="text-sm font-bold text-[#191b23] mb-4 uppercase tracking-wider">Chi phí dịch vụ &amp; Điều khoản đi kèm</h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     <FeeTile icon={Zap} label="Tiền điện"
                         value={hasValue(contract.electricity_price) ? `${money(contract.electricity_price)} VND / kWh` : 'Chưa cấu hình'} />
                     <FeeTile icon={Droplets} label="Tiền nước"
                         value={hasValue(contract.water_price) ? `${money(contract.water_price)} VND / m³` : 'Chưa cấu hình'} />
+                    <FeeTile icon={Package} label="Phí dịch vụ"
+                        value={Number(contract.service_price) > 0 ? `${money(contract.service_price)} VND / tháng` : '--'} />
                     <FeeTile icon={Building2} label="Phí quản lý"
                         value={Number(contract.management_fee) > 0 ? `${money(contract.management_fee)} VND / tháng` : 'Miễn phí'} />
                     <FeeTile icon={Wifi} label="Internet & Truyền hình"

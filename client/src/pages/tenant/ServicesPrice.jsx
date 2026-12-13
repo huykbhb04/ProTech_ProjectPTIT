@@ -17,7 +17,7 @@ import {
 import api from '../../services/api';
 import { logout, reset } from '../../features/auth/authSlice';
 import { fetchSavedIds } from '../../features/savedListings/savedListingsSlice';
-import { getRoleBasePath } from '../../utils/rolePaths';
+import { getRoleBasePath, isRoomSeeker } from '../../utils/rolePaths';
 import Footer from '../../components/layout/Footer';
 
 const defaultHeroImage = 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?q=80&w=2670&auto=format&fit=crop';
@@ -195,7 +195,7 @@ const ServicesPrice = () => {
               { id: '2', name: 'Căn hộ chung cư' },
               { id: '8', name: 'Căn hộ mini' },
               { id: '5', name: 'Ở ghép' },
-              { id: 'roommates', name: 'Tìm bạn cùng phòng' }
+              ...(isRoomSeeker(user) ? [{ id: 'roommates', name: 'Tìm bạn cùng phòng' }] : [])
             ].map(cat => (
               <button
                 key={cat.id}

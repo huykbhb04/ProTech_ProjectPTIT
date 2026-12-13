@@ -36,7 +36,7 @@ import listingService from '../../services/listingService';
 import bookingService from '../../services/bookingService';
 import chatService from '../../services/chatService';
 import BookingModal from '../../components/tenant/BookingModal';
-import { getRoleBasePath } from '../../utils/rolePaths';
+import { getRoleBasePath, isRoomSeeker } from '../../utils/rolePaths';
 import TenantSiteNavbar from '../../components/layout/TenantSiteNavbar';
 import { toggleSaveListing } from '../../features/savedListings/savedListingsSlice';
 import { resolveQuickCategoryTabs } from '../../utils/quickCategories';
@@ -461,7 +461,7 @@ const RoomDetail = () => {
                     <div className="mx-auto max-w-[1280px] px-4 md:px-8 py-2.5 flex items-center gap-6 overflow-x-auto no-scrollbar scroll-smooth">
                         {[
                             ...quickCategoryTabs,
-                            { id: 'roommates', name: 'Tìm bạn cùng phòng' }
+                            ...(isRoomSeeker(user) ? [{ id: 'roommates', name: 'Tìm bạn cùng phòng' }] : [])
                         ].map(cat => {
                             const targetUrl = cat.id === 'roommates' ? `${basePath}/roommates` : `/guest/discover?category=${cat.id}`;
                             return (
@@ -489,9 +489,11 @@ const RoomDetail = () => {
                             <TriangleAlert size={18} />
                         </button>
                         <button onClick={() => setIsShareModalOpen(true)} className="flex h-10 w-10 items-center justify-center rounded-full border border-[#c3c6d7] text-[#434655] hover:bg-[#ededf9]" title="Chia sẻ"><Share2 size={18} /></button>
-                        <button onClick={handleToggleSave} className={`flex h-10 w-10 items-center justify-center rounded-full border ${isSaved ? 'border-[#ba1a1a] bg-[#ba1a1a] text-white' : 'border-[#c3c6d7] text-[#434655] hover:bg-[#ededf9]'}`}>
-                            <Heart size={18} className={isSaved ? 'fill-white' : ''} />
-                        </button>
+                        {isRoomSeeker(user) && (
+                            <button onClick={handleToggleSave} className={`flex h-10 w-10 items-center justify-center rounded-full border ${isSaved ? 'border-[#ba1a1a] bg-[#ba1a1a] text-white' : 'border-[#c3c6d7] text-[#434655] hover:bg-[#ededf9]'}`}>
+                                <Heart size={18} className={isSaved ? 'fill-white' : ''} />
+                            </button>
+                        )}
                     </div>
                 </div>
 

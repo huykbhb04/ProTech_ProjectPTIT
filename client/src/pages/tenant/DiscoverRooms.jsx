@@ -41,7 +41,7 @@ import Footer from '../../components/layout/Footer';
 import TenantSiteNavbar from '../../components/layout/TenantSiteNavbar';
 import provincesData from '../../data/vietnam_provinces.json';
 import { resolveQuickCategoryTabs } from '../../utils/quickCategories';
-import { getRoleBasePath } from '../../utils/rolePaths';
+import { getRoleBasePath, isRoomSeeker } from '../../utils/rolePaths';
 
 const removeAccents = (str) => {
   if (!str) return '';
@@ -343,17 +343,19 @@ const ListingCard = ({ item, saved, onToggleSave }) => {
               </span>
             </div>
           )}
-          <button
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              onToggleSave(item.listing_id);
-            }}
-            className="absolute right-4 top-4 inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur-md transition-colors hover:text-[#ba1a1a]"
-            aria-label={saved ? 'Bỏ lưu tin' : 'Lưu tin'}
-          >
-            <Heart size={18} className={saved ? 'fill-[#ba1a1a] text-[#ba1a1a]' : ''} />
-          </button>
+          {onToggleSave && (
+            <button
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onToggleSave(item.listing_id);
+              }}
+              className="absolute right-4 top-4 inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur-md transition-colors hover:text-[#ba1a1a]"
+              aria-label={saved ? 'Bỏ lưu tin' : 'Lưu tin'}
+            >
+              <Heart size={18} className={saved ? 'fill-[#ba1a1a] text-[#ba1a1a]' : ''} />
+            </button>
+          )}
           <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent p-4">
             <p className="text-[13px] font-medium text-white line-clamp-1">{item.building_name || item.address || 'Đang cập nhật địa chỉ'}</p>
           </div>
@@ -691,7 +693,7 @@ const DiscoverRooms = () => {
             <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar scroll-smooth">
               {[
                 ...quickCategoryTabs,
-                { id: 'roommates', name: 'Tìm bạn cùng phòng' }
+                ...(isRoomSeeker(user) ? [{ id: 'roommates', name: 'Tìm bạn cùng phòng' }] : [])
               ].map(cat => {
                 const isActive = selectedCategory === cat.id;
                 return (
@@ -850,7 +852,7 @@ const DiscoverRooms = () => {
                         key={item.listing_id}
                         item={item}
                         saved={savedIds.map(Number).includes(Number(item.listing_id))}
-                        onToggleSave={async (listingId) => {
+                        onToggleSave={!isRoomSeeker(user) ? undefined : async (listingId) => {
                           if (!user) {
                             toast.error('Vui lòng đăng nhập để lưu tin');
                             navigate('/login', { state: { from: location } });
