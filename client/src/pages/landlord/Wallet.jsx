@@ -19,6 +19,7 @@ import {
 import notificationService from '../../services/notificationService';
 import monetizationService from '../../services/monetizationService';
 import listingService from '../../services/listingService';
+import { submitCheckoutForm } from '../../utils/checkoutForm';
 
 const LIMIT = 10;
 
@@ -143,37 +144,29 @@ const TransactionRow = ({ item, onClick }) => {
     );
 };
 
-const TopUpModal = ({ isOpen, onClose, onSubmit, amount, setAmount, loading, onRefreshStatus }) => {
-    const [copied, setCopied] = useState(false);
-    const [paymentData, setPaymentData] = useState(null);
-    const [topupRecord, setTopupRecord] = useState(null);
-    const [method, setMethod] = useState('vietqr'); // 'vietqr' | 'vnpay'
+const TopUpModal = ({ isOpen, onClose, onSubmit, amount, setAmount }) => {
+    const [method, setMethod] = useState('vietqr'); // 'vietqr' | 'vnpay' | 'momo'
+    const [vietqrLoading, setVietqrLoading] = useState(false);
     const [vnpayLoading, setVnpayLoading] = useState(false);
-    const [refreshing, setRefreshing] = useState(false);
+    const [momoLoading, setMomoLoading] = useState(false);
 
     if (!isOpen) return null;
 
     const presets = [100000, 200000, 500000, 1000000];
-    const transferContent = paymentData?.transferContent || paymentData?.referenceCode || `NAP ${amount || 0}`;
-    const TOPUP_STATUS_LABEL = { pending: 'Đang chờ chuyển khoản', matched: 'Đang xác nhận', credited: 'Đã cộng tiền vào ví', expired: 'Đã hết hạn', failed: 'Thất bại' };
 
-    const handleRefreshClick = async () => {
-        setRefreshing(true);
+    const handleVietQrPay = async () => {
         try {
-            const status = await onRefreshStatus?.();
-            if (status) setTopupRecord((prev) => ({ ...prev, ...status }));
-        } finally {
-            setRefreshing(false);
-        }
-    };
-
-    const copyContent = async () => {
-        try {
-            await navigator.clipboard.writeText(transferContent);
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1500);
+            setVietqrLoading(true);
+            const amountNum = Number(amount);
+            if (!Number.isFinite(amountNum) || amountNum <= 0) return;
+            const res = await onSubmit('vietqr');
+            if (res?.checkoutUrl && res?.formFields) {
+                submitCheckoutForm(res.checkoutUrl, res.formFields);
+            }
         } catch (e) {
             console.error(e);
+        } finally {
+            setVietqrLoading(false);
         }
     };
 
@@ -190,6 +183,22 @@ const TopUpModal = ({ isOpen, onClose, onSubmit, amount, setAmount, loading, onR
             console.error(e);
         } finally {
             setVnpayLoading(false);
+        }
+    };
+
+    const handleMomoPay = async () => {
+        try {
+            setMomoLoading(true);
+            const amountNum = Number(amount);
+            if (!Number.isFinite(amountNum) || amountNum <= 0) return;
+            const res = await onSubmit('momo');
+            if (res?.payUrl) {
+                window.location.href = res.payUrl;
+            }
+        } catch (e) {
+            console.error(e);
+        } finally {
+            setMomoLoading(false);
         }
     };
 
@@ -219,6 +228,12 @@ const TopUpModal = ({ isOpen, onClose, onSubmit, amount, setAmount, loading, onR
                         className={`flex items-center gap-2 border-b-2 px-4 py-3 text-[13px] font-semibold transition-all ${method === 'vnpay' ? 'border-[#0066b2] text-[#0066b2]' : 'border-transparent text-[#737686] hover:text-[#0b1c30]'}`}
                     >
                         <Banknote className="h-4 w-4" /> VNPAY
+                    </button>
+                    <button
+                        onClick={() => setMethod('momo')}
+                        className={`flex items-center gap-2 border-b-2 px-4 py-3 text-[13px] font-semibold transition-all ${method === 'momo' ? 'border-[#d82d8b] text-[#d82d8b]' : 'border-transparent text-[#737686] hover:text-[#0b1c30]'}`}
+                    >
+                        <Banknote className="h-4 w-4" /> MoMo
                     </button>
                 </div>
 
@@ -255,36 +270,44 @@ const TopUpModal = ({ isOpen, onClose, onSubmit, amount, setAmount, loading, onR
 
                     {/* Right: Payment method panel */}
                     {method === 'vietqr' ? (
-                        <div className="rounded-[20px] border border-[#c3c6d7] bg-[#f8f9ff] p-5">
-                            <div className="space-y-4">
-                                <div className="flex items-center justify-between">
-                                    <div>
-                                        <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-[#515d81]">VietQR</p>
-                                        <h4 className="text-[18px] font-bold text-[#0b1c30]">Quét mã để nạp tiền</h4>
-                                    </div>
-                                    <span className="rounded-full bg-[#fef2f2] px-3 py-1 text-[11px] font-bold text-[#dc2626]">Tự động đối soát</span>
+                        /* VietQR panel — backed by SePay's hosted BANK_TRANSFER checkout */
+                        <div className="rounded-[20px] border border-[#c3c6d7] bg-gradient-to-br from-[#f8f9ff] to-[#eef1ff] p-5 flex flex-col items-center justify-center gap-5">
+                            <div className="flex flex-col items-center gap-3">
+                                <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-[#004ac6] shadow-lg">
+                                    <QrCode className="h-9 w-9 text-white" />
                                 </div>
-                                <div className="flex min-h-[260px] items-center justify-center rounded-2xl border border-dashed border-[#c3c6d7] bg-white p-6">
-                                    <div className="text-center">
-                                        <div className="mx-auto mb-4 flex h-40 w-40 items-center justify-center rounded-2xl border border-[#c3c6d7] bg-[#f8f9ff] p-3">
-                                            <img src={paymentData?.qrCodeUrl || `https://img.vietqr.io/image/TCB-1080938386-compact2.png?amount=${amount}&addInfo=${encodeURIComponent(transferContent)}`} alt="VietQR" className="max-h-36 w-full object-contain" />
-                                        </div>
-                                        <p className="text-[12px] text-[#515d81]">Quét mã VietQR và chuyển khoản đúng nội dung bên dưới.</p>
-                                    </div>
-                                </div>
-                                <div className="rounded-2xl border border-[#c3c6d7] bg-white p-4 text-sm text-[#515d81]">
-                                    <p className="font-semibold text-[#0b1c30]">Thông tin chuyển khoản</p>
-                                    <p>Ngân hàng: {paymentData?.bank?.bankName || 'Techcombank'}</p>
-                                    <p>Chủ tài khoản: {paymentData?.bank?.accountName || 'BUI DUC HUY'}</p>
-                                    <p>Số tài khoản: {paymentData?.bank?.accountNumber || '1080938386'}</p>
-                                    <div className="mt-2 flex items-center gap-2">
-                                        <code className="rounded bg-[#f8f9ff] px-2 py-1 text-[12px]">{transferContent}</code>
-                                        <button onClick={copyContent} className="rounded-lg border border-[#c3c6d7] px-3 py-2 text-[12px] font-semibold text-[#0b1c30]">{copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}</button>
-                                    </div>
+                                <div className="text-center">
+                                    <p className="text-[20px] font-bold text-[#0b1c30]">VietQR qua SePay</p>
+                                    <p className="text-[13px] text-[#5c7080]">Bạn sẽ được chuyển sang trang SePay để quét mã và chuyển khoản</p>
                                 </div>
                             </div>
+
+                            <div className="w-full space-y-2">
+                                <div className="flex items-center justify-between rounded-xl border border-[#c3c6d7] bg-white px-4 py-2.5">
+                                    <span className="text-[12px] text-[#5c7080]">Số tiền nạp</span>
+                                    <span className="text-[15px] font-bold text-[#004ac6]">{fmt(Number(amount) || 0)}</span>
+                                </div>
+                                <div className="flex items-center justify-between rounded-xl border border-[#c3c6d7] bg-white px-4 py-2.5">
+                                    <span className="text-[12px] text-[#5c7080]">Phương thức</span>
+                                    <span className="text-[12px] font-semibold text-[#1e3a5f]">Quét mã chuyển khoản ngân hàng</span>
+                                </div>
+                            </div>
+
+                            <button
+                                id="btn-pay-vietqr"
+                                onClick={handleVietQrPay}
+                                disabled={vietqrLoading || !Number(amount) || Number(amount) < 10000}
+                                className="w-full rounded-2xl py-4 text-[15px] font-bold text-white shadow-lg transition-all hover:opacity-90 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                                style={{ background: 'linear-gradient(135deg, #004ac6, #0b3a8a)' }}
+                            >
+                                {vietqrLoading ? (
+                                    <><Loader className="h-5 w-5 animate-spin" /> Đang chuyển hướng...</>
+                                ) : (
+                                    <><QrCode className="h-5 w-5" /> Tạo mã VietQR</>
+                                )}
+                            </button>
                         </div>
-                    ) : (
+                    ) : method === 'vnpay' ? (
                         /* VNPAY panel */
                         <div className="rounded-[20px] border border-[#bbd6f5] bg-gradient-to-br from-[#f0f8ff] to-[#e8f4fd] p-5 flex flex-col items-center justify-center gap-5">
                             {/* VNPAY Logo */}
@@ -328,46 +351,47 @@ const TopUpModal = ({ isOpen, onClose, onSubmit, amount, setAmount, loading, onR
                                 Tên: NGUYEN VAN A · Phát hành: 07/15 · OTP: 123456
                             </p>
                         </div>
+                    ) : (
+                        /* MoMo panel */
+                        <div className="rounded-[20px] border border-[#f5bbdf] bg-gradient-to-br from-[#fdf0f8] to-[#fde8f4] p-5 flex flex-col items-center justify-center gap-5">
+                            <div className="flex flex-col items-center gap-3">
+                                <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-[#d82d8b] shadow-lg">
+                                    <span className="text-[18px] font-black tracking-tight text-white">MoMo</span>
+                                </div>
+                                <div className="text-center">
+                                    <p className="text-[20px] font-bold text-[#0b1c30]">Ví điện tử MoMo</p>
+                                    <p className="text-[13px] text-[#5c7080]">Bạn sẽ được chuyển sang ứng dụng/trang MoMo để hoàn tất thanh toán</p>
+                                </div>
+                            </div>
+
+                            <div className="w-full space-y-2">
+                                <div className="flex items-center justify-between rounded-xl border border-[#f5bbdf] bg-white px-4 py-2.5">
+                                    <span className="text-[12px] text-[#5c7080]">Số tiền thanh toán</span>
+                                    <span className="text-[15px] font-bold text-[#d82d8b]">{fmt(Number(amount) || 0)}</span>
+                                </div>
+                            </div>
+
+                            <button
+                                id="btn-pay-momo"
+                                onClick={handleMomoPay}
+                                disabled={momoLoading || !Number(amount) || Number(amount) < 10000}
+                                className="w-full rounded-2xl py-4 text-[15px] font-bold text-white shadow-lg transition-all hover:opacity-90 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                                style={{ background: 'linear-gradient(135deg, #d82d8b, #a3206a)' }}
+                            >
+                                {momoLoading ? (
+                                    <><Loader className="h-5 w-5 animate-spin" /> Đang chuyển hướng...</>
+                                ) : (
+                                    <><Banknote className="h-5 w-5" /> Thanh toán qua MoMo</>
+                                )}
+                            </button>
+                        </div>
                     )}
                 </div>
 
-                {/* Footer actions for VietQR */}
-                {method === 'vietqr' && (
-                    <div className="flex gap-3 border-t border-[#c3c6d7] px-6 py-4">
-                        <button onClick={onClose} className="flex-1 rounded-2xl border border-[#c3c6d7] px-5 py-3 font-semibold text-[#515d81] hover:bg-[#f8f9ff]">Hủy</button>
-                        <button
-                            onClick={async () => {
-                                const result = await onSubmit('vietqr');
-                                if (result) { setPaymentData(result); setTopupRecord(result); }
-                            }}
-                            disabled={loading || !Number(amount)}
-                            className="flex-1 rounded-2xl bg-[#dc2626] px-5 py-3 font-semibold text-white hover:bg-[#b91c1c] disabled:opacity-50"
-                        >
-                            {loading ? 'Đang xử lý...' : 'Tạo QR thanh toán'}
-                        </button>
-                    </div>
-                )}
-
-                {/* Footer actions for VNPAY */}
-                {method === 'vnpay' && (
-                    <div className="flex gap-3 border-t border-[#c3c6d7] px-6 py-4">
-                        <button onClick={onClose} className="flex-1 rounded-2xl border border-[#c3c6d7] px-5 py-3 font-semibold text-[#515d81] hover:bg-[#f8f9ff]">Hủy</button>
-                    </div>
-                )}
-
-                {topupRecord && method === 'vietqr' && (
-                    <div className="border-t border-[#c3c6d7] px-6 py-4 text-sm text-[#515d81]">
-                        <p className="font-semibold text-[#0b1c30]">Trạng thái yêu cầu nạp</p>
-                        <p>Mã tham chiếu: {topupRecord.referenceCode || topupRecord.reference_code}</p>
-                        <p>Trạng thái: {TOPUP_STATUS_LABEL[topupRecord.status] || TOPUP_STATUS_LABEL.pending}</p>
-                        <button onClick={handleRefreshClick} disabled={refreshing} className="mt-2 rounded-lg border border-[#c3c6d7] px-3 py-2 text-[12px] font-semibold text-[#0b1c30] disabled:opacity-50">
-                            {refreshing ? 'Đang kiểm tra...' : 'Làm mới trạng thái'}
-                        </button>
-                        {topupRecord.status === 'credited' && (
-                            <p className="mt-2 font-semibold text-green-600">Đã cộng tiền vào ví thành công!</p>
-                        )}
-                    </div>
-                )}
+                {/* Footer actions — all 3 methods now redirect to a hosted checkout */}
+                <div className="flex gap-3 border-t border-[#c3c6d7] px-6 py-4">
+                    <button onClick={onClose} className="flex-1 rounded-2xl border border-[#c3c6d7] px-5 py-3 font-semibold text-[#515d81] hover:bg-[#f8f9ff]">Hủy</button>
+                </div>
             </div>
         </div>
     );
@@ -395,7 +419,6 @@ const Wallet = () => {
     const [showTopUp, setShowTopUp] = useState(false);
     const [topUpAmount, setTopUpAmount] = useState('500000');
     const [topUpLoading, setTopUpLoading] = useState(false);
-    const [activeTopupId, setActiveTopupId] = useState(null);
 
     const loadWallet = async () => {
         const w = await monetizationService.getWalletInfo(token);
@@ -461,29 +484,12 @@ const Wallet = () => {
             const amount = Number(topUpAmount);
             if (!Number.isFinite(amount) || amount <= 0) return null;
 
-            const res = await monetizationService.topUpWallet(token, { amount, method });
-            if (res?.topupId) setActiveTopupId(res.topupId);
-            return res;
+            return await monetizationService.topUpWallet(token, { amount, method });
         } catch (e) {
             console.error(e);
             return null;
         } finally {
             setTopUpLoading(false);
-        }
-    };
-
-    const handleRefreshTopupStatus = async () => {
-        if (!activeTopupId) return null;
-        try {
-            const status = await monetizationService.getWalletTopup(token, activeTopupId);
-            if (status?.status === 'credited') {
-                await loadWallet();
-                fetchTransactions(txPage);
-            }
-            return status;
-        } catch (e) {
-            console.error(e);
-            return null;
         }
     };
 
@@ -671,7 +677,7 @@ const Wallet = () => {
                 <Plus className="h-7 w-7" />
             </button>
 
-            <TopUpModal isOpen={showTopUp} onClose={() => setShowTopUp(false)} onSubmit={handleTopUp} amount={topUpAmount} setAmount={setTopUpAmount} loading={topUpLoading} onRefreshStatus={handleRefreshTopupStatus} />
+            <TopUpModal isOpen={showTopUp} onClose={() => setShowTopUp(false)} onSubmit={handleTopUp} amount={topUpAmount} setAmount={setTopUpAmount} loading={topUpLoading} />
 
             {selectedTx && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">

@@ -136,65 +136,108 @@ const Maintenance = () => {
                 <FilterTab label="Đã hoàn thành" active={filter === 'resolved'} onClick={() => setFilter('resolved')} />
             </div>
 
-            <div className="rounded-[14px] overflow-hidden border" style={{ backgroundColor: '#ffffff', borderColor: '#e2e8f0' }}>
-                {loading ? (
-                    <div className="flex justify-center py-20"><Loader style={{ width: 24, height: 24, color: '#e2e8f0' }} className="animate-spin" /></div>
-                ) : filtered.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center py-20">
-                        <Wrench style={{ width: 48, height: 48, color: '#e2e8f0' }} />
-                        <p className="text-sm font-semibold text-[#737686] mt-4">Không có yêu cầu bảo trì nào</p>
+            {loading ? (
+                <div className="flex justify-center py-20 rounded-[14px] border" style={{ backgroundColor: '#ffffff', borderColor: '#e2e8f0' }}>
+                    <Loader style={{ width: 24, height: 24, color: '#e2e8f0' }} className="animate-spin" />
+                </div>
+            ) : filtered.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-20 rounded-[14px] border" style={{ backgroundColor: '#ffffff', borderColor: '#e2e8f0' }}>
+                    <Wrench style={{ width: 48, height: 48, color: '#e2e8f0' }} />
+                    <p className="text-sm font-semibold text-[#737686] mt-4">Không có yêu cầu bảo trì nào</p>
+                </div>
+            ) : (
+                <>
+                    {/* Mobile: stacked cards */}
+                    <div className="space-y-3 md:hidden">
+                        {filtered.map((item) => (
+                            <div key={item.request_id} className="rounded-[14px] border p-4" style={{ backgroundColor: '#ffffff', borderColor: '#e2e8f0' }}>
+                                <div className="flex items-start justify-between gap-3 mb-3">
+                                    <p className="text-sm font-semibold text-[#0c1a3a] line-clamp-2">{item.issue_description}</p>
+                                    <SeverityBadge severity={item.ai_severity} />
+                                </div>
+                                <div className="space-y-1.5 mb-3">
+                                    <div className="flex items-center gap-1.5 text-sm text-[#0c1a3a]">
+                                        <Building2 style={{ width: 14, height: 14, color: '#737686' }} />
+                                        {item.building_name} · Phòng {item.room_number}
+                                    </div>
+                                    <div className="flex items-center gap-1.5 text-sm text-[#434655]">
+                                        <User style={{ width: 14, height: 14, color: '#737686' }} />
+                                        {item.tenant_name}
+                                    </div>
+                                </div>
+                                <div className="flex items-center justify-between gap-3 pt-3 border-t" style={{ borderColor: '#e2e8f0' }}>
+                                    <StatusBadge status={item.status} />
+                                    <select
+                                        value={item.status}
+                                        disabled={updatingId === item.request_id}
+                                        onChange={(e) => handleStatusChange(item.request_id, e.target.value)}
+                                        className="px-3 py-1.5 rounded-lg border text-[13px] font-semibold focus:outline-none focus:border-[#2563eb] disabled:opacity-50"
+                                        style={{ borderColor: '#e2e8f0' }}
+                                    >
+                                        <option value="open">Chờ xử lý</option>
+                                        <option value="in_progress">Đang sửa chữa</option>
+                                        <option value="resolved">Đã hoàn thành</option>
+                                    </select>
+                                </div>
+                            </div>
+                        ))}
                     </div>
-                ) : (
-                    <table className="w-full text-left">
-                        <thead style={{ backgroundColor: '#f8fafc' }}>
-                            <tr className="border-b" style={{ borderColor: '#e2e8f0' }}>
-                                <th className="px-6 py-3 text-[11.5px] font-semibold text-[#737686] uppercase tracking-wider">Vấn đề</th>
-                                <th className="px-6 py-3 text-[11.5px] font-semibold text-[#737686] uppercase tracking-wider">Phòng / Tòa nhà</th>
-                                <th className="px-6 py-3 text-[11.5px] font-semibold text-[#737686] uppercase tracking-wider">Người báo cáo</th>
-                                <th className="px-6 py-3 text-[11.5px] font-semibold text-[#737686] uppercase tracking-wider">Mức độ</th>
-                                <th className="px-6 py-3 text-[11.5px] font-semibold text-[#737686] uppercase tracking-wider">Trạng thái</th>
-                                <th className="px-6 py-3 text-[11.5px] font-semibold text-[#737686] uppercase tracking-wider text-right">Thao tác</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y" style={{ borderColor: '#e2e8f0' }}>
-                            {filtered.map((item) => (
-                                <tr key={item.request_id} className="hover:bg-[#faf8ff] transition-colors" style={{ borderColor: '#e2e8f0' }}>
-                                    <td className="px-6 py-4 max-w-[280px]">
-                                        <p className="text-sm font-semibold text-[#0c1a3a] line-clamp-2">{item.issue_description}</p>
-                                    </td>
-                                    <td className="px-6 py-4">
-                                        <div className="flex items-center gap-1.5 text-sm text-[#0c1a3a]">
-                                            <Building2 style={{ width: 14, height: 14, color: '#737686' }} />
-                                            {item.building_name} · Phòng {item.room_number}
-                                        </div>
-                                    </td>
-                                    <td className="px-6 py-4">
-                                        <div className="flex items-center gap-1.5 text-sm text-[#434655]">
-                                            <User style={{ width: 14, height: 14, color: '#737686' }} />
-                                            {item.tenant_name}
-                                        </div>
-                                    </td>
-                                    <td className="px-6 py-4"><SeverityBadge severity={item.ai_severity} /></td>
-                                    <td className="px-6 py-4"><StatusBadge status={item.status} /></td>
-                                    <td className="px-6 py-4 text-right">
-                                        <select
-                                            value={item.status}
-                                            disabled={updatingId === item.request_id}
-                                            onChange={(e) => handleStatusChange(item.request_id, e.target.value)}
-                                            className="px-3 py-1.5 rounded-lg border text-[13px] font-semibold focus:outline-none focus:border-[#2563eb] disabled:opacity-50"
-                                            style={{ borderColor: '#e2e8f0' }}
-                                        >
-                                            <option value="open">Chờ xử lý</option>
-                                            <option value="in_progress">Đang sửa chữa</option>
-                                            <option value="resolved">Đã hoàn thành</option>
-                                        </select>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                )}
-            </div>
+
+                    {/* Desktop: table */}
+                    <div className="hidden md:block rounded-[14px] overflow-hidden border" style={{ backgroundColor: '#ffffff', borderColor: '#e2e8f0' }}>
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-left">
+                                <thead style={{ backgroundColor: '#f8fafc' }}>
+                                    <tr className="border-b" style={{ borderColor: '#e2e8f0' }}>
+                                        <th className="px-6 py-3 text-[11.5px] font-semibold text-[#737686] uppercase tracking-wider">Vấn đề</th>
+                                        <th className="px-6 py-3 text-[11.5px] font-semibold text-[#737686] uppercase tracking-wider">Phòng / Tòa nhà</th>
+                                        <th className="px-6 py-3 text-[11.5px] font-semibold text-[#737686] uppercase tracking-wider">Người báo cáo</th>
+                                        <th className="px-6 py-3 text-[11.5px] font-semibold text-[#737686] uppercase tracking-wider">Mức độ</th>
+                                        <th className="px-6 py-3 text-[11.5px] font-semibold text-[#737686] uppercase tracking-wider">Trạng thái</th>
+                                        <th className="px-6 py-3 text-[11.5px] font-semibold text-[#737686] uppercase tracking-wider text-right">Thao tác</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y" style={{ borderColor: '#e2e8f0' }}>
+                                    {filtered.map((item) => (
+                                        <tr key={item.request_id} className="hover:bg-[#faf8ff] transition-colors" style={{ borderColor: '#e2e8f0' }}>
+                                            <td className="px-6 py-4 max-w-[280px]">
+                                                <p className="text-sm font-semibold text-[#0c1a3a] line-clamp-2">{item.issue_description}</p>
+                                            </td>
+                                            <td className="px-6 py-4">
+                                                <div className="flex items-center gap-1.5 text-sm text-[#0c1a3a]">
+                                                    <Building2 style={{ width: 14, height: 14, color: '#737686' }} />
+                                                    {item.building_name} · Phòng {item.room_number}
+                                                </div>
+                                            </td>
+                                            <td className="px-6 py-4">
+                                                <div className="flex items-center gap-1.5 text-sm text-[#434655]">
+                                                    <User style={{ width: 14, height: 14, color: '#737686' }} />
+                                                    {item.tenant_name}
+                                                </div>
+                                            </td>
+                                            <td className="px-6 py-4"><SeverityBadge severity={item.ai_severity} /></td>
+                                            <td className="px-6 py-4"><StatusBadge status={item.status} /></td>
+                                            <td className="px-6 py-4 text-right">
+                                                <select
+                                                    value={item.status}
+                                                    disabled={updatingId === item.request_id}
+                                                    onChange={(e) => handleStatusChange(item.request_id, e.target.value)}
+                                                    className="px-3 py-1.5 rounded-lg border text-[13px] font-semibold focus:outline-none focus:border-[#2563eb] disabled:opacity-50"
+                                                    style={{ borderColor: '#e2e8f0' }}
+                                                >
+                                                    <option value="open">Chờ xử lý</option>
+                                                    <option value="in_progress">Đang sửa chữa</option>
+                                                    <option value="resolved">Đã hoàn thành</option>
+                                                </select>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </>
+            )}
         </div>
     );
 };

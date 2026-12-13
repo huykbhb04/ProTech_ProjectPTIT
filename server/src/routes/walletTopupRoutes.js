@@ -9,6 +9,8 @@ router.post('/topup/webhook', controller.receiveTopupWebhook);
 router.post('/topup/poll', protect, landlordOnly, controller.pollWalletTopups);
 router.get('/topup/vnpay-return', controller.vnpayReturn);
 router.get('/topup/vnpay-ipn', controller.vnpayIpn);
+router.post('/topup/momo-ipn', controller.momoIpn);
+router.get('/topup/sepay-return', controller.sepayReturn);
 router.get('/topup/debug', protect, landlordOnly, controller.debugWalletTopupReconciliation);
 router.post('/topup/debug', protect, landlordOnly, controller.debugWalletTopupReconciliation);
 

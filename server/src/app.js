@@ -50,6 +50,7 @@ app.use('/api/bookings', require('./routes/bookingRoutes'));
 app.use('/api/notifications', require('./routes/notificationRoutes'));
 app.use('/api/contracts', require('./routes/contractRoutes'));
 app.use('/api/bills', require('./routes/billRoutes'));
+app.use('/api/bill-payments', require('./routes/billPaymentRoutes'));
 app.use('/api/saved-listings', require('./routes/savedListingRoutes'));
 app.use('/api/roommates', require('./routes/roommateRoutes'));
 app.use('/api/chat', require('./routes/chatRoutes'));

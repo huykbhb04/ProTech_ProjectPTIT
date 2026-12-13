@@ -184,7 +184,7 @@ const CategoryManagement = () => {
             </div>
 
             {/* Stats Cards */}
-            <div className="grid grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
                 <div className="card-base p-4">
                     <div className="flex items-center gap-3">
                         <div className="w-12 h-12 bg-indigo-100 rounded-xl flex items-center justify-center">

@@ -1,13 +1,13 @@
 const {
-    admin,
     isReady,
     getFirestore,
     getDatabase,
     getMessaging,
     getAuth,
 } = require('../config/firebaseAdmin');
+const { FieldValue: FirestoreFieldValue } = require('firebase-admin/firestore');
 
-const FieldValue = () => admin.firestore.FieldValue;
+const FieldValue = () => FirestoreFieldValue;
 
 // ==================== Custom Token Auth ====================
 

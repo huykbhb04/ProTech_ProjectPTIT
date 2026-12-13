@@ -11,6 +11,7 @@ import aiService from '../../services/aiService';
 import notificationService from '../../services/notificationService';
 import LocationPicker from '../../components/LocationPicker';
 import { toast } from 'react-hot-toast';
+import { BUILDING_TYPES, getBuildingTypeLabel } from '../../utils/buildingType';
 
 const Avatar = ({ src, size = 36 }) => (
     src ? (
@@ -107,7 +108,7 @@ const BuildingRow = ({ building, onEdit, onDelete, onView }) => (
         </td>
         <td className="px-6 py-4">
             <span className="px-3 py-1 rounded-full text-[11.5px] font-semibold bg-[#eff4ff] text-[#003b9e] capitalize">
-                {building.type === 'apartment' ? 'Chung cư mini' : building.type === 'house' ? 'Nhà nguyên căn' : 'Phòng trọ lẻ'}
+                {getBuildingTypeLabel(building.type)}
             </span>
         </td>
         <td className="px-6 py-4">
@@ -303,9 +304,9 @@ const BuildingModal = ({
                                 value={form.type}
                                 onChange={e => setForm({ ...form, type: e.target.value })}
                             >
-                                <option value="apartment">Chung cư mini</option>
-                                <option value="house">Nhà nguyên căn</option>
-                                <option value="room">Phòng trọ lẻ</option>
+                                {BUILDING_TYPES.map((t) => (
+                                    <option key={t.value} value={t.value}>{t.label}</option>
+                                ))}
                             </select>
                         </Field>
                         <Field label="Số tầng">
@@ -392,7 +393,7 @@ const PropertyList = () => {
     const [viewMode, setViewMode] = useState('table');
 
     const [form, setForm] = useState({
-        name: '', type: 'apartment', totalFloors: 1, description: '', detailAddress: '', coordinates: null
+        name: '', type: 'room', totalFloors: 1, description: '', detailAddress: '', coordinates: null
     });
     const [provinces, setProvinces] = useState([]);
     const [districts, setDistricts] = useState([]);
@@ -440,7 +441,7 @@ const PropertyList = () => {
     }, [selDistrict]);
 
     const emptyForm = () => ({
-        name: '', type: 'apartment', totalFloors: 1, description: '', detailAddress: '', coordinates: null
+        name: '', type: 'room', totalFloors: 1, description: '', detailAddress: '', coordinates: null
     });
 
     const closeModal = () => {
@@ -519,7 +520,7 @@ const PropertyList = () => {
         setEditingBuilding(building);
         setForm({
             name: building.name || '',
-            type: building.type || 'apartment',
+            type: building.type || 'room',
             totalFloors: building.total_floors || 1,
             description: building.description || '',
             detailAddress: building.address || '',
@@ -621,9 +622,10 @@ const PropertyList = () => {
             <div className="flex items-center justify-between mb-6">
                 <div className="flex items-center gap-1 p-1 rounded-full" style={{ backgroundColor: '#f3f3fe' }}>
                     <FilterTab label="Tất cả" active={filter === 'all'} onClick={() => setFilter('all')} count={buildings.length} />
-                    <FilterTab label="Căn hộ" active={filter === 'apartment'} onClick={() => setFilter('apartment')} />
-                    <FilterTab label="Nhà nguyên căn" active={filter === 'house'} onClick={() => setFilter('house')} />
                     <FilterTab label="Phòng trọ" active={filter === 'room'} onClick={() => setFilter('room')} />
+                    <FilterTab label="Chung cư mini" active={filter === 'mini_apartment'} onClick={() => setFilter('mini_apartment')} />
+                    <FilterTab label="Căn hộ chung cư" active={filter === 'apartment'} onClick={() => setFilter('apartment')} />
+                    <FilterTab label="Nhà nguyên căn" active={filter === 'house'} onClick={() => setFilter('house')} />
                 </div>
                 <div className="flex items-center gap-3">
                     {/* Search */}

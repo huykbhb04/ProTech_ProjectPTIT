@@ -1,6 +1,10 @@
 const path = require('path');
 const fs = require('fs');
-const admin = require('firebase-admin');
+const { initializeApp, getApps, getApp: getExistingApp, cert } = require('firebase-admin/app');
+const { getFirestore: getFirestoreForApp } = require('firebase-admin/firestore');
+const { getDatabase: getDatabaseForApp } = require('firebase-admin/database');
+const { getMessaging: getMessagingForApp } = require('firebase-admin/messaging');
+const { getAuth: getAuthForApp } = require('firebase-admin/auth');
 
 let app = null;
 let initialized = false;
@@ -24,10 +28,10 @@ function initFirebaseAdmin() {
         const serviceAccount = JSON.parse(fs.readFileSync(resolvedPath, 'utf8'));
         const databaseURL = process.env.FIREBASE_DATABASE_URL || undefined;
 
-        app = admin.apps.length
-            ? admin.app()
-            : admin.initializeApp({
-                credential: admin.credential.cert(serviceAccount),
+        app = getApps().length
+            ? getExistingApp()
+            : initializeApp({
+                credential: cert(serviceAccount),
                 ...(databaseURL ? { databaseURL } : {}),
             });
 
@@ -46,26 +50,25 @@ const isReady = () => Boolean(getApp());
 
 const getFirestore = () => {
     const instance = getApp();
-    return instance ? admin.firestore(instance) : null;
+    return instance ? getFirestoreForApp(instance) : null;
 };
 
 const getDatabase = () => {
     const instance = getApp();
-    return instance ? admin.database(instance) : null;
+    return instance ? getDatabaseForApp(instance) : null;
 };
 
 const getMessaging = () => {
     const instance = getApp();
-    return instance ? admin.messaging(instance) : null;
+    return instance ? getMessagingForApp(instance) : null;
 };
 
 const getAuth = () => {
     const instance = getApp();
-    return instance ? admin.auth(instance) : null;
+    return instance ? getAuthForApp(instance) : null;
 };
 
 module.exports = {
-    admin,
     isReady,
     getFirestore,
     getDatabase,

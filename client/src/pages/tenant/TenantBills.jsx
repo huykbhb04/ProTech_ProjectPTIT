@@ -22,6 +22,7 @@ import {
 import { toast } from 'react-hot-toast';
 import billService from '../../services/billService';
 import { Spinner } from '../../components/ui';
+import { submitCheckoutForm } from '../../utils/checkoutForm';
 
 const FONT = { fontFamily: "'Be Vietnam Pro', sans-serif" };
 
@@ -62,7 +63,77 @@ const DueBadge = ({ days }) => {
     return <span className="text-xs font-semibold text-[#004ac6] bg-[#dbe1ff]/60 px-2 py-0.5 rounded-full">Còn {days} ngày</span>;
 };
 
+const AUTO_METHODS = [
+    ['vietqr', 'VietQR'],
+    ['vnpay', 'VNPAY'],
+    ['momo', 'MoMo'],
+];
+
+const AUTO_METHOD_LABEL = { vietqr: 'VietQR (SePay)', vnpay: 'VNPAY', momo: 'MoMo' };
+
+const AutoPaymentPanel = ({ qrData }) => {
+    const [autoMethod, setAutoMethod] = useState('vietqr');
+    const [creating, setCreating] = useState(false);
+
+    // All 3 methods now redirect to a hosted checkout page (VietQR via SePay,
+    // VNPAY/MoMo via their own gateway) — payment is confirmed server-side
+    // when the tenant lands back on /payment/vnpay-return after paying.
+    const startPayment = async () => {
+        try {
+            setCreating(true);
+            const res = await billService.createBillPayment({ method: autoMethod, billIds: qrData?.billIds });
+            if (res.checkoutUrl && res.formFields) {
+                submitCheckoutForm(res.checkoutUrl, res.formFields);
+            } else if (res.payUrl) {
+                window.location.href = res.payUrl;
+            } else {
+                toast.error('Không tạo được yêu cầu thanh toán.');
+            }
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Không tạo được yêu cầu thanh toán.');
+        } finally {
+            setCreating(false);
+        }
+    };
+
+    return (
+        <div className="space-y-4">
+            <div>
+                <label className="block text-sm font-semibold text-[#191b23] mb-2">Chọn phương thức tự động</label>
+                <div className="grid grid-cols-3 gap-2">
+                    {AUTO_METHODS.map(([val, label]) => (
+                        <button
+                            key={val}
+                            type="button"
+                            onClick={() => setAutoMethod(val)}
+                            className={`py-2 px-3 rounded-lg border text-sm font-medium transition-colors ${
+                                autoMethod === val
+                                    ? 'bg-[#2563eb] text-white border-[#2563eb]'
+                                    : 'bg-white text-[#434655] border-[#c3c6d7] hover:bg-[#f3f3fe]'
+                            }`}
+                        >
+                            {label}
+                        </button>
+                    ))}
+                </div>
+            </div>
+
+            <button
+                type="button"
+                onClick={startPayment}
+                disabled={creating || !qrData?.billIds?.length}
+                className="w-full flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-[#2563eb] hover:bg-[#004ac6] text-white text-sm font-semibold disabled:opacity-60"
+            >
+                {creating && <Loader2 size={16} className="animate-spin" />}
+                {creating ? 'Đang chuyển hướng...' : `Thanh toán qua ${AUTO_METHOD_LABEL[autoMethod]}`}
+            </button>
+            <p className="text-xs text-[#737686] text-center">Bạn sẽ được chuyển sang trang thanh toán, hóa đơn tự động xác nhận sau khi thanh toán thành công.</p>
+        </div>
+    );
+};
+
 const PayAllModal = ({ qrData, loadingQr, onClose, onSubmitted }) => {
+    const [mode, setMode] = useState('auto'); // 'auto' | 'manual'
     const [method, setMethod] = useState('qr');
     const [proofFile, setProofFile] = useState(null);
     const [note, setNote] = useState('');
@@ -117,10 +188,33 @@ const PayAllModal = ({ qrData, loadingQr, onClose, onSubmitted }) => {
                     </button>
                 </div>
 
+                {!loadingQr && qrData && (
+                    <div className="flex gap-2 px-6 pt-4">
+                        <button
+                            type="button"
+                            onClick={() => setMode('auto')}
+                            className={`flex-1 py-2 rounded-lg text-sm font-semibold transition-colors ${mode === 'auto' ? 'bg-[#2563eb] text-white' : 'bg-[#f3f3fe] text-[#434655]'}`}
+                        >
+                            Thanh toán tự động
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setMode('manual')}
+                            className={`flex-1 py-2 rounded-lg text-sm font-semibold transition-colors ${mode === 'manual' ? 'bg-[#2563eb] text-white' : 'bg-[#f3f3fe] text-[#434655]'}`}
+                        >
+                            Chuyển khoản thủ công
+                        </button>
+                    </div>
+                )}
+
                 <form onSubmit={handleSubmit} className="overflow-y-auto p-6 space-y-5">
                     {loadingQr ? (
                         <div className="flex items-center justify-center py-10"><Spinner size="md" /></div>
-                    ) : qrData ? (
+                    ) : !qrData ? (
+                        <p className="text-sm text-[#ba1a1a] text-center py-6">Không tải được thông tin thanh toán.</p>
+                    ) : mode === 'auto' ? (
+                        <AutoPaymentPanel qrData={qrData} />
+                    ) : (
                         <>
                             {qrData.qrUrl ? (
                                 <div className="flex flex-col items-center gap-3 p-4 rounded-xl bg-[#f3f3fe] border border-[#c3c6d7]">
@@ -199,8 +293,6 @@ const PayAllModal = ({ qrData, loadingQr, onClose, onSubmitted }) => {
                                 />
                             </div>
                         </>
-                    ) : (
-                        <p className="text-sm text-[#ba1a1a] text-center py-6">Không tải được thông tin thanh toán.</p>
                     )}
 
                     <div className="flex items-center justify-end gap-3 pt-2">
@@ -209,16 +301,18 @@ const PayAllModal = ({ qrData, loadingQr, onClose, onSubmitted }) => {
                             onClick={onClose}
                             className="px-4 py-2.5 rounded-lg border border-[#c3c6d7] text-sm font-medium text-[#434655] hover:bg-[#f3f3fe]"
                         >
-                            Hủy
+                            {mode === 'auto' ? 'Đóng' : 'Hủy'}
                         </button>
-                        <button
-                            type="submit"
-                            disabled={submitting || !qrData}
-                            className="flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#2563eb] hover:bg-[#004ac6] text-white text-sm font-semibold disabled:opacity-60"
-                        >
-                            {submitting && <Loader2 size={16} className="animate-spin" />}
-                            Gửi xác nhận thanh toán
-                        </button>
+                        {mode === 'manual' && qrData && (
+                            <button
+                                type="submit"
+                                disabled={submitting}
+                                className="flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#2563eb] hover:bg-[#004ac6] text-white text-sm font-semibold disabled:opacity-60"
+                            >
+                                {submitting && <Loader2 size={16} className="animate-spin" />}
+                                Gửi xác nhận thanh toán
+                            </button>
+                        )}
                     </div>
                 </form>
             </div>

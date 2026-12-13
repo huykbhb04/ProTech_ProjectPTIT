@@ -1,8 +1,3 @@
-import torch
-import torchvision.transforms as transforms
-from torchvision.models import mobilenet_v2, MobileNet_V2_Weights
-from PIL import Image
-import io
 import os
 import cv2
 import numpy as np
@@ -33,23 +28,6 @@ ocr_vn = PaddleOCR(use_angle_cls=True, lang='vi')
 # Use English lang for numbers/meters
 ocr_en = PaddleOCR(use_angle_cls=True, lang='en')
 
-# Load pre-trained MobileNet for amenity verification
-weights = MobileNet_V2_Weights.DEFAULT
-amenity_model = mobilenet_v2(weights=weights)
-amenity_model.eval()
-preprocess = weights.transforms()
-
-AMENITY_MAPPING = {
-    "fridge": ["refrigerator", "icebox"],
-    "air_conditioner": ["air_conditioner", "ventilation"],
-    "washing_machine": ["washer", "washing_machine"],
-    "television": ["television", "tv"],
-    "bed": ["bed"],
-    "wardrobe": ["wardrobe", "closet"],
-    "table": ["table", "desk"],
-    "chair": ["chair", "seat"]
-}
-
 def preprocess_image(contents):
     # Convert bytes to numpy array for OpenCV
     nparr = np.frombuffer(contents, np.uint8)
@@ -68,7 +46,7 @@ def preprocess_image(contents):
 
 @app.get("/")
 def read_root():
-    return {"status": "online", "capabilities": ["amenity_verification", "ocr_cccd", "ocr_meter"]}
+    return {"status": "online", "capabilities": ["ocr_cccd", "ocr_meter"]}
 
 @app.post("/ocr/cccd")
 async def ocr_cccd(file: UploadFile = File(...)):
@@ -259,38 +237,6 @@ async def ocr_meter(file: UploadFile = File(...), previous_value: float = Form(0
     except Exception as e:
         print(f"[OCR Meter] Error: {str(e)}")
         return {"success": False, "error": str(e), "reading": 0, "confidence": 0}
-
-@app.post("/verify-amenity")
-async def verify_amenity(amenity_type: str = Form(...), file: UploadFile = File(...)):
-    try:
-        contents = await file.read()
-        image = Image.open(io.BytesIO(contents)).convert("RGB")
-        
-        input_tensor = preprocess(image)
-        input_batch = input_tensor.unsqueeze(0)
-        
-        with torch.no_grad():
-            output = amenity_model(input_batch)
-        
-        probabilities = torch.nn.functional.softmax(output[0], dim=0)
-        top_prob, top_catid = torch.topk(probabilities, 5)
-        
-        detected_labels = []
-        for i in range(top_prob.size(0)):
-            label = weights.meta["categories"][top_catid[i]]
-            detected_labels.append({"label": label, "confidence": float(top_prob[i])})
-        
-        is_valid = False
-        target_keywords = AMENITY_MAPPING.get(amenity_type.lower(), [amenity_type.lower()])
-        
-        for det in detected_labels:
-            if any(kw in det["label"].lower() for kw in target_keywords) and det["confidence"] > 0.05:
-                is_valid = True
-                break
-        
-        return {"is_valid": is_valid, "detected_labels": detected_labels, "target": amenity_type}
-    except Exception as e:
-        return {"error": str(e), "is_valid": False}
 
 # --- AI Matchmaking ---
 
