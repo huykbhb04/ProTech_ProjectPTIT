@@ -21,21 +21,41 @@ global.__EMAIL_CHANGE_OTP_STORE__ = EMAIL_CHANGE_OTP_STORE;
 // NODE_ENV=production would leak OTPs to any caller.
 const shouldExposeDebugOtp = () => String(process.env.DEBUG_OTP || 'false') === 'true';
 
+
 const createTransporter = () => {
     const user = process.env.SMTP_USER;
     const pass = process.env.SMTP_PASS;
-    const host = process.env.SMTP_HOST || (user?.includes('@gmail.com') ? 'smtp.gmail.com' : null);
-    const port = Number(process.env.SMTP_PORT || (user?.includes('@gmail.com') ? 465 : 587));
 
-    if (!host || !user || !pass) return null;
+    const host =
+        process.env.SMTP_HOST ||
+        (user?.includes('@gmail.com') ? 'smtp.gmail.com' : null);
+
+    const port = Number(
+        process.env.SMTP_PORT ||
+        (user?.includes('@gmail.com') ? 465 : 587)
+    );
+
+    if (!host || !user || !pass) {
+        return null;
+    }
 
     return nodemailer.createTransport({
         host,
         port,
-        secure: String(process.env.SMTP_SECURE || (port === 465 ? 'true' : 'false')) === 'true',
+        secure: String(
+            process.env.SMTP_SECURE ||
+            (port === 465 ? 'true' : 'false')
+        ) === 'true',
+
         auth: { user, pass },
+
+        // Không chờ SMTP quá lâu
+        connectionTimeout: 10000,
+        greetingTimeout: 10000,
+        socketTimeout: 15000,
     });
 };
+
 
 const generateOtp = () => String(Math.floor(100000 + Math.random() * 900000));
 const hashOtp = (otp) => crypto.createHash('sha256').update(String(otp)).digest('hex');
@@ -45,28 +65,35 @@ const createJwt = (user) => jwt.sign(
     { expiresIn: '1d' }
 );
 
+
 const sendOtpEmailWithContent = async (email, subject, html, otp) => {
     const transporter = createTransporter();
 
     if (!transporter) {
-        console.log(`[OTP] ${email}: ${otp}`);
-        return { mode: 'console' };
+        throw new Error('SMTP chưa được cấu hình đầy đủ');
     }
 
     try {
-        await transporter.sendMail({
+        const info = await transporter.sendMail({
             from: process.env.SMTP_FROM || process.env.SMTP_USER,
             to: email,
             subject,
             html,
         });
+
+        console.log(`[OTP EMAIL] Email sent successfully: ${info.messageId}`);
+
         return { mode: 'smtp' };
+
     } catch (error) {
-        console.error('OTP send failed, falling back to console debug:', error.message);
-        console.log(`[OTP] ${email}: ${otp}`);
-        return { mode: 'fallback', error: error.message };
+        console.error('[OTP EMAIL ERROR]', error.code || error.message);
+
+        // Không ghi mã OTP ra Railway Logs
+        // Không giả vờ gửi thành công
+        throw new Error('Không thể gửi email xác thực. Vui lòng thử lại sau.');
     }
 };
+
 
 const sendOtpEmail = async (email, otp) => {
     const subject = 'Mã xác thực đăng ký tài khoản';
