@@ -11,7 +11,8 @@ import { useLoad } from '../../lib/useLoad';
 import { colors } from '../../theme';
 
 export default function Messages() {
-    const { api } = useAuth();
+    const { api, user } = useAuth();
+    const tenant = user?.role === 'tenant';
     const list = useLoad(() => api.request('/chat/conversations'), [api]);
     const [actionError, setActionError] = useState('');
     useChatEvents(() => list.reload());
@@ -29,7 +30,7 @@ export default function Messages() {
     const direct = (list.data || []).filter(item => item.kind !== 'ai');
 
     return (
-        <Screen title="Tin nhắn">
+        <Screen back={tenant} title="Tin nhắn">
             <ErrorBox message={list.error} onRetry={list.reload} />
             <ErrorBox message={actionError} />
             <Scroll refreshing={list.refreshing} onRefresh={list.refresh}>
@@ -44,7 +45,7 @@ export default function Messages() {
                 </Pressable>
                 {list.data === null && !list.error ? <Loading /> : null}
                 {list.data && direct.length === 0
-                    ? <Empty>Chưa có cuộc trò chuyện nào. Mở một phòng và bấm “Nhắn tin cho chủ nhà”.</Empty>
+                    ? <Empty>Chưa có cuộc trò chuyện nào. {tenant ? 'Vào tab Hợp đồng và bấm “Nhắn tin cho chủ trọ”.' : 'Mở một phòng và bấm “Nhắn tin cho chủ nhà”.'}</Empty>
                     : null}
                 {direct.map(item => (
                     <Pressable

@@ -8,7 +8,8 @@ import { bookingStatus, canCancel, canMakeContract, formatDate } from '../../lib
 import { useLoad } from '../../lib/useLoad';
 
 export default function Bookings() {
-    const { api } = useAuth();
+    const { api, user } = useAuth();
+    const tenant = user?.role === 'tenant';
     const list = useLoad(() => api.request('/bookings/tenant'), [api]);
     const [busy, setBusy] = useState(null);
     const [actionError, setActionError] = useState('');
@@ -37,7 +38,7 @@ export default function Bookings() {
     });
 
     return (
-        <Screen title="Lịch xem phòng">
+        <Screen back={tenant} title="Lịch xem phòng">
             <ErrorBox message={list.error} onRetry={list.reload} />
             <ErrorBox message={actionError} />
             {list.data === null ? (list.error ? null : <Loading />) : (

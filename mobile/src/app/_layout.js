@@ -26,7 +26,8 @@ function Screens() {
                 <Stack.Screen name="report/[id]" />
                 <Stack.Screen name="chat/[id]" />
                 <Stack.Screen name="contract/[id]" />
-                <Stack.Screen name="roommates" />
+                <Stack.Screen name="bill/[id]" />
+                <Stack.Screen name="maintenance" />
                 <Stack.Screen name="profile" />
                 <Stack.Screen name="notifications" />
             </Stack.Protected>

@@ -34,7 +34,7 @@ export default function Account() {
     }, [me?.role]);
 
     return (
-        <Screen title="Tài khoản">
+        <Screen title="Cá nhân">
             <ErrorBox message={profile.error} onRetry={profile.reload} />
             <Scroll refreshing={profile.refreshing} onRefresh={profile.refresh}>
                 <Card style={{ alignItems: 'center' }}>
@@ -44,15 +44,16 @@ export default function Account() {
                     <Text style={styles.smallHeading}>{me?.full_name || user?.full_name}</Text>
                     <Text style={styles.muted}>{me?.email || user?.email}</Text>
                     <Text style={styles.muted}>{(me?.role || user?.role) === 'tenant' ? 'Người thuê' : 'Khách đang tìm phòng'}</Text>
+                    {me?.role === 'tenant' && me.reputation_score != null ? <Text style={styles.muted}>Điểm uy tín: {me.reputation_score}</Text> : null}
                 </Card>
 
                 <Card>
                     <Item icon="edit" label="Hồ sơ cá nhân" onPress={() => router.push('/profile')} />
                     <Item icon="notifications-none" label="Thông báo" onPress={() => router.push('/notifications')} />
-                    {user?.role === 'guest' ? <Item icon="group" label="Tìm bạn ở ghép" onPress={() => router.push('/roommates')} /> : null}
                 </Card>
 
-                {profile.data?.contracts?.length ? (
+                {/* A tenant has the Hợp đồng tab; a guest waiting for the landlord to sign finds theirs here. */}
+                {user?.role === 'guest' && profile.data?.contracts?.length ? (
                     <Card>
                         <Text style={styles.sectionTitle}>Hợp đồng của tôi</Text>
                         {profile.data.contracts.map(contract => (
