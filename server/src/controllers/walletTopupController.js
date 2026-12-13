@@ -185,6 +185,18 @@ const applyTopupMatch = async ({ topupId, bankRef, description }) => {
 
 const extractDescription = (tx) => String(tx.description || tx.transferContent || tx.memo || tx.content || '').trim();
 
+// Used by the SePay IPN. applyTopupMatch locks the row, so a repeated
+// notification (or the browser return arriving first) cannot credit twice.
+exports.creditSepayPayment = async ({ referenceCode, amount, bankRef }) => {
+    const topup = await WalletTopup.findByReference(referenceCode);
+    if (!topup || topup.payment_method !== 'vietqr') return 'not_found';
+    if (Number(topup.amount) !== amount) return 'amount_mismatch';
+    if (topup.status === 'credited') return 'credited';
+    if (await applyTopupMatch({ topupId: topup.topup_id, bankRef, description: `SEPAY ${referenceCode}` })) return 'credited';
+    const latest = await WalletTopup.findByReference(referenceCode);
+    return latest?.status === 'credited' ? 'credited' : 'not_applied';
+};
+
 exports.receiveTopupWebhook = async (req, res) => {
     try {
         if (!isValidWebhookSignature(req)) {

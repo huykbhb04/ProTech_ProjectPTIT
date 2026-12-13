@@ -173,13 +173,22 @@ const retrieveSepayOrder = async (orderInvoiceNumber) => {
     const client = getSepayClient();
     const response = await client.order.retrieve(orderInvoiceNumber);
     console.log('[sepay] order detail raw response:', JSON.stringify(response.data));
-    return response.data;
+    return response.data?.data ?? response.data;
+};
+
+// The X-Secret-Key that SePay sends with each IPN. It is chosen by us in the
+// SePay dashboard and is separate from the merchant secret key.
+const isValidSepayIpnSecret = (provided) => {
+    const expected = Buffer.from((process.env.SEPAY_IPN_SECRET || '').trim(), 'utf8');
+    const given = Buffer.from(String(provided || ''), 'utf8');
+    return expected.length > 0 && given.length === expected.length && crypto.timingSafeEqual(given, expected);
 };
 
 const isSepayOrderPaid = (orderData) => {
     if (!orderData) return false;
     const status = String(orderData.status || orderData.order_status || orderData.payment_status || '').toLowerCase();
-    return ['paid', 'completed', 'success', 'successful'].includes(status);
+    // 'captured' is the value in SePay's IPN example for a paid order.
+    return ['captured', 'paid', 'completed', 'success', 'successful'].includes(status);
 };
 
 const sepayOrderAmount = (orderData) => Number(orderData?.order_amount ?? orderData?.amount ?? NaN);
@@ -198,6 +207,7 @@ module.exports = {
     isVnpayConfigured: () => Boolean(VNPAY_TMNCODE && VNPAY_HASH_SECRET),
     isMomoConfigured: () => Boolean(MOMO_PARTNER_CODE && MOMO_ACCESS_KEY && MOMO_SECRET_KEY),
     isSepayConfigured,
+    isValidSepayIpnSecret,
     buildSepayCheckout,
     retrieveSepayOrder,
     isSepayOrderPaid,
