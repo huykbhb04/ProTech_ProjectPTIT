@@ -39,10 +39,12 @@ module.exports = io => {
             if (!token) return next(new Error('Unauthorized'));
             const user = jwt.verify(token, process.env.JWT_SECRET || 'secret');
             const userId = parsePositiveInteger(getUserId(user));
-            const isValidTenant = user.role === 'tenant' && userId && await Chat.isTenant(userId);
-            const isValidGuest = user.role === 'guest' && userId && await Chat.isGuest(userId);
+            // guest and tenant are both renters: signing a contract changes the role
+            // in the database while the login token still carries the old one.
+            const isValidRenter = ['guest', 'tenant'].includes(user.role) && userId
+                && (await Chat.isTenant(userId) || await Chat.isGuest(userId));
             const isValidLandlord = user.role === 'landlord' && userId && await Chat.isLandlord(userId);
-            if (!isValidTenant && !isValidGuest && !isValidLandlord) {
+            if (!isValidRenter && !isValidLandlord) {
                 return next(new Error('Unauthorized'));
             }
             user.user_id = userId;
