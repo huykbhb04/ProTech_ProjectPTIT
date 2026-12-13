@@ -145,8 +145,8 @@ const UnifiedProfile = () => {
         if (!file) return;
         try {
             setVerifying(true);
-            await userService.verifyIdentity(file);
-            toast.success('Xác thực danh tính thành công');
+            const result = await userService.verifyIdentity(file);
+            toast.success(result.message || 'Đã gửi ảnh CCCD, vui lòng chờ admin duyệt.');
             fetchProfile();
         } catch (error) {
             toast.error(error.response?.data?.message || 'Lỗi khi xác thực danh tính');
@@ -270,10 +270,18 @@ const UnifiedProfile = () => {
                             <span className="flex items-center gap-1.5 px-4 py-1.5 bg-green-100 text-green-700 rounded-full text-[10px] font-black uppercase tracking-widest">
                                 <ShieldCheck size={14} /> Đã xác thực
                             </span>
+                        ) : profile?.verification_status === 'pending' ? (
+                            <span className="flex items-center gap-1.5 px-4 py-1.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-black uppercase tracking-widest">
+                                <IdCard size={14} /> Đang chờ admin duyệt
+                            </span>
                         ) : (
                             <label className={`flex items-center gap-1.5 px-4 py-1.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-black uppercase tracking-widest cursor-pointer hover:bg-amber-200 transition-colors ${verifying ? 'opacity-60 pointer-events-none' : ''}`}>
                                 {verifying ? <Loader className="animate-spin" size={14} /> : <IdCard size={14} />}
-                                {verifying ? 'Đang xác thực...' : 'Chưa xác thực — Tải ảnh CCCD'}
+                                {verifying
+                                    ? 'Đang gửi...'
+                                    : profile?.verification_status === 'rejected'
+                                        ? 'Bị từ chối — Tải lại ảnh CCCD'
+                                        : 'Chưa xác thực — Tải ảnh CCCD'}
                                 <input type="file" className="hidden" accept="image/*" onChange={handleVerifyIdentity} disabled={verifying} />
                             </label>
                         )}

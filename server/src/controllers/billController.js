@@ -1,8 +1,6 @@
 const Bill = require('../models/billModel');
 const Contract = require('../models/contractModel');
 const cloudinary = require('../config/cloudinary');
-const axios = require('axios');
-const FormData = require('form-data');
 const fs = require('fs');
 const { getUserId, getBillForLandlord, getBillForTenant, getRoomForLandlord } = require('../middleware/ownershipMiddleware');
 
@@ -166,36 +164,15 @@ exports.uploadMeterReading = async (req, res) => {
         // file.path = Cloudinary URL (https://...) when using multer-cloudinary
         const cloudinaryUrl = file.path;
 
-        let reading = parseFloat(reading_value);
-        let confidence = 1.0; // Manual input is 100% confident
-        let isManual = true;
+        const reading = parseFloat(reading_value);
+        const confidence = 1.0; // Manual input is always 100% confident
+        const isManual = true;
 
-        // If no manual reading provided, try AI OCR (fallback)
         if (isNaN(reading)) {
-            isManual = false;
-            try {
-                // BUG FIX #6: file.path is a Cloudinary URL, not a local path.
-                // Download the image from Cloudinary into a buffer, then send to AI service.
-                const axiosLib = require('axios');
-                const imageResponse = await axiosLib.get(cloudinaryUrl, { responseType: 'arraybuffer' });
-                const imageBuffer = Buffer.from(imageResponse.data);
-
-                const formData = new FormData();
-                const { Blob } = require('buffer');
-                formData.append('file', new Blob([imageBuffer], { type: file.mimetype || 'image/jpeg' }), file.originalname || 'meter.jpg');
-
-                const aiResponse = await axiosLib.post('http://localhost:8000/ocr/meter', formData, {
-                    headers: formData.getHeaders ? formData.getHeaders() : { 'Content-Type': 'multipart/form-data' }
-                });
-                reading = aiResponse.data.reading;
-                confidence = aiResponse.data.confidence;
-            } catch (aiError) {
-                console.error('AI service error:', aiError.message);
-                return res.status(503).json({
-                    message: 'Dịch vụ AI OCR tạm thời không khả dụng. Vui lòng nhập số thủ công.',
-                    imageUrl: cloudinaryUrl
-                });
-            }
+            return res.status(400).json({
+                message: 'Vui lòng nhập số công tơ.',
+                imageUrl: cloudinaryUrl
+            });
         }
 
         if (!['electricity', 'water'].includes(type) || !Number.isFinite(Number(reading)) || Number(reading) < 0) {

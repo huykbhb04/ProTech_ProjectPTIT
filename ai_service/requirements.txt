@@ -1,14 +1,8 @@
 fastapi
 uvicorn
 python-multipart
-torch
-pillow
 numpy
 requests
-opencv-python-headless
-paddlepaddle
-paddleocr
-easyocr
 shapely
 pyyaml
 scikit-learn

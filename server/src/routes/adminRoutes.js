@@ -31,6 +31,7 @@ router.get('/users', adminUserController.getAllUsers);
 router.post('/users', adminUserController.createUser);
 router.put('/users/:id', adminUserController.updateUser);
 router.patch('/users/:id/status', adminUserController.updateUserStatus);
+router.patch('/users/:id/verification', adminUserController.reviewVerification);
 router.delete('/users/:id', adminUserController.deleteUser);
 
 module.exports = router;
