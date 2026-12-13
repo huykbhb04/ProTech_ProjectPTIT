@@ -3,12 +3,16 @@ import { useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
 import { X, Calendar, Clock, CircleCheck, MapPin, Info, UserRound, Phone, Building2, TriangleAlert } from 'lucide-react';
 import bookingService from '../../services/bookingService';
+import userService from '../../services/userService';
 import { getRoleBasePath } from '../../utils/rolePaths';
 
 const formatPrice = (value) => Number(value || 0).toLocaleString('vi-VN');
 
 const BookingModal = ({ isOpen, onClose, roomId, roomNumber, buildingName, title, image, address, rentPrice, onSuccess }) => {
-    const user = useSelector((state) => state.auth.user);
+    const authUser = useSelector((state) => state.auth.user);
+    // The login response has no phone number, so contact info comes from the profile API.
+    const [profile, setProfile] = useState(null);
+    const [profileLoading, setProfileLoading] = useState(true);
     const [bookingDate, setBookingDate] = useState('');
     const [bookingTime, setBookingTime] = useState('');
     const [note, setNote] = useState('');
@@ -17,9 +21,20 @@ const BookingModal = ({ isOpen, onClose, roomId, roomNumber, buildingName, title
     const [success, setSuccess] = useState(false);
 
     useEffect(() => {
-        if (isOpen) {
-            setBookingDate(new Date().toISOString().split('T')[0]);
-        }
+        if (!isOpen) return undefined;
+        setBookingDate(new Date().toISOString().split('T')[0]);
+        setError('');
+        setProfileLoading(true);
+        let ignore = false;
+        userService.getProfile()
+            .then((data) => { if (!ignore) setProfile(data); })
+            .catch(() => {
+                if (ignore) return;
+                setProfile(null);
+                setError('Không tải được thông tin liên hệ. Vui lòng đóng và mở lại.');
+            })
+            .finally(() => { if (!ignore) setProfileLoading(false); });
+        return () => { ignore = true; };
     }, [isOpen]);
 
     if (!isOpen) return null;
@@ -41,7 +56,7 @@ const BookingModal = ({ isOpen, onClose, roomId, roomNumber, buildingName, title
             setError('Vui lòng chọn lịch hẹn cách thời điểm hiện tại ít nhất 1 tiếng.');
             return;
         }
-        if (!user?.full_name || !user?.phone_number) {
+        if (!profile?.full_name || !profile?.phone_number) {
             setError('Vui lòng cập nhật đầy đủ họ tên và số điện thoại trong hồ sơ cá nhân trước khi đặt lịch.');
             return;
         }
@@ -52,8 +67,8 @@ const BookingModal = ({ isOpen, onClose, roomId, roomNumber, buildingName, title
                 roomId,
                 bookingDate,
                 bookingTime,
-                leadPersonName: user.full_name,
-                leadPersonPhone: user.phone_number,
+                leadPersonName: profile.full_name,
+                leadPersonPhone: profile.phone_number,
                 note: note.trim() || undefined
             });
             setSuccess(true);
@@ -166,23 +181,25 @@ const BookingModal = ({ isOpen, onClose, roomId, roomNumber, buildingName, title
                                         <UserRound size={14} /> Lấy từ tài khoản của bạn
                                     </span>
                                 </div>
-                                {user?.full_name && user?.phone_number ? (
+                                {profileLoading ? (
+                                    <p className="mt-2.5 text-[14px]" style={{ color: '#737686' }}>Đang tải thông tin liên hệ...</p>
+                                ) : profile?.full_name && profile?.phone_number ? (
                                     <div className="mt-2.5 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                                         <div className="flex items-center gap-2 rounded-lg border px-3.5 py-2" style={{ borderColor: '#c3c6d7', backgroundColor: '#f3f3fe' }}>
                                             <UserRound size={16} style={{ color: '#737686' }} />
-                                            <span className="truncate text-[14px]" style={{ color: '#191b23' }}>{user.full_name}</span>
+                                            <span className="truncate text-[14px]" style={{ color: '#191b23' }}>{profile.full_name}</span>
                                         </div>
                                         <div className="flex items-center gap-2 rounded-lg border px-3.5 py-2" style={{ borderColor: '#c3c6d7', backgroundColor: '#f3f3fe' }}>
                                             <Phone size={16} style={{ color: '#737686' }} />
-                                            <span className="truncate text-[14px]" style={{ color: '#191b23' }}>{user.phone_number}</span>
+                                            <span className="truncate text-[14px]" style={{ color: '#191b23' }}>{profile.phone_number}</span>
                                         </div>
                                     </div>
-                                ) : (
+                                ) : profile && (
                                     <div className="mt-2.5 flex items-start gap-2 rounded-lg border p-3" style={{ borderColor: '#ffdad6', backgroundColor: '#ffdad6' }}>
                                         <TriangleAlert size={16} className="mt-0.5 shrink-0" style={{ color: '#ba1a1a' }} />
                                         <p className="text-[14px]" style={{ color: '#ba1a1a' }}>
                                             Hồ sơ của bạn còn thiếu họ tên hoặc số điện thoại. Vui lòng{' '}
-                                            <Link to={`${getRoleBasePath(user?.role)}/profile`} className="font-semibold underline">cập nhật hồ sơ</Link> trước khi đặt lịch.
+                                            <Link to={`${getRoleBasePath(authUser?.role)}/profile`} className="font-semibold underline">cập nhật hồ sơ</Link> trước khi đặt lịch.
                                         </p>
                                     </div>
                                 )}
@@ -224,7 +241,7 @@ const BookingModal = ({ isOpen, onClose, roomId, roomNumber, buildingName, title
                         {!success && (
                             <button
                                 onClick={handleSubmit}
-                                disabled={loading || !user?.full_name || !user?.phone_number}
+                                disabled={loading || profileLoading || !profile?.full_name || !profile?.phone_number}
                                 type="submit"
                                 className="flex items-center gap-1.5 rounded-lg px-4 py-2 text-[14px] font-medium text-white transition-colors hover:bg-[#004ac6] disabled:opacity-50"
                                 style={{ backgroundColor: '#2563eb' }}
