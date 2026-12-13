@@ -4,6 +4,7 @@ const { Server } = require('socket.io');
 const cors = require('cors');
 const dotenv = require('dotenv');
 dotenv.config();
+const db = require('./config/database');
 const authRoutes = require('./routes/authRoutes');
 
 
