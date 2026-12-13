@@ -7,10 +7,10 @@ class CronJobs {
     static init() {
         console.log('🕐 Initializing Cron Jobs for Billing System...');
 
-        // 1. Send meter reading reminders (25th of every month at 9:00 AM)
+        // 1. Remind landlords to read the meters and issue invoices (25th @ 9:00 AM)
         cron.schedule('0 9 25 * *', async () => {
-            console.log('📸 Running: Send meter reading reminders');
-            await this.sendMeterReadingReminders();
+            console.log('🧾 Running: Send invoice reminders');
+            await this.sendInvoiceReminders();
         }, {
             timezone: 'Asia/Ho_Chi_Minh'
         });
@@ -23,15 +23,7 @@ class CronJobs {
             timezone: 'Asia/Ho_Chi_Minh'
         });
 
-        // 3. Auto-generate bills for new month (1st of every month at 00:01 AM)
-        cron.schedule('1 0 1 * *', async () => {
-            console.log('📊 Running: Auto-generate bills for new month');
-            await this.autoGenerateBills();
-        }, {
-            timezone: 'Asia/Ho_Chi_Minh'
-        });
-
-        // 4. Send payment reminders (7th of every month at 10:00 AM)
+        // 3. Send payment reminders (7th of every month at 10:00 AM)
         cron.schedule('0 10 7 * *', async () => {
             console.log('💰 Running: Send payment reminders');
             await this.sendPaymentReminders();
@@ -42,46 +34,37 @@ class CronJobs {
         initWalletTopupPoller();
 
         console.log('✅ Cron Jobs initialized successfully');
-        console.log('   - Meter reading reminders: 25th @ 9:00 AM');
+        console.log('   - Invoice reminders: 25th @ 9:00 AM');
         console.log('   - Overdue check: Daily @ 6:00 AM');
-        console.log('   - Auto bill generation: 1st @ 00:01 AM');
         console.log('   - Payment reminders: 7th @ 10:00 AM');
         console.log('   - Wallet topup polling: every interval');
     }
 
-    static async sendMeterReadingReminders() {
+    static async sendInvoiceReminders() {
         try {
             const db = require('../config/database');
 
-            // Get all active contracts
-            const [contracts] = await db.execute(`
-                SELECT c.contract_id, c.tenant_id, r.room_number, r.room_id
+            const [landlords] = await db.execute(`
+                SELECT bld.landlord_id, COUNT(*) AS rooms
                 FROM contracts c
                 JOIN rooms r ON c.room_id = r.room_id
+                JOIN buildings bld ON r.building_id = bld.building_id
                 WHERE c.status = 'active'
+                GROUP BY bld.landlord_id
             `);
 
-            console.log(`Found ${contracts.length} active contracts for meter reading reminders`);
-
-            for (const contract of contracts) {
-                // Send notification
+            for (const landlord of landlords) {
                 await Notification.create(
-                    contract.tenant_id,
-                    'Nhắc nhở chốt số điện nước',
-                    `📸 Đã đến kỳ chốt số điện nước phòng ${contract.room_number}! Vui lòng chụp ảnh đồng hồ để tạo hóa đơn tháng này.`,
-                    'billing'
+                    landlord.landlord_id,
+                    'Đến kỳ lập hóa đơn',
+                    `Bạn có ${landlord.rooms} hợp đồng đang hoạt động. Hãy ghi số điện nước và gửi hóa đơn tháng này.`,
+                    'bill'
                 );
-
-                // Log to bill_notifications table
-                await db.execute(`
-                    INSERT INTO bill_notifications (room_id, billing_month, notification_type, sent_to)
-                    VALUES (?, CURDATE(), 'meter_reading_request', ?)
-                `, [contract.room_id, contract.tenant_id]);
             }
 
-            console.log(`✅ Sent ${contracts.length} meter reading reminders`);
+            console.log(`✅ Sent invoice reminders to ${landlords.length} landlords`);
         } catch (error) {
-            console.error('❌ Error sending meter reading reminders:', error);
+            console.error('❌ Error sending invoice reminders:', error);
         }
     }
 
@@ -110,27 +93,12 @@ class CronJobs {
                         bill.tenant_id,
                         'Hóa đơn quá hạn!',
                         `⚠️ Hóa đơn phòng ${bill.room_number} tháng ${new Date(bill.billing_month).toLocaleDateString('vi-VN', { month: 'long', year: 'numeric' })} đã quá hạn ${daysOverdue} ngày. Vui lòng thanh toán sớm.`,
-                        'billing'
+                        'bill'
                     );
                 }
             }
         } catch (error) {
             console.error('❌ Error checking overdue bills:', error);
-        }
-    }
-
-    static async autoGenerateBills() {
-        try {
-            const now = new Date();
-            const year = now.getFullYear();
-            const month = now.getMonth() + 1; // Current month
-
-            console.log(`Generating bills for ${year}-${String(month).padStart(2, '0')}`);
-
-            const count = await Bill.autoGenerateBillsForMonth(year, month);
-            console.log(`✅ Auto-generated ${count} bills for new month`);
-        } catch (error) {
-            console.error('❌ Error auto-generating bills:', error);
         }
     }
 
@@ -159,8 +127,8 @@ class CronJobs {
                     await Notification.create(
                         bill.tenant_id,
                         'Nhắc nhở thanh toán',
-                        `⏰ Hóa đơn phòng ${bill.room_number} sẽ đến hạn vào ${new Date(bill.due_date).toLocaleDateString('vi-VN')} (còn ${daysUntilDue} ngày). Tổng tiền: ${bill.total_amount.toLocaleString('vi-VN')} VNĐ`,
-                        'billing'
+                        `⏰ Hóa đơn phòng ${bill.room_number} sẽ đến hạn vào ${new Date(bill.due_date).toLocaleDateString('vi-VN')} (còn ${daysUntilDue} ngày). Tổng tiền: ${Number(bill.total_amount).toLocaleString('vi-VN')} VNĐ`,
+                        'bill'
                     );
                 }
             }

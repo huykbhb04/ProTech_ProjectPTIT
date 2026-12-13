@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
     FileText, Calendar, DollarSign, ArrowLeft,
-    CircleCheck, CircleX, CircleAlert, Image as ImageIcon,
+    CircleCheck, CircleX, CircleAlert, Gauge,
     ExternalLink, CreditCard
 } from 'lucide-react';
 import api from '../../services/api';
@@ -26,21 +26,6 @@ const LandlordBillDetail = () => {
             console.error('Error fetching bill:', error);
         } finally {
             setLoading(false);
-        }
-    };
-
-    const handleConfirmBill = async () => {
-        if (!window.confirm('Bạn có chắc muốn xác nhận hóa đơn này?')) return;
-        setProcessing(true);
-        try {
-            await api.put(`/bills/${id}/confirm`);
-            alert('Đã xác nhận hóa đơn thành công!');
-            fetchBillDetail();
-        } catch (error) {
-            console.error('Error confirming bill:', error);
-            alert(error.response?.data?.message || 'Có lỗi xảy ra');
-        } finally {
-            setProcessing(false);
         }
     };
 
@@ -88,7 +73,6 @@ const LandlordBillDetail = () => {
     const getStatusColor = (status) => {
         switch (status) {
             case 'paid': return 'bg-green-100 text-green-700';
-            case 'pending': return 'bg-yellow-100 text-yellow-700';
             case 'pending_approval': return 'bg-amber-100 text-amber-700';
             case 'overdue': return 'bg-red-100 text-red-700';
             case 'confirmed': return 'bg-blue-100 text-blue-700';
@@ -123,8 +107,7 @@ const LandlordBillDetail = () => {
                                 {bill.status === 'paid' ? 'Đã hoàn tất thanh toán' :
                                     bill.status === 'pending_approval' ? 'Chờ xác nhận thanh toán' :
                                         bill.status === 'confirmed' ? 'Chờ thanh toán' :
-                                            bill.status === 'overdue' ? 'Đã quá hạn thanh toán' :
-                                                bill.status === 'pending' ? 'Chờ xác nhận hóa đơn' : 'Đang dự thảo'}
+                                            bill.status === 'overdue' ? 'Đã quá hạn thanh toán' : 'Chưa phát hành'}
                             </h3>
                         </div>
                         <p className="opacity-80">
@@ -132,43 +115,22 @@ const LandlordBillDetail = () => {
                         </p>
                     </div>
 
-                    {/* Meter Images */}
+                    {/* Meter readings */}
                     <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
                         <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
-                            <ImageIcon size={20} className="text-indigo-600" />
-                            Hình ảnh chỉ số điện nước
+                            <Gauge size={20} className="text-indigo-600" />
+                            Chỉ số điện nước
                         </h3>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <div>
-                                <p className="text-sm font-bold text-gray-500 mb-2">Điện (Chỉ số: {bill.electricity_new})</p>
-                                {bill.electricity_image_url ? (
-                                    <div className="relative group rounded-xl overflow-hidden border border-gray-200">
-                                        <img src={bill.electricity_image_url} alt="Electricity" className="w-full h-48 object-cover" />
-                                        <div className="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                                            <a href={bill.electricity_image_url} target="_blank" rel="noreferrer" className="text-white flex items-center gap-2 font-bold hover:underline">
-                                                <ExternalLink size={16} /> Xem ảnh gốc
-                                            </a>
-                                        </div>
-                                    </div>
-                                ) : (
-                                    <div className="h-48 bg-gray-50 rounded-xl flex items-center justify-center text-gray-400 text-sm">Chưa có ảnh</div>
-                                )}
-                            </div>
-                            <div>
-                                <p className="text-sm font-bold text-gray-500 mb-2">Nước (Chỉ số: {bill.water_new})</p>
-                                {bill.water_image_url ? (
-                                    <div className="relative group rounded-xl overflow-hidden border border-gray-200">
-                                        <img src={bill.water_image_url} alt="Water" className="w-full h-48 object-cover" />
-                                        <div className="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                                            <a href={bill.water_image_url} target="_blank" rel="noreferrer" className="text-white flex items-center gap-2 font-bold hover:underline">
-                                                <ExternalLink size={16} /> Xem ảnh gốc
-                                            </a>
-                                        </div>
-                                    </div>
-                                ) : (
-                                    <div className="h-48 bg-gray-50 rounded-xl flex items-center justify-center text-gray-400 text-sm">Chưa có ảnh</div>
-                                )}
-                            </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            {[
+                                ['Điện', 'kWh', bill.old_electric, bill.electric_reading],
+                                ['Nước', 'm³', bill.old_water, bill.water_reading],
+                            ].map(([label, unit, oldValue, newValue]) => (
+                                <div key={label} className="bg-gray-50 rounded-xl p-4">
+                                    <p className="text-sm font-bold text-gray-500 mb-1">{label} ({unit})</p>
+                                    <p className="text-xl font-bold text-gray-900">{oldValue} → {newValue ?? '—'}</p>
+                                </div>
+                            ))}
                         </div>
                     </div>
 
@@ -229,11 +191,11 @@ const LandlordBillDetail = () => {
                                 <span className="font-medium">{Number(bill.rent_price || 0).toLocaleString('vi-VN')} ₫</span>
                             </div>
                             <div className="flex justify-between text-sm">
-                                <span className="text-gray-500">Điện ({bill.electricity_consumption} kWh)</span>
+                                <span className="text-gray-500">Điện ({bill.electricity_consumption ?? 0} kWh)</span>
                                 <span className="font-medium">{Number(bill.electric_cost || 0).toLocaleString('vi-VN')} ₫</span>
                             </div>
                             <div className="flex justify-between text-sm">
-                                <span className="text-gray-500">Nước ({bill.water_consumption} m³)</span>
+                                <span className="text-gray-500">Nước ({bill.water_consumption ?? 0} m³)</span>
                                 <span className="font-medium">{Number(bill.water_cost || 0).toLocaleString('vi-VN')} ₫</span>
                             </div>
                             <div className="flex justify-between text-sm">
@@ -250,20 +212,6 @@ const LandlordBillDetail = () => {
                         </div>
 
                         <div className="space-y-3">
-                            {(bill.status === 'pending' || bill.status === 'overdue') && (
-                                <button
-                                    onClick={handleConfirmBill}
-                                    disabled={processing}
-                                    className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-lg shadow-indigo-200 transition-all flex items-center justify-center gap-2"
-                                >
-                                    {processing ? 'Đang xử lý...' : (
-                                        <>
-                                            <CircleCheck size={18} /> Xác nhận hóa đơn
-                                        </>
-                                    )}
-                                </button>
-                            )}
-
                             {(bill.status === 'confirmed' || bill.status === 'overdue') && (
                                 <button
                                     onClick={handleMarkAsPaid}

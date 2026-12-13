@@ -3,48 +3,58 @@ const db = require('../config/database');
 class Bill {
     // ==================== CRUD Operations ====================
 
-    static async create(billData) {
-        const {
-            contract_id,
-            room_id,
-            billing_month,
-            electricity_old,
-            water_old,
-            room_rent,
-            service_fees = {},
-            due_date
-        } = billData;
-
+    // Saves a complete invoice: the landlord has already entered the new meter
+    // readings, so it goes to the tenant as payable ('confirmed') right away.
+    static async createInvoice({ contract_id, room_id, due_date, invoice, landlordId }) {
+        const { billing_month, room_rent, electricity, water, service_fees, total } = invoice;
         const query = `
             INSERT INTO bills (
                 contract_id, room_id, billing_month,
-                electricity_old, water_old,
-                room_rent, service_fees, due_date, total_amount
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                electricity_old, electricity_new, electricity_consumption, electricity_amount,
+                water_old, water_new, water_consumption, water_amount,
+                room_rent, service_fees, total_amount, due_date,
+                status, confirmed_at, confirmed_by
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed', NOW(), ?)
         `;
 
         const [result] = await db.execute(query, [
             contract_id, room_id, billing_month,
-            electricity_old, water_old,
-            room_rent, JSON.stringify(service_fees), due_date,
-            room_rent // Initial total = room rent
+            electricity.old, electricity.new, electricity.consumption, electricity.amount,
+            water.old, water.new, water.consumption, water.amount,
+            room_rent, JSON.stringify(service_fees), total, due_date,
+            landlordId
         ]);
 
         return result.insertId;
     }
 
+    // contracts.additional_services is either { key: price } or
+    // [{ name, price, included }]; bills always store { name: price }.
+    static normalizeServiceFees(raw) {
+        let value = raw;
+        if (typeof value === 'string') {
+            try {
+                value = JSON.parse(value || '{}');
+            } catch {
+                return {};
+            }
+        }
+        if (!value || typeof value !== 'object') return {};
+
+        const labels = { internet: 'Internet', garbage: 'Rác' };
+        const entries = Array.isArray(value)
+            ? value.filter(s => s && s.included && s.name).map(s => [s.name, s.price])
+            : Object.entries(value).map(([key, price]) => [labels[key] || key, price]);
+
+        return Object.fromEntries(
+            entries.map(([name, price]) => [name, Number(price) || 0]).filter(([, price]) => price > 0)
+        );
+    }
+
     static formatBillRow(row) {
         if (!row) return null;
 
-        // Parse service_fees to calculate total service price
-        let servicePrice = 0;
-        try {
-            const fees = typeof row.service_fees === 'string' ? JSON.parse(row.service_fees || '{}') : row.service_fees || {};
-            servicePrice = Object.values(fees).reduce((sum, val) => sum + parseFloat(val || 0), 0);
-        } catch (e) {
-            console.error("Error parsing service_fees:", e);
-        }
-
+        const fees = this.normalizeServiceFees(row.service_fees);
         const billingDate = new Date(row.billing_month);
         const month = billingDate.getMonth() + 1; // 1-indexed
         const year = billingDate.getFullYear();
@@ -58,7 +68,9 @@ class Bill {
             old_water: row.water_old,
             water_reading: row.water_new,
             water_cost: parseFloat(row.water_amount || 0),
-            service_price: servicePrice,
+            service_items: Object.entries(fees).map(([name, amount]) => ({ name, amount })),
+            service_price: Object.values(fees).reduce((sum, val) => sum + val, 0),
+            bill_code: this.formatBillCode(row.billing_month, row.bill_id),
             month,
             year
         };
@@ -70,7 +82,7 @@ class Bill {
                    r.room_number, bld.name as building_name,
                    c.tenant_id, c.monthly_price as contract_price,
                    ut.full_name as tenant_name, ut.email as tenant_email,
-                   ul.phone_number as landlord_phone
+                   ul.phone_number as landlord_phone, ul.full_name as landlord_name
             FROM bills b
             JOIN contracts c ON b.contract_id = c.contract_id
             JOIN rooms r ON b.room_id = r.room_id
@@ -134,17 +146,6 @@ class Bill {
         return `#HD-${y}${m}`;
     }
 
-    static parseServiceFees(raw) {
-        if (!raw) return {};
-        if (typeof raw === 'object') return raw;
-        try {
-            const parsed = JSON.parse(raw);
-            return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
-        } catch {
-            return {};
-        }
-    }
-
     static async getBaseUtilityPrice(landlordId, type) {
         const [rows] = await db.execute(
             `SELECT price FROM utility_configs WHERE landlord_id = ? AND type = ? ORDER BY from_index ASC LIMIT 1`,
@@ -174,7 +175,7 @@ class Bill {
 
         const formatted = rows.map(r => {
             const base = this.formatBillRow(r);
-            const fees = this.parseServiceFees(r.service_fees);
+            const fees = this.normalizeServiceFees(r.service_fees);
             return {
                 ...base,
                 bill_code: this.formatBillCode(r.billing_month, r.bill_id),
@@ -440,254 +441,169 @@ class Bill {
         return rows.map(r => this.formatBillRow(r));
     }
 
-    // ==================== Meter Reading Updates ====================
+    // ==================== Invoice Calculation ====================
 
-    static async updateMeterReading(billId, type, newReading, imageUrl, confidence) {
-        const bill = await this.getById(billId);
-        if (!bill) throw new Error('Bill not found');
-
-        const oldReading = type === 'electricity' ? bill.electricity_old : bill.water_old;
-
-        // Validation
-        if (newReading < oldReading) {
-            throw new Error(`Số ${type === 'electricity' ? 'điện' : 'nước'} mới không thể nhỏ hơn số cũ`);
+    // Unit prices: the price written into the contract wins, otherwise the
+    // landlord's utility configuration (electricity may be tiered).
+    static async getPricing(contract) {
+        let commitments = contract.service_commitments || {};
+        if (typeof commitments === 'string') {
+            try {
+                commitments = JSON.parse(commitments) || {};
+            } catch {
+                commitments = {};
+            }
         }
 
-        const consumption = newReading - oldReading;
+        const [configs] = await db.execute(
+            'SELECT type, from_index, to_index, price FROM utility_configs WHERE landlord_id = ? ORDER BY from_index ASC',
+            [contract.landlord_id]
+        );
 
-        // Check abnormal consumption
-        await this.checkAbnormalConsumption(bill.room_id, type, consumption);
+        const tiersFor = (type, fallbackPrice) => {
+            const fixed = Number(commitments[type]?.price);
+            if (fixed > 0) return [{ from_index: 0, to_index: null, price: fixed }];
+            const tiers = configs.filter(c => c.type === type);
+            if (!tiers.length) return [{ from_index: 0, to_index: null, price: fallbackPrice }];
+            // Water has always been charged at a single rate.
+            return type === 'water' ? [{ ...tiers[0], from_index: 0, to_index: null }] : tiers;
+        };
 
-        const field = type === 'electricity' ? 'electricity' : 'water';
-        const query = `
-            UPDATE bills
-            SET ${field}_new = ?,
-                ${field}_consumption = ?,
-                ${field}_image_url = ?,
-                ${field}_ocr_confidence = ?
-            WHERE bill_id = ?
-        `;
-
-        await db.execute(query, [newReading, consumption, imageUrl, confidence, billId]);
-
-        return { newReading, consumption };
+        return {
+            electricity: tiersFor('electricity', 3500),
+            water: tiersFor('water', 20000)
+        };
     }
 
-    static async checkAbnormalConsumption(roomId, type, consumption) {
-        // BUG FIX #4: LIMIT inside AVG() is not valid SQL — it does not restrict rows before averaging.
-        // Fix: use a subquery to first SELECT the last 3 months, then AVG over that subset.
-        const query = `
-            SELECT AVG(sub.consumption) as avg_consumption
-            FROM (
-                SELECT ${type}_consumption as consumption
-                FROM bills
-                WHERE room_id = ? 
-                  AND ${type}_consumption IS NOT NULL
-                  AND status != 'cancelled'
-                ORDER BY billing_month DESC
-                LIMIT 3
-            ) sub
-        `;
-
-        const [rows] = await db.execute(query, [roomId]);
-        const avgConsumption = rows[0]?.avg_consumption || 0;
-
-        if (avgConsumption > 0 && consumption > avgConsumption * 3) {
-            // Log warning - will be picked up by notification service
-            console.warn(`⚠️ Abnormal consumption detected for room ${roomId}: ${consumption} vs avg ${avgConsumption}`);
-        }
-    }
-
-    // ==================== Calculation Logic ====================
-
-    static async calculateElectricityCost(consumption, billId) {
-        // Get contract and utility config from it
-        const query = `
-            SELECT c.service_commitments, b.room_id, bld.landlord_id
-            FROM bills b
-            JOIN contracts c ON b.contract_id = c.contract_id
-            JOIN rooms r ON b.room_id = r.room_id
-            JOIN buildings bld ON r.building_id = bld.building_id
-            WHERE b.bill_id = ?
-        `;
-        const [rows] = await db.execute(query, [billId]);
-        if (rows.length === 0) return 0;
-
-        const { service_commitments, landlord_id } = rows[0];
-        const commitments = typeof service_commitments === 'string' ? JSON.parse(service_commitments) : service_commitments || {};
-
-        let price = null;
-        if (commitments.electricity && commitments.electricity.price) {
-            price = commitments.electricity.price;
-        }
-
-        if (price !== null) {
-            return consumption * price;
-        }
-
-        // Fallback to tiered pricing (Landlord Config)
-        const tierQuery = `
-            SELECT from_index, to_index, price
-            FROM utility_configs
-            WHERE landlord_id = ? AND type = 'electricity'
-            ORDER BY from_index ASC
-        `;
-        const [tiers] = await db.execute(tierQuery, [landlord_id]);
-
-        if (tiers.length === 0) {
-            // Second fallback: default flat rate
-            return consumption * 3500;
-        }
-
+    static costForConsumption(consumption, tiers) {
         let total = 0;
         let remaining = consumption;
 
         for (const tier of tiers) {
             if (remaining <= 0) break;
-
-            const from = tier.from_index || 0;
-            const to = tier.to_index || Infinity;
-            const tierRange = to - from;
-
-            const usedInTier = Math.min(remaining, tierRange);
-            total += usedInTier * tier.price;
-            remaining -= usedInTier;
+            const size = tier.to_index ? tier.to_index - (tier.from_index || 0) : Infinity;
+            const used = Math.min(remaining, size);
+            total += used * Number(tier.price);
+            remaining -= used;
         }
 
-        return total;
+        return Math.round(total);
     }
 
-    static async calculateWaterCost(consumption, billId) {
-        const query = `
-            SELECT c.service_commitments, bld.landlord_id
-            FROM bills b
-            JOIN contracts c ON b.contract_id = c.contract_id
-            JOIN rooms r ON b.room_id = r.room_id
-            JOIN buildings bld ON r.building_id = bld.building_id
-            WHERE b.bill_id = ?
-        `;
-        const [rows] = await db.execute(query, [billId]);
-        if (rows.length === 0) return 0;
-
-        const { service_commitments, landlord_id } = rows[0];
-        const commitments = typeof service_commitments === 'string' ? JSON.parse(service_commitments) : service_commitments || {};
-
-        if (commitments.water && commitments.water.price) {
-            return consumption * commitments.water.price;
-        }
-
-        // Fallback to landlord config
-        const configQuery = `
-            SELECT price FROM utility_configs
-            WHERE landlord_id = ? AND type = 'water'
-            LIMIT 1
-        `;
-        const [config] = await db.execute(configQuery, [landlord_id]);
-        const pricePerUnit = config[0]?.price || 20000;
-
-        return consumption * pricePerUnit;
-    }
-
-    static async calculateTotalAmount(billId) {
-        console.log(`[BillModel] ---------------- CALCULATE START Bill ID: ${billId} ----------------`);
-        const bill = await this.getById(billId);
-        if (!bill) throw new Error('Bill not found');
-
-        // Fetch Contract Details for Pricing
-        const query = `
-            SELECT c.monthly_price, c.service_commitments, c.additional_services
-            FROM bills b
-            JOIN contracts c ON b.contract_id = c.contract_id
-            WHERE b.bill_id = ?
-        `;
-        const [rows] = await db.execute(query, [billId]);
-
-        if (rows.length === 0) throw new Error('Contract not found for bill');
-        const contract = rows[0];
-
-        // 1. Room Rent
-        let total = parseFloat(contract.monthly_price);
-        console.log(`[BillModel] 1. Room Rent: ${total} (Contract Price: ${contract.monthly_price})`);
-
-        await db.execute('UPDATE bills SET room_rent = ? WHERE bill_id = ?', [total, billId]);
-
-        // 2. Service Fees
-        let additionalServices = contract.additional_services;
-        if (typeof additionalServices === 'string') {
-            additionalServices = JSON.parse(additionalServices || '{}');
-        } else {
-            additionalServices = additionalServices || {};
-        }
-
-        const serviceFeeTotal = Object.values(additionalServices).reduce((sum, fee) => sum + parseFloat(fee || 0), 0);
-        console.log(`[BillModel] 2. Service Fees: ${serviceFeeTotal} (From: ${JSON.stringify(additionalServices)})`);
-
-        await db.execute('UPDATE bills SET service_fees = ? WHERE bill_id = ?', [JSON.stringify(additionalServices), billId]);
-
-        total += serviceFeeTotal;
-        console.log(`[BillModel] > Total after Services: ${total}`);
-
-        // 3. Electricity
-        if (bill.electricity_consumption) {
-            const electricityCost = await this.calculateElectricityCost(bill.electricity_consumption, billId);
-            console.log(`[BillModel] 3. Electricity Cost: ${electricityCost} (Consumption: ${bill.electricity_consumption})`);
-
-            await db.execute(
-                'UPDATE bills SET electricity_amount = ? WHERE bill_id = ?',
-                [electricityCost, billId]
-            );
-            total += electricityCost;
-            console.log(`[BillModel] > Total after Electricity: ${total}`);
-        } else {
-            console.log(`[BillModel] 3. Electricity: Skipped (Consumption null/0)`);
-        }
-
-        // 4. Water
-        if (bill.water_consumption) {
-            const waterCost = await this.calculateWaterCost(bill.water_consumption, billId);
-            console.log(`[BillModel] 4. Water Cost: ${waterCost} (Consumption: ${bill.water_consumption})`);
-
-            await db.execute(
-                'UPDATE bills SET water_amount = ? WHERE bill_id = ?',
-                [waterCost, billId]
-            );
-            total += waterCost;
-            console.log(`[BillModel] > Total after Water: ${total}`);
-        } else {
-            console.log(`[BillModel] 4. Water: Skipped (Consumption null/0)`);
-        }
-
-        // Subtract discount
-        const discount = bill.discount || 0;
-        total -= discount;
-        console.log(`[BillModel] 5. Discount: ${discount}`);
-
-        // Update total
-        console.log(`[BillModel] FINAL TOTAL TO UPDATE: ${total}`);
-        const [result] = await db.execute(
-            'UPDATE bills SET total_amount = ? WHERE bill_id = ?',
-            [total, billId]
+    // Where this month's meter starts: the previous invoice of the contract,
+    // else the index recorded at handover, else unknown (the landlord types it).
+    static async getOldReading(contract, type, billingMonth) {
+        const field = type === 'electricity' ? 'electricity_new' : 'water_new';
+        const [rows] = await db.execute(
+            `SELECT ${field} AS reading FROM bills
+             WHERE contract_id = ? AND status <> 'cancelled' AND ${field} IS NOT NULL AND billing_month < ?
+             ORDER BY billing_month DESC, bill_id DESC LIMIT 1`,
+            [contract.contract_id, billingMonth]
         );
-        console.log(`[BillModel] Update Result: ${result.affectedRows} rows affected`);
-        console.log(`[BillModel] ---------------- CALCULATE END ----------------`);
+        if (rows.length) return { value: Number(rows[0].reading), source: 'previous_bill' };
 
-        return total;
+        const handover = type === 'electricity' ? contract.handover_electricity_index : contract.handover_water_index;
+        if (handover !== null && handover !== undefined) return { value: Number(handover), source: 'handover' };
+
+        return { value: null, source: null };
+    }
+
+    // True when the usage is more than 3 times the room's recent average,
+    // which usually means a typo in the new reading.
+    static async isAbnormalConsumption(roomId, type, consumption) {
+        const field = type === 'electricity' ? 'electricity_consumption' : 'water_consumption';
+        const [rows] = await db.execute(
+            `SELECT AVG(sub.consumption) AS avg_consumption
+             FROM (
+                 SELECT ${field} AS consumption FROM bills
+                 WHERE room_id = ? AND ${field} IS NOT NULL AND status <> 'cancelled'
+                 ORDER BY billing_month DESC
+                 LIMIT 3
+             ) sub`,
+            [roomId]
+        );
+        const average = Number(rows[0]?.avg_consumption || 0);
+        return average > 0 && consumption > average * 3;
+    }
+
+    static async findByContractAndMonth(contractId, billingMonth) {
+        const [rows] = await db.execute(
+            "SELECT bill_id FROM bills WHERE contract_id = ? AND billing_month = ? AND status <> 'cancelled' LIMIT 1",
+            [contractId, billingMonth]
+        );
+        return rows[0]?.bill_id || null;
+    }
+
+    // One calculation for both the landlord's preview and the saved invoice.
+    static async buildInvoice(contract, input) {
+        const { billing_month } = input;
+        const pricing = await this.getPricing(contract);
+        const errors = [];
+
+        const toReading = (value) => {
+            if (value === undefined || value === null || String(value).trim() === '') return null;
+            const number = Number(value);
+            return Number.isInteger(number) && number >= 0 ? number : NaN;
+        };
+
+        const meter = async (type, label) => {
+            const last = await this.getOldReading(contract, type, billing_month);
+            const typedOld = toReading(input[`${type}_old`]);
+            const old = last.source ? last.value : typedOld;
+            const current = toReading(input[`${type}_new`]);
+            const tiers = pricing[type];
+
+            const line = {
+                old,
+                old_source: last.source,
+                new: current,
+                consumption: null,
+                amount: null,
+                unit_price: tiers.length === 1 ? Number(tiers[0].price) : null,
+                unusual: false
+            };
+
+            if (old === null || Number.isNaN(old)) {
+                errors.push(`Vui lòng nhập số ${label} cũ là số nguyên không âm.`);
+            } else if (current === null) {
+                errors.push(`Vui lòng nhập số ${label} mới.`);
+            } else if (Number.isNaN(current)) {
+                errors.push(`Số ${label} mới phải là số nguyên không âm.`);
+            } else if (current < old) {
+                errors.push(`Số ${label} mới không thể nhỏ hơn số cũ.`);
+            } else {
+                line.consumption = current - old;
+                line.amount = this.costForConsumption(line.consumption, tiers);
+                line.unusual = await this.isAbnormalConsumption(contract.room_id, type, line.consumption);
+            }
+            return line;
+        };
+
+        const electricity = await meter('electricity', 'điện');
+        const water = await meter('water', 'nước');
+
+        const typedRent = input.room_rent === undefined || String(input.room_rent).trim() === ''
+            ? Number(contract.monthly_price)
+            : Number(input.room_rent);
+        if (!(typedRent >= 0)) errors.push('Tiền phòng không hợp lệ.');
+
+        const serviceFees = this.normalizeServiceFees(contract.additional_services);
+        const serviceTotal = Object.values(serviceFees).reduce((sum, fee) => sum + fee, 0);
+
+        return {
+            billing_month,
+            room_rent: typedRent,
+            electricity,
+            water,
+            service_fees: serviceFees,
+            service_total: serviceTotal,
+            total: errors.length ? null : typedRent + electricity.amount + water.amount + serviceTotal,
+            errors,
+            existing_bill_id: await this.findByContractAndMonth(contract.contract_id, billing_month)
+        };
     }
 
     // ==================== Status Updates ====================
-
-    static async confirmBill(billId, landlordId) {
-        const query = `
-            UPDATE bills
-            SET status = 'confirmed',
-                confirmed_at = NOW(),
-                confirmed_by = ?
-            WHERE bill_id = ? AND status IN ('pending', 'overdue')
-        `;
-
-        const [result] = await db.execute(query, [landlordId, billId]);
-        return result.affectedRows > 0;
-    }
 
     static async markAsPaid(billId, paymentData) {
         const {
@@ -764,64 +680,6 @@ class Bill {
 
         const [result] = await db.execute(query);
         return result.affectedRows;
-    }
-
-    // ==================== Auto Generation ====================
-
-    static async autoGenerateBillsForMonth(year, month) {
-        // Get all active contracts
-        const query = `
-            SELECT c.contract_id, c.room_id, c.monthly_price, c.tenant_id,
-                   r.room_number
-            FROM contracts c
-            JOIN rooms r ON c.room_id = r.room_id
-            WHERE c.status = 'active'
-        `;
-
-        const [contracts] = await db.execute(query);
-        const billingMonth = `${year}-${String(month).padStart(2, '0')}-01`;
-
-        let created = 0;
-
-        for (const contract of contracts) {
-            // Check if bill already exists
-            const [existing] = await db.execute(
-                'SELECT bill_id FROM bills WHERE contract_id = ? AND billing_month = ?',
-                [contract.contract_id, billingMonth]
-            );
-
-            if (existing.length > 0) continue;
-
-            // Get last month's readings
-            const lastMonth = new Date(year, month - 2, 1); // month - 1 - 1
-            const lastMonthStr = lastMonth.toISOString().substring(0, 10);
-
-            const [lastBill] = await db.execute(
-                'SELECT electricity_new, water_new FROM bills WHERE contract_id = ? AND billing_month = ?',
-                [contract.contract_id, lastMonthStr]
-            );
-
-            const electricityOld = lastBill[0]?.electricity_new || 0;
-            const waterOld = lastBill[0]?.water_new || 0;
-
-            // Create new bill
-            const dueDate = new Date(year, month - 1, 10); // Due on 10th of the month
-
-            await this.create({
-                contract_id: contract.contract_id,
-                room_id: contract.room_id,
-                billing_month: billingMonth,
-                electricity_old: electricityOld,
-                water_old: waterOld,
-                room_rent: contract.monthly_price,
-                service_fees: {}, // Will be filled later
-                due_date: dueDate.toISOString().substring(0, 10)
-            });
-
-            created++;
-        }
-
-        return created;
     }
 }
 
