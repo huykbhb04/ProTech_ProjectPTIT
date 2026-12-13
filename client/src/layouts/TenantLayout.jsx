@@ -153,7 +153,7 @@ const TenantLayout = () => {
                 )}
 
                 {/* Main Content */}
-                <div className={`flex flex-1 flex-col pb-16 md:pb-0 overflow-y-auto min-h-[calc(100vh-80px)] scrollbar-hide transition-all duration-300 ${showDesktopSidebar ? 'lg:pl-64' : 'lg:pl-0'}`}>
+                <div className={`flex min-w-0 flex-1 flex-col pb-16 md:pb-0 overflow-x-clip min-h-[calc(100vh-80px)] scrollbar-hide transition-all duration-300 ${showDesktopSidebar ? 'lg:pl-64' : 'lg:pl-0'}`}>
                     <main className="flex-1 w-full bg-white">
                         <Outlet />
                     </main>

@@ -38,3 +38,10 @@ export const contractTerms = (contract, { info, startDate, endDate, today }) => 
     return listTerms(contract.contract_content).map(term =>
         String(term).replace(/\{\{\s*(\w+)\s*\}\}/g, (_, key) => String(values[key] || '……')));
 };
+
+export const vnd = value => `${money(value)}đ`;
+
+// dd/mm/yyyy, or an empty string when there is no date.
+export const longDate = value => value
+    ? new Date(value).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })
+    : '';
