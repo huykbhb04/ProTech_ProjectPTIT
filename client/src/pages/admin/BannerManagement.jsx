@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 import api from '../../services/api';
+import { assetUrl } from '../../utils/assetUrl';
 import {
     CircleCheck,
     CircleX,
@@ -283,7 +284,7 @@ const BannerManagement = () => {
                                         const isExpiringSoon = daysRemaining !== null && daysRemaining > 0 && daysRemaining <= 3;
                                         const isExpired = daysRemaining !== null && daysRemaining <= 0;
                                         const firstImage = req.image_url ? req.image_url.split(',').filter(Boolean)[0] : '';
-                                        const imageSrc = firstImage ? (firstImage.startsWith('http') ? firstImage : `http://127.0.0.1:3000${firstImage}`) : '';
+                                        const imageSrc = assetUrl(firstImage) || '';
 
                                         return (
                                             <tr key={req.request_id} className="group hover:bg-[#eff4ff]">
@@ -422,7 +423,7 @@ const BannerManagement = () => {
                                 <div className="aspect-video overflow-hidden rounded-2xl border border-[#e2e8f0] bg-[#eff4ff]">
                                     {images.length > 0 ? (
                                         <img
-                                            src={images[currentImageIndex]?.startsWith('http') ? images[currentImageIndex] : `http://127.0.0.1:3000${images[currentImageIndex]}`}
+                                            src={assetUrl(images[currentImageIndex])}
                                             className="h-full w-full object-cover"
                                             alt="Banner"
                                         />
@@ -439,7 +440,7 @@ const BannerManagement = () => {
                                                 onClick={() => setCurrentImageIndex(idx)}
                                                 className={`h-16 w-24 overflow-hidden rounded-xl border-2 ${idx === currentImageIndex ? 'border-[#004ac6]' : 'border-[#e2e8f0] opacity-70 hover:opacity-100'}`}
                                             >
-                                                <img src={img?.startsWith('http') ? img : `http://127.0.0.1:3000${img}`} alt={`thumb-${idx}`} className="h-full w-full object-cover" />
+                                                <img src={assetUrl(img)} alt={`thumb-${idx}`} className="h-full w-full object-cover" />
                                             </button>
                                         ))}
                                     </div>

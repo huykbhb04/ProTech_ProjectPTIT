@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useSelector } from 'react-redux';
 import api from '../../services/api';
+import { assetUrl } from '../../utils/assetUrl';
 import propertyService from '../../services/propertyService';
 import { X, CircleAlert, Megaphone, Image as ImageIcon, Loader, Check } from 'lucide-react';
 import { BackButton } from '../ui/Common';
@@ -249,7 +250,7 @@ const PromoteModal = ({ isOpen, onClose, listing }) => {
                                     {formData.image_url.split(',').map((url, idx) => (
                                         <div key={idx} className="relative group">
                                             <img 
-                                                src={'http://127.0.0.1:3000' + url} 
+                                                src={assetUrl(url)} 
                                                 alt={`Preview ${idx + 1}`} 
                                                 className="h-24 w-40 object-cover rounded-xl border shadow-sm" 
                                             />
