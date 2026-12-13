@@ -1,5 +1,7 @@
 const db = require('../config/database');
 
+const { priceOf } = require('../utils/contractPrices');
+
 class Bill {
     // ==================== CRUD Operations ====================
 
@@ -161,9 +163,7 @@ class Bill {
                    bld.name AS building_name,
                    bld.landlord_id,
                    ul.full_name AS landlord_name,
-                   ul.bank_name AS landlord_bank_name,
-                   ul.bank_account_number AS landlord_bank_account_number,
-                   ul.bank_account_name AS landlord_bank_account_name
+                   ul.phone_number AS landlord_phone
             FROM bills b
             JOIN contracts c ON b.contract_id = c.contract_id
             JOIN rooms r ON b.room_id = r.room_id
@@ -184,9 +184,7 @@ class Bill {
                 service_fees_label: Object.keys(fees).length > 0 ? Object.keys(fees).join(', ') : 'Không có phí dịch vụ',
                 landlord_id: r.landlord_id,
                 landlord_name: r.landlord_name,
-                landlord_bank_name: r.landlord_bank_name,
-                landlord_bank_account_number: r.landlord_bank_account_number,
-                landlord_bank_account_name: r.landlord_bank_account_name,
+                landlord_phone: r.landlord_phone,
             };
         });
 
@@ -259,6 +257,7 @@ class Bill {
             daysUntilDue,
             currentBill,
             payableBillIds: payableBills.map(b => b.bill_id),
+            payableLandlords: [...new Map(payableBills.map(b => [b.landlord_id, { name: b.landlord_name, phone: b.landlord_phone }])).values()],
             availableYears,
         };
     }
@@ -346,13 +345,11 @@ class Bill {
 
         const [rows] = await db.execute(`
             SELECT b.bill_id, b.room_id, b.total_amount, b.billing_month, b.status,
-                   r.room_number, bld.landlord_id,
-                   ul.bank_name, ul.bank_account_number, ul.bank_account_name
+                   r.room_number, bld.landlord_id
             FROM bills b
             JOIN contracts c ON b.contract_id = c.contract_id
             JOIN rooms r ON b.room_id = r.room_id
             JOIN buildings bld ON r.building_id = bld.building_id
-            JOIN users ul ON bld.landlord_id = ul.user_id
             WHERE c.tenant_id = ?
               AND b.status IN ('confirmed', 'overdue')${idFilter}
             ORDER BY b.due_date ASC, b.bill_id ASC
@@ -360,55 +357,25 @@ class Bill {
         return rows;
     }
 
-    static async submitBulkPayment(tenantId, billIds, paymentData) {
-        const { payment_method = 'transfer', payment_proof_url, payment_note, transaction_ref } = paymentData;
-        const safeMethod = ['cash', 'transfer', 'qr'].includes(payment_method) ? payment_method : 'transfer';
-        const connection = await db.getConnection();
-        try {
-            await connection.beginTransaction();
-            const cleanIds = billIds.map(Number).filter(n => Number.isInteger(n) && n > 0);
-            if (!cleanIds.length) {
-                await connection.rollback();
-                return { count: 0, totalAmount: 0 };
-            }
-            const placeholders = cleanIds.map(() => '?').join(',');
-            const [eligible] = await connection.execute(`
-                SELECT b.bill_id, b.total_amount
-                FROM bills b
-                JOIN contracts c ON b.contract_id = c.contract_id
-                WHERE c.tenant_id = ?
-                  AND b.bill_id IN (${placeholders})
-                  AND b.status IN ('confirmed', 'overdue')
-            `, [tenantId, ...cleanIds]);
+    // Only the tenant's own unpaid invoices move to "waiting for the landlord".
+    static async submitCashPayment(tenantId, billIds, transactionRef) {
+        const cleanIds = billIds.map(Number).filter(n => Number.isInteger(n) && n > 0);
+        if (!cleanIds.length) return 0;
 
-            if (!eligible.length) {
-                await connection.rollback();
-                return { count: 0, totalAmount: 0 };
-            }
+        const [result] = await db.execute(`
+            UPDATE bills b
+            JOIN contracts c ON b.contract_id = c.contract_id
+            SET b.status = 'pending_approval',
+                b.payment_method = 'cash',
+                b.payment_proof_url = NULL,
+                b.payment_note = NULL,
+                b.transaction_ref = ?
+            WHERE c.tenant_id = ?
+              AND b.bill_id IN (${cleanIds.map(() => '?').join(',')})
+              AND b.status IN ('confirmed', 'overdue')
+        `, [transactionRef, tenantId, ...cleanIds]);
 
-            const eligibleIds = eligible.map(r => r.bill_id);
-            const totalAmount = eligible.reduce((s, r) => s + parseFloat(r.total_amount || 0), 0);
-            const updPlaceholders = eligibleIds.map(() => '?').join(',');
-
-            await connection.execute(`
-                UPDATE bills
-                SET status = 'pending_approval',
-                    payment_method = ?,
-                    payment_proof_url = ?,
-                    payment_note = ?,
-                    transaction_ref = ?
-                WHERE bill_id IN (${updPlaceholders})
-                  AND status IN ('confirmed', 'overdue')
-            `, [safeMethod, payment_proof_url, payment_note || null, transaction_ref, ...eligibleIds]);
-
-            await connection.commit();
-            return { count: eligibleIds.length, totalAmount };
-        } catch (error) {
-            await connection.rollback();
-            throw error;
-        } finally {
-            connection.release();
-        }
+        return result.affectedRows;
     }
 
     static async getLandlordBills(landlordId, filters = {}) {
@@ -588,6 +555,8 @@ class Bill {
         if (!(typedRent >= 0)) errors.push('Tiền phòng không hợp lệ.');
 
         const serviceFees = this.normalizeServiceFees(contract.additional_services);
+        const serviceFee = priceOf(contract.service_commitments, 'service');
+        if (serviceFee) serviceFees['Phí dịch vụ'] = serviceFee;
         const serviceTotal = Object.values(serviceFees).reduce((sum, fee) => sum + fee, 0);
 
         return {
@@ -631,32 +600,6 @@ class Bill {
         return result.affectedRows > 0;
     }
 
-    static async submitPayment(billId, paymentData) {
-        const {
-            payment_method = 'transfer',
-            payment_proof_url,
-            payment_note,
-            transaction_ref
-        } = paymentData;
-
-        // Status becomes 'pending_approval' waiting for landlord
-        const query = `
-            UPDATE bills
-            SET status = 'pending_approval',
-                payment_method = ?,
-                payment_proof_url = ?,
-                payment_note = ?,
-                transaction_ref = ?
-            WHERE bill_id = ? AND status IN ('confirmed', 'overdue')
-        `;
-
-        const [result] = await db.execute(query, [
-            payment_method, payment_proof_url, payment_note, transaction_ref, billId
-        ]);
-
-        return result.affectedRows > 0;
-    }
-
     static async approvePayment(billId, landlordId) {
         const query = `
             UPDATE bills
@@ -667,6 +610,20 @@ class Bill {
         `;
 
         const [result] = await db.execute(query, [landlordId, billId]);
+        return result.affectedRows > 0;
+    }
+
+    // The landlord never got the cash, so the invoice becomes payable again.
+    static async rejectCashPayment(billId) {
+        const query = `
+            UPDATE bills
+            SET status = IF(due_date < CURDATE(), 'overdue', 'confirmed'),
+                payment_method = NULL,
+                transaction_ref = NULL
+            WHERE bill_id = ? AND status = 'pending_approval' AND payment_method = 'cash'
+        `;
+
+        const [result] = await db.execute(query, [billId]);
         return result.affectedRows > 0;
     }
 

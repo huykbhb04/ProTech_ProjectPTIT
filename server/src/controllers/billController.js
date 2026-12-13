@@ -1,7 +1,6 @@
 const Bill = require('../models/billModel');
 const Contract = require('../models/contractModel');
 const Notification = require('../models/notificationModel');
-const { buildVietQRUrl } = require('../utils/vietqr');
 const { getUserId, getBillForLandlord, getBillForTenant } = require('../middleware/ownershipMiddleware');
 
 // ==================== Tenant Endpoints ====================
@@ -35,58 +34,14 @@ exports.getTenantHistory = async (req, res) => {
     }
 };
 
-exports.getPayAllQR = async (req, res) => {
+// Cash is handed to the landlord in person, so the invoices wait for them to confirm.
+exports.payWithCash = async (req, res) => {
     try {
         const tenantId = getUserId(req.user);
-        const requestedIds = req.query.bill_ids ? String(req.query.bill_ids).split(',') : null;
-        const payable = await Bill.getPayableBillsForTenant(tenantId, requestedIds);
-        if (!payable.length) {
-            return res.status(400).json({ message: 'Không có hóa đơn nào cần thanh toán.' });
-        }
-
-        const totalAmount = payable.reduce((sum, b) => sum + parseFloat(b.total_amount || 0), 0);
-        const first = payable[0];
-        const refCode = payable.length === 1
-            ? `PHONG${first.room_number} HD${first.bill_id}`
-            : `PHONG${first.room_number} THANHTOAN${payable.length}HD`;
-
-        const bankConfigured = Boolean(first.bank_account_number);
-        const qrUrl = buildVietQRUrl(first, totalAmount, refCode);
-
-        res.json({
-            success: true,
-            billCount: payable.length,
-            billIds: payable.map(b => b.bill_id),
-            totalAmount,
-            description: refCode,
-            qrUrl,
-            bankInfo: bankConfigured ? {
-                bank: first.bank_name || 'Chưa rõ ngân hàng',
-                accountNumber: first.bank_account_number,
-                accountName: first.bank_account_name || ''
-            } : null
-        });
-    } catch (error) {
-        res.status(500).json({ message: error.message });
-    }
-};
-
-exports.payAllTenantBills = async (req, res) => {
-    try {
-        const tenantId = getUserId(req.user);
-        const file = req.file;
-        if (!file) {
-            return res.status(400).json({ message: 'Vui lòng tải lên ảnh bằng chứng thanh toán.' });
-        }
-
-        let requestedIds = null;
-        if (req.body.bill_ids) {
-            try {
-                const parsed = typeof req.body.bill_ids === 'string' ? JSON.parse(req.body.bill_ids) : req.body.bill_ids;
-                if (Array.isArray(parsed) && parsed.length > 0) requestedIds = parsed;
-            } catch {
-                return res.status(400).json({ message: 'Danh sách hóa đơn không hợp lệ.' });
-            }
+        const requestedIds = req.body.bill_ids;
+        // An empty list would mean "every unpaid bill" to the lookup below.
+        if (!Array.isArray(requestedIds) || !requestedIds.length) {
+            return res.status(400).json({ message: 'Vui lòng chọn hóa đơn cần thanh toán.' });
         }
 
         const payable = await Bill.getPayableBillsForTenant(tenantId, requestedIds);
@@ -94,27 +49,31 @@ exports.payAllTenantBills = async (req, res) => {
             return res.status(400).json({ message: 'Không có hóa đơn nào ở trạng thái chờ thanh toán.' });
         }
 
-        const datePart = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-        const randPart = String(Math.floor(100000 + Math.random() * 900000));
-        const transactionRef = req.body.transaction_ref?.trim() || `#GD-${datePart}-${randPart}`;
-
-        const result = await Bill.submitBulkPayment(tenantId, payable.map(b => b.bill_id), {
-            payment_method: req.body.payment_method || 'qr',
-            payment_proof_url: file.path,
-            payment_note: req.body.payment_note || null,
-            transaction_ref: transactionRef
-        });
-
-        if (!result.count) {
+        const count = await Bill.submitCashPayment(tenantId, payable.map(b => b.bill_id), `CASH-${Date.now()}`);
+        if (!count) {
             return res.status(409).json({ message: 'Trạng thái hóa đơn đã thay đổi. Vui lòng tải lại.' });
+        }
+
+        // The request is already saved, so a failed notification must not fail it.
+        for (const landlordId of new Set(payable.map(b => b.landlord_id))) {
+            const bills = payable.filter(b => b.landlord_id === landlordId);
+            const total = bills.reduce((sum, b) => sum + Number(b.total_amount || 0), 0);
+            try {
+                await Notification.create(
+                    landlordId,
+                    'Người thuê chọn trả tiền mặt',
+                    `Phòng ${[...new Set(bills.map(b => b.room_number))].join(', ')}: ${total.toLocaleString('vi-VN')} đ. Hãy xác nhận sau khi bạn đã nhận tiền.`,
+                    'bill'
+                );
+            } catch (notifyError) {
+                console.error('[Bill] Could not notify landlord:', notifyError.message);
+            }
         }
 
         res.json({
             success: true,
-            count: result.count,
-            totalAmount: result.totalAmount,
-            transactionRef,
-            message: `Đã gửi bằng chứng thanh toán cho ${result.count} hóa đơn. Chủ nhà sẽ xác nhận sớm.`
+            count,
+            message: 'Đã gửi yêu cầu thanh toán tiền mặt. Vui lòng chờ chủ trọ duyệt.'
         });
     } catch (error) {
         res.status(500).json({ message: error.message });
@@ -137,38 +96,6 @@ exports.getBillDetail = async (req, res) => {
         }
 
         res.json(bill);
-    } catch (error) {
-        res.status(500).json({ message: error.message });
-    }
-};
-
-exports.submitPaymentProof = async (req, res) => {
-    try {
-        const { id } = req.params;
-        const { payment_note, transaction_ref } = req.body;
-        const file = req.file;
-        if (!file) return res.status(400).json({ message: 'Vui lòng tải lên bằng chứng thanh toán.' });
-        const bill = await getBillForTenant(id, getUserId(req.user));
-        if (!bill) return res.status(404).json({ message: 'Không tìm thấy hóa đơn hoặc bạn không có quyền cập nhật.' });
-        if (!['confirmed', 'overdue'].includes(bill.status)) {
-            return res.status(400).json({ message: 'Hóa đơn chưa ở trạng thái chờ thanh toán.' });
-        }
-
-        const paymentData = {
-            payment_method: 'transfer',
-            payment_proof_url: file.path,
-            payment_note: payment_note || null,
-            transaction_ref: transaction_ref || null
-        };
-
-        if (!await Bill.submitPayment(id, paymentData)) {
-            return res.status(409).json({ message: 'Trạng thái hóa đơn đã thay đổi. Vui lòng tải lại.' });
-        }
-
-        res.json({
-            success: true,
-            message: 'Đã ghi nhận thanh toán. Chủ nhà sẽ xác nhận sớm.'
-        });
     } catch (error) {
         res.status(500).json({ message: error.message });
     }
@@ -227,6 +154,38 @@ exports.approvePayment = async (req, res) => {
     }
 };
 
+exports.rejectCashPayment = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const bill = await getBillForLandlord(id, getUserId(req.user));
+        if (!bill) return res.status(404).json({ message: 'Không tìm thấy hóa đơn hoặc bạn không có quyền thực hiện.' });
+        if (bill.status !== 'pending_approval' || bill.payment_method !== 'cash') {
+            return res.status(400).json({ message: 'Chỉ hóa đơn tiền mặt đang chờ duyệt mới có thể trả lại.' });
+        }
+
+        if (!await Bill.rejectCashPayment(id)) {
+            return res.status(409).json({ message: 'Trạng thái hóa đơn đã thay đổi. Vui lòng tải lại.' });
+        }
+
+        // The invoice is already back to unpaid, so a failed notification must not fail the request.
+        try {
+            const [year, month] = String(bill.billing_month).split('-');
+            await Notification.create(
+                bill.tenant_id,
+                'Chủ trọ chưa nhận được tiền',
+                `Hóa đơn phòng ${bill.room_number} tháng ${month}/${year} trở về chưa thanh toán. Vui lòng thanh toán lại.`,
+                'bill'
+            );
+        } catch (notifyError) {
+            console.error('[Bill] Could not notify tenant:', notifyError.message);
+        }
+
+        res.json({ success: true, message: 'Đã trả hóa đơn về chưa thanh toán' });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
 exports.landlordMarkAsPaid = async (req, res) => {
     try {
         const { id } = req.params;
@@ -257,65 +216,6 @@ exports.landlordMarkAsPaid = async (req, res) => {
         res.json({
             success: true,
             message: 'Đã đánh dấu hóa đơn là đã thanh toán'
-        });
-    } catch (error) {
-        res.status(500).json({ message: error.message });
-    }
-};
-
-// ==================== VietQR Generation ====================
-
-exports.generateVietQR = async (req, res) => {
-    try {
-        const { id } = req.params;
-        const bill = await Bill.getById(id);
-        if (!bill) {
-            return res.status(404).json({ message: 'Không tìm thấy hóa đơn' });
-        }
-        if (bill.status === 'paid' || bill.status === 'cancelled') {
-            return res.status(400).json({ message: 'Hóa đơn không còn có thể thanh toán.' });
-        }
-        const actorId = getUserId(req.user);
-        const landlordBill = req.user.role === 'landlord' ? await getBillForLandlord(id, actorId) : null;
-        const tenantBill = req.user.role === 'tenant' ? await getBillForTenant(id, actorId) : null;
-        if (!landlordBill && !tenantBill && req.user.role !== 'admin') {
-            return res.status(403).json({ message: 'Không có quyền truy cập' });
-        }
-
-        // Get landlord bank info
-        const [landlord] = await require('../config/database').execute(
-            `SELECT u.bank_name, u.bank_account_number, u.bank_account_name
-             FROM buildings b 
-             JOIN rooms r ON b.building_id = r.building_id
-             JOIN users u ON b.landlord_id = u.user_id
-             WHERE r.room_id = ?`,
-            [bill.room_id]
-        );
-
-        if (!landlord[0] || !landlord[0].bank_account_number) {
-            return res.status(400).json({
-                message: 'Chủ nhà chưa cấu hình thông tin ngân hàng'
-            });
-        }
-
-        const month = new Date(bill.billing_month).toISOString().substring(0, 7);
-        const description = `PHONG${bill.room_number} THANG${month}`;
-
-        const qrUrl = buildVietQRUrl(landlord[0], bill.total_amount, description);
-        if (!qrUrl) {
-            return res.status(400).json({ message: 'Chưa nhận diện được ngân hàng của chủ nhà để tạo mã QR.' });
-        }
-
-        res.json({
-            success: true,
-            qrUrl,
-            bankInfo: {
-                bank: landlord[0].bank_name,
-                accountNumber: landlord[0].bank_account_number,
-                accountName: landlord[0].bank_account_name
-            },
-            amount: bill.total_amount,
-            description
         });
     } catch (error) {
         res.status(500).json({ message: error.message });

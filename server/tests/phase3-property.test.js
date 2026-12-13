@@ -21,6 +21,8 @@ function loadModule(relativePath, dependencies) {
         Date,
         console: { error() {}, log() {}, warn() {} },
         require(name) {
+            // The price rules are plain functions, so the real module is used.
+            if (name === '../utils/contractPrices') return require('../src/utils/contractPrices');
             assert.ok(Object.hasOwn(dependencies, name), `Unmocked dependency ${name} in ${relativePath}`);
             return dependencies[name];
         },

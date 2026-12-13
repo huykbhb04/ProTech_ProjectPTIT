@@ -5,6 +5,8 @@ const Notification = require('../models/notificationModel');
 const { getUserId, getContractForLandlord, getContractForTenant } = require('../middleware/ownershipMiddleware');
 
 const getTemplateConfig = () => require('../config/contractTemplates');
+const { draftDates } = require('../utils/contractDates');
+const { roomPrices, withContractPrices } = require('../utils/contractPrices');
 const getTemplates = () => getTemplateConfig().CONTRACT_TEMPLATES;
 const cloneTemplate = template => getTemplateConfig().cloneTemplate(template);
 
@@ -104,7 +106,7 @@ exports.createLandlordContract = async (req, res) => {
         }
         const validationError = validateDraftPayload({ monthly_price, deposit_amount, contract_content: content, ...billing, allowMissingDates: true });
         if (validationError) return res.status(400).json({ message: validationError });
-        const contractId = await Contract.createDraft({ bookingId: null, tenantId: null, roomId, buildingId, start_date: null, end_date: null, monthly_price, deposit_amount, contract_content: content, template_key: templateKey, ...billing });
+        const contractId = await Contract.createDraft({ bookingId: null, tenantId: null, roomId, buildingId, start_date: null, end_date: null, monthly_price, deposit_amount, contract_content: content, template_key: templateKey, ...billing, service_commitments: roomPrices(room) });
         res.status(201).json({ success: true, contractId, message: 'Đã tạo bản dự thảo hợp đồng.' });
     } catch (error) {
         res.status(500).json({ message: error.message });
@@ -182,11 +184,11 @@ exports.createContractFromBooking = async (req, res) => {
         const remainingDeposit = Math.max(0, totalSecurityDeposit - paidViewingDeposit);
 
         const contractData = {
-            start_date: new Date().toISOString().split('T')[0],
-            end_date: new Date(new Date().setFullYear(new Date().getFullYear() + 1)).toISOString().split('T')[0],
+            ...draftDates(),
             deposit_amount: remainingDeposit,
             monthly_price: room.rent_price || room.base_price,
             template_key: 'room-rental-vn',
+            service_commitments: roomPrices(room),
             contract_content: cloneTemplate(getTemplates()[0])
         };
 
@@ -529,7 +531,7 @@ exports.getUtilityConfigs = async (req, res) => {
         }
 
         const configs = await Contract.getUtilityConfigs(contract.landlord_id);
-        res.json(configs);
+        res.json(withContractPrices(configs, contract.service_commitments));
     } catch (error) {
         res.status(500).json({ message: error.message });
     }

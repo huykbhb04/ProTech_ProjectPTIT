@@ -187,7 +187,7 @@ const LandlordLayout = () => {
                     </div>
                 )}
 
-                <main className="flex-1 overflow-y-auto pt-16 md:pt-0">
+                <main className="min-w-0 flex-1 pt-16 md:pt-0">
                     <Outlet />
                 </main>
             </div>

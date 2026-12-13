@@ -46,9 +46,9 @@ const EditListing = () => {
           description: listingData?.description || roomDetails?.description || '',
           rent_price: listingData?.rent_price || basePrice,
           deposit_amount: listingData?.deposit_amount || basePrice,
-          electricity_price: listingData?.electricity_price || roomDetails?.electricity_price || 0,
-          water_price: listingData?.water_price || roomDetails?.water_price || 0,
-          service_price: listingData?.service_price || roomDetails?.service_price || 0
+          electricity_price: Number(roomDetails?.electricity_price) || listingData?.electricity_price || 0,
+          water_price: Number(roomDetails?.water_price) || listingData?.water_price || 0,
+          service_price: Number(roomDetails?.service_price) || listingData?.service_price || 0
         });
         if (buildingId) {
           dispatch(getBuilding(buildingId));
@@ -212,6 +212,7 @@ const EditListing = () => {
                 </div>
               </div>
 
+              <p className="text-sm text-[#64748b]">Giá điện, nước và phí dịch vụ lấy theo phòng. Muốn đổi, hãy sửa giá ở trang phòng.</p>
               <div className="grid gap-4 md:grid-cols-3">
                 <div>
                   <label className="mb-2 block text-sm font-semibold text-[#1e293b]">Giá điện (đ/kWh)</label>
@@ -220,8 +221,8 @@ const EditListing = () => {
                     required
                     min="1"
                     value={form.electricity_price}
-                    onChange={(e) => setForm(prev => ({ ...prev, electricity_price: e.target.value }))}
-                    className="w-full rounded-2xl border border-[#e2e8f0] px-4 py-3 outline-none focus:border-indigo-500"
+                    readOnly
+                    className="w-full rounded-2xl border border-[#e2e8f0] px-4 py-3 outline-none focus:border-indigo-500 bg-slate-50 text-slate-500"
                   />
                 </div>
                 <div>
@@ -231,8 +232,8 @@ const EditListing = () => {
                     required
                     min="1"
                     value={form.water_price}
-                    onChange={(e) => setForm(prev => ({ ...prev, water_price: e.target.value }))}
-                    className="w-full rounded-2xl border border-[#e2e8f0] px-4 py-3 outline-none focus:border-indigo-500"
+                    readOnly
+                    className="w-full rounded-2xl border border-[#e2e8f0] px-4 py-3 outline-none focus:border-indigo-500 bg-slate-50 text-slate-500"
                   />
                 </div>
                 <div>
@@ -240,8 +241,8 @@ const EditListing = () => {
                   <input
                     type="number"
                     value={form.service_price}
-                    onChange={(e) => setForm(prev => ({ ...prev, service_price: e.target.value }))}
-                    className="w-full rounded-2xl border border-[#e2e8f0] px-4 py-3 outline-none focus:border-indigo-500"
+                    readOnly
+                    className="w-full rounded-2xl border border-[#e2e8f0] px-4 py-3 outline-none focus:border-indigo-500 bg-slate-50 text-slate-500"
                   />
                 </div>
               </div>

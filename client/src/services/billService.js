@@ -13,18 +13,6 @@ const billService = {
         return response.data;
     },
 
-    tenantPayBill: async (id, paymentData) => {
-        const response = await api.put(`/bills/${id}/payment-proof`, paymentData, {
-            headers: { 'Content-Type': 'multipart/form-data' }
-        });
-        return response.data;
-    },
-
-    getVietQR: async (id) => {
-        const response = await api.get(`/bills/${id}/vietqr`);
-        return response.data;
-    },
-
     getTenantSummary: async () => {
         const response = await api.get('/bills/tenant/summary');
         return response.data;
@@ -35,18 +23,9 @@ const billService = {
         return response.data;
     },
 
-    // Without ids the QR covers every unpaid bill.
-    getPayAllQR: async (billIds) => {
-        const response = await api.get('/bills/tenant/pay-all/qr', {
-            params: billIds?.length ? { bill_ids: billIds.join(',') } : {}
-        });
-        return response.data;
-    },
-
-    payAllTenantBills: async (formData) => {
-        const response = await api.put('/bills/tenant/pay-all', formData, {
-            headers: { 'Content-Type': 'multipart/form-data' }
-        });
+    // Sends the bills to the landlord to approve once the cash is handed over.
+    payBillsWithCash: async (billIds) => {
+        const response = await api.put('/bills/tenant/pay-cash', { bill_ids: billIds });
         return response.data;
     },
 

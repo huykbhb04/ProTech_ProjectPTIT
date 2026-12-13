@@ -30,7 +30,10 @@ const LandlordBillDetail = () => {
     };
 
     const handleApprovePayment = async () => {
-        if (!window.confirm('Xác nhận thông tin chuyển khoản chính xác?')) return;
+        const question = bill.payment_method === 'cash'
+            ? 'Bạn đã nhận đủ tiền mặt?'
+            : 'Xác nhận thông tin chuyển khoản chính xác?';
+        if (!window.confirm(question)) return;
         setProcessing(true);
         try {
             await api.put(`/bills/${id}/approve-payment`);
@@ -40,6 +43,22 @@ const LandlordBillDetail = () => {
             console.error('Error approving payment:', error);
             alert(error.response?.data?.message || 'Có lỗi xảy ra');
         } finally {
+            setProcessing(false);
+        }
+    };
+
+    const handleRejectCash = async () => {
+        if (!window.confirm('Trả hóa đơn về "chưa thanh toán"? Người thuê sẽ được thông báo.')) return;
+        setProcessing(true);
+        try {
+            await api.put(`/bills/${id}/reject-cash`);
+            alert('Đã trả hóa đơn về chưa thanh toán.');
+        } catch (error) {
+            console.error('Error rejecting cash payment:', error);
+            alert(error.response?.data?.message || 'Có lỗi xảy ra');
+        } finally {
+            // Reload either way: a failure usually means the status already changed.
+            await fetchBillDetail();
             setProcessing(false);
         }
     };
@@ -171,6 +190,12 @@ const LandlordBillDetail = () => {
                                     </div>
                                 </div>
                             </div>
+                        ) : bill.payment_method === 'cash' && ['pending_approval', 'paid'].includes(bill.status) ? (
+                            <p className="rounded-xl bg-amber-50 p-4 text-sm font-medium text-amber-800">
+                                {bill.status === 'paid'
+                                    ? 'Đã thu bằng tiền mặt.'
+                                    : `${bill.tenant_name} chọn trả tiền mặt. Bấm "Xác nhận đã nhận tiền" sau khi bạn đã nhận đủ.`}
+                            </p>
                         ) : (
                             <div className="flex flex-col items-center justify-center py-8 text-gray-500 bg-gray-50 rounded-xl border-2 border-dashed border-gray-200">
                                 <CircleAlert className="w-8 h-8 mb-2" />
@@ -238,6 +263,16 @@ const LandlordBillDetail = () => {
                                             <CircleCheck size={18} /> Xác nhận đã nhận tiền
                                         </>
                                     )}
+                                </button>
+                            )}
+
+                            {bill.status === 'pending_approval' && bill.payment_method === 'cash' && (
+                                <button
+                                    onClick={handleRejectCash}
+                                    disabled={processing}
+                                    className="w-full py-3 border border-red-600 text-red-600 hover:bg-red-50 font-bold rounded-xl transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                                >
+                                    <CircleX size={18} /> Chưa nhận được tiền
                                 </button>
                             )}
                         </div>

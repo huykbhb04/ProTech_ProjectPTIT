@@ -2,6 +2,7 @@ const Property = require('../models/propertyModel');
 const Maintenance = require('../models/maintenanceModel');
 const Notification = require('../models/notificationModel');
 const db = require('../config/database');
+const { withContractPrices } = require('../utils/contractPrices');
 
 exports.getMyRoom = async (req, res) => {
     try {
@@ -30,6 +31,7 @@ exports.getMyRoom = async (req, res) => {
 
         res.json({
             ...details,
+            utility_configs: withContractPrices(details.utility_configs || [], contract.service_commitments),
             openMaintenanceCount,
             hasContract: true
         });

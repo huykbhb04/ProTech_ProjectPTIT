@@ -10,6 +10,8 @@ const utilityPriceSql = (type) => `(
     ORDER BY uc.from_index ASC LIMIT 1
 )`;
 
+const { applyContractPrices, keepPrices } = require('../utils/contractPrices');
+
 class Contract {
     static async createFromBooking(booking, contractData) {
         return this.createDraft({
@@ -25,19 +27,20 @@ class Contract {
         const {
             bookingId = null, tenantId, roomId, buildingId, start_date, end_date,
             deposit_amount, monthly_price, contract_content, template_key = null,
-            payment_day = 5, management_fee = 0, internet_fee = 0
+            payment_day = 5, management_fee = 0, internet_fee = 0, service_commitments = null
         } = data;
         const query = `
             INSERT INTO contracts
                 (booking_id, tenant_id, room_id, building_id, start_date, end_date,
                  deposit_amount, monthly_price, contract_content, template_key,
-                 payment_day, management_fee, internet_fee, status)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft')
+                 payment_day, management_fee, internet_fee, service_commitments, status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft')
         `;
         const [result] = await db.execute(query, [
             bookingId, tenantId, roomId, buildingId, start_date, end_date,
             deposit_amount, monthly_price, JSON.stringify(contract_content), template_key,
-            payment_day, management_fee, internet_fee
+            payment_day, management_fee, internet_fee,
+            service_commitments && JSON.stringify(service_commitments)
         ]);
         return result.insertId;
     }
@@ -178,7 +181,7 @@ class Contract {
             WHERE c.contract_id = ?
         `;
         const [rows] = await db.execute(query, [contractId]);
-        return rows[0];
+        return applyContractPrices(rows[0]);
     }
 
     // The contract the tenant is living under right now: the active one, or
@@ -202,7 +205,7 @@ class Contract {
         const [rows] = await db.execute(`
             SELECT c.contract_id, c.booking_id, c.tenant_id, c.room_id, c.building_id,
                    c.start_date, c.end_date, c.deposit_amount, c.monthly_price,
-                   c.payment_day, c.management_fee, c.internet_fee,
+                   c.payment_day, c.management_fee, c.internet_fee, c.service_commitments,
                    c.tenant_full_name, c.tenant_signed_at, c.landlord_signed_at,
                    ${CONTRACT_CODE_SQL} AS contract_code,
                    ${utilityPriceSql('electricity')} AS electricity_price,
@@ -224,7 +227,7 @@ class Contract {
               AND c.status <> 'cancelled'
             ORDER BY c.contract_id DESC
         `, [tenantId]);
-        return rows;
+        return rows.map(applyContractPrices);
     }
 
     static async getByBookingId(bookingId) {
@@ -334,6 +337,8 @@ class Contract {
             additional_services
         } = handoverData;
 
+        const [[current]] = await db.execute('SELECT service_commitments FROM contracts WHERE contract_id = ?', [contractId]);
+
         const query = `
             UPDATE contracts 
             SET handover_electricity_index = ?,
@@ -347,7 +352,7 @@ class Contract {
         const [result] = await db.execute(query, [
             electricity_index,
             water_index,
-            JSON.stringify(service_commitments),
+            JSON.stringify(keepPrices(current?.service_commitments, service_commitments)),
             JSON.stringify(additional_services),
             contractId
         ]);
