@@ -20,6 +20,7 @@ import { toast } from 'react-hot-toast';
 import billService from '../../services/billService';
 import { Spinner } from '../../components/ui';
 import PayBillsModal from '../../components/tenant/PayBillsModal';
+import CallLandlordButton from '../../components/tenant/CallLandlordButton';
 import { money, dateVN } from '../../utils/billFormat';
 
 const FONT = { fontFamily: "'Be Vietnam Pro', sans-serif" };
@@ -37,6 +38,8 @@ const METHOD_LABEL = {
     qr: 'VietQR',
     transfer: 'Chuyển khoản',
     cash: 'Tiền mặt',
+    vnpay: 'VNPAY',
+    momo: 'MoMo',
 };
 
 const PAGE_LIMIT = 5;
@@ -59,18 +62,17 @@ const TenantBills = () => {
     const [loadingSummary, setLoadingSummary] = useState(true);
 
     const [history, setHistory] = useState({ items: [], pagination: { page: 1, limit: PAGE_LIMIT, total: 0, totalPages: 1 } });
-    const [loadingHistory, setLoadingHistory] = useState(true);
+    // Which page/filter the rows on screen belong to; anything else is still loading.
+    const [loadedKey, setLoadedKey] = useState('');
 
     const [yearFilter, setYearFilter] = useState('all');
     const [statusFilter, setStatusFilter] = useState('all');
     const [page, setPage] = useState(1);
 
-    const [payModalOpen, setPayModalOpen] = useState(false);
-    const [qrData, setQrData] = useState(null);
-    const [loadingQr, setLoadingQr] = useState(false);
+    // What the payment popup is paying; null while it is closed.
+    const [payTarget, setPayTarget] = useState(null);
 
     const loadSummary = useCallback(() => {
-        setLoadingSummary(true);
         billService.getTenantSummary()
             .then((data) => setSummary(data))
             .catch(() => toast.error('Không tải được tổng quan thanh toán.'))
@@ -78,7 +80,6 @@ const TenantBills = () => {
     }, []);
 
     const loadHistory = useCallback((targetPage, targetYear, targetStatus) => {
-        setLoadingHistory(true);
         billService.getTenantHistory({
             page: targetPage,
             limit: PAGE_LIMIT,
@@ -87,7 +88,7 @@ const TenantBills = () => {
         })
             .then((data) => setHistory(data))
             .catch(() => toast.error('Không tải được lịch sử thanh toán.'))
-            .finally(() => setLoadingHistory(false));
+            .finally(() => setLoadedKey(`${targetPage}|${targetYear}|${targetStatus}`));
     }, []);
 
     useEffect(() => {
@@ -98,26 +99,19 @@ const TenantBills = () => {
         loadHistory(page, yearFilter, statusFilter);
     }, [page, yearFilter, statusFilter, loadHistory]);
 
-    const openPayAll = async () => {
-        setPayModalOpen(true);
-        setLoadingQr(true);
-        setQrData(null);
-        try {
-            const data = await billService.getPayAllQR();
-            setQrData(data);
-        } catch (err) {
-            toast.error(err.response?.data?.message || 'Không tải được thông tin thanh toán.');
-            setPayModalOpen(false);
-        } finally {
-            setLoadingQr(false);
-        }
-    };
+    const loadingHistory = loadedKey !== `${page}|${yearFilter}|${statusFilter}`;
 
-    const handlePaySubmitted = () => {
-        setPayModalOpen(false);
+    const openPayAll = () => setPayTarget({
+        billIds: summary.payableBillIds,
+        total: summary.payableTotal,
+        landlords: summary.payableLandlords,
+    });
+
+    const reloadAfterPayment = () => {
         loadSummary();
-        loadHistory(1, yearFilter, statusFilter);
-        setPage(1);
+        // Changing the page reloads the history through the effect above.
+        if (page === 1) loadHistory(1, yearFilter, statusFilter);
+        else setPage(1);
     };
 
     const currentBill = summary?.currentBill || null;
@@ -285,9 +279,14 @@ const TenantBills = () => {
                                             Thanh toán tất cả ({money(summary.payableTotal)})
                                         </button>
                                     ) : (
-                                        <span className="px-4 py-2.5 rounded-lg bg-blue-50 text-blue-700 text-sm font-semibold">
-                                            Đang chờ chủ nhà xác nhận thanh toán
-                                        </span>
+                                        <div className="flex flex-wrap items-center gap-3">
+                                            <span className="px-4 py-2.5 rounded-lg bg-blue-50 text-blue-700 text-sm font-semibold">
+                                                Đang chờ chủ trọ duyệt
+                                            </span>
+                                            {currentBill.payment_method === 'cash' && (
+                                                <CallLandlordButton name={currentBill.landlord_name} phone={currentBill.landlord_phone} />
+                                            )}
+                                        </div>
                                     )}
                                 </div>
                             </section>
@@ -446,12 +445,11 @@ const TenantBills = () => {
                 </section>
             </div>
 
-            {payModalOpen && (
+            {payTarget && (
                 <PayBillsModal
-                    qrData={qrData}
-                    loadingQr={loadingQr}
-                    onClose={() => setPayModalOpen(false)}
-                    onSubmitted={handlePaySubmitted}
+                    {...payTarget}
+                    onClose={() => setPayTarget(null)}
+                    onCashSent={reloadAfterPayment}
                 />
             )}
         </div>

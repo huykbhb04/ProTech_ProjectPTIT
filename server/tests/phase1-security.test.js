@@ -223,9 +223,13 @@ for (const user of [{ user_id: 17, role: 'tenant' }, { userId: 17, role: 'tenant
     });
 }
 
-function billFixture({ rows = [], contractRow = null } = {}) {
+function billFixture({ rows = [], contractRow = null, payable = [] } = {}) {
     const db = { execute: spy(async () => [rows]) };
-    const bill = modelMock({ getById: async () => ({ bill_id: 9, room_id: 31, tenant_id: 18, status: 'confirmed' }) });
+    const bill = modelMock({
+        getById: async () => ({ bill_id: 9, room_id: 31, tenant_id: 18, status: 'confirmed' }),
+        getPayableBillsForTenant: async () => payable,
+    });
+    const notification = modelMock();
     const contract = modelMock({ getById: async () => contractRow });
     const axios = { get: spy(), post: spy() };
     const cloudinary = { uploader: { upload: spy() } };
@@ -234,6 +238,7 @@ function billFixture({ rows = [], contractRow = null } = {}) {
     const controller = loadModule('controllers/billController.js', {
         '../models/billModel': bill.value,
         '../models/contractModel': contract.value,
+        '../models/notificationModel': notification.value,
         '../config/cloudinary': cloudinary,
         '../config/database': db,
         '../middleware/ownershipMiddleware': ownershipWith(db),
@@ -241,10 +246,10 @@ function billFixture({ rows = [], contractRow = null } = {}) {
         'form-data': formData,
         fs: fsMock,
     });
-    return { controller, db, bill, contract, axios, cloudinary, formData, fsMock };
+    return { controller, db, bill, contract, notification, axios, cloudinary, formData, fsMock };
 }
 
-for (const method of ['getBillDetail', 'generateVietQR']) {
+for (const method of ['getBillDetail']) {
     for (const role of ['landlord', 'tenant']) {
         test(`bill ${method} denies a different ${role} and does not disclose bill or bank data`, async () => {
             const fixture = billFixture();
@@ -266,10 +271,8 @@ for (const method of ['getBillDetail', 'generateVietQR']) {
 }
 
 for (const [method, role] of [
-    ['uploadMeterReading', 'tenant'],
-    ['submitPaymentProof', 'tenant'],
-    ['confirmBill', 'landlord'],
     ['approvePayment', 'landlord'],
+    ['rejectCashPayment', 'landlord'],
     ['landlordMarkAsPaid', 'landlord'],
 ]) {
     test(`bill ${method} denies a different ${role} before any write or external service`, async () => {
@@ -293,21 +296,38 @@ for (const [method, role] of [
     });
 }
 
-for (const [name, rows, contractRow] of [
-    ['foreign room', [], { room_id: 31, landlord_id: 17, status: 'active' }],
-    ['contract attached to another room', [{ room_id: 31, landlord_id: 17 }], { room_id: 32, landlord_id: 17, status: 'active' }],
-    ['contract belonging to another landlord', [{ room_id: 31, landlord_id: 17 }], { room_id: 31, landlord_id: 18, status: 'active' }],
+for (const [name, contractRow, status] of [
+    ['a missing contract', null, 403],
+    ['a contract belonging to another landlord', { room_id: 31, landlord_id: 18, status: 'active', tenant_name: 'A' }, 403],
+    ['a contract that is not active', { room_id: 31, landlord_id: 17, status: 'draft', tenant_name: 'A' }, 400],
+    ['a contract whose tenant account is gone', { room_id: 31, landlord_id: 17, status: 'active', tenant_name: null }, 400],
 ]) {
     test(`bill create rejects ${name} without creating a bill`, async () => {
-        const fixture = billFixture({ rows, contractRow });
+        const fixture = billFixture({ contractRow });
         const res = response();
-        await fixture.controller.createBill({ user: { user_id: 17 }, body: { room_id: 31, contract_id: 41 } }, res);
-        assert.equal(res.statusCode, 403);
+        await fixture.controller.createBill({ user: { user_id: 17 }, body: { contract_id: 41, billing_month: '2027-01' } }, res);
+        assert.equal(res.statusCode, status);
         assert.deepEqual(fixture.bill.calls, []);
-        assertScopedLookup(fixture.db, 31, 17, /r\.room_id = \? AND b\.landlord_id = \?/);
-        assert.deepEqual(fixture.contract.calls, rows.length ? [{ method: 'getById', args: [41] }] : []);
+        assert.deepEqual(fixture.notification.calls, []);
     });
 }
+
+test('cash payment without chosen bills does not fall back to every unpaid bill', async () => {
+    const fixture = billFixture({ payable: [{ bill_id: 9, landlord_id: 17 }] });
+    const res = response();
+    await fixture.controller.payWithCash({ user: { user_id: 18 }, body: { bill_ids: [] } }, res);
+    assert.equal(res.statusCode, 400);
+    assert.deepEqual(fixture.bill.calls, []);
+});
+
+test('cash payment for a bill the tenant cannot pay changes nothing', async () => {
+    const fixture = billFixture();
+    const res = response();
+    await fixture.controller.payWithCash({ user: { user_id: 18 }, body: { bill_ids: [9] } }, res);
+    assert.equal(res.statusCode, 400);
+    assert.deepEqual(plain(fixture.bill.calls), [{ method: 'getPayableBillsForTenant', args: [18, [9]] }]);
+    assert.deepEqual(fixture.notification.calls, []);
+});
 
 const webhookSecret = 'test-only-wallet-signature-secret';
 const webhookPayload = { transactions: [{ id: 'bank-9', amount: 50000, description: 'TOPUP-17-TEST' }] };

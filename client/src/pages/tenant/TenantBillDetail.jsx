@@ -3,9 +3,9 @@ import { useNavigate, useParams } from 'react-router-dom';
 import {
     ArrowLeft, Building2, CircleAlert, CircleCheck, Clock, Droplets, Loader2, Phone, Sparkles, Wallet, Zap
 } from 'lucide-react';
-import { toast } from 'react-hot-toast';
 import billService from '../../services/billService';
 import PayBillsModal from '../../components/tenant/PayBillsModal';
+import CallLandlordButton from '../../components/tenant/CallLandlordButton';
 import { money, dateVN } from '../../utils/billFormat';
 
 const FONT = { fontFamily: "'Be Vietnam Pro', sans-serif" };
@@ -33,7 +33,7 @@ const TenantBillDetail = () => {
     const [bill, setBill] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
-    const [payment, setPayment] = useState({ open: false, loading: false, data: null });
+    const [paying, setPaying] = useState(false);
 
     const fetchBill = useCallback(() => billService.getBillDetail(id)
         .then((data) => {
@@ -44,19 +44,6 @@ const TenantBillDetail = () => {
         .finally(() => setLoading(false)), [id]);
 
     useEffect(() => { fetchBill(); }, [fetchBill]);
-
-    const openPayment = async () => {
-        setPayment({ open: true, loading: true, data: null });
-        try {
-            const data = await billService.getPayAllQR([bill.bill_id]);
-            setPayment({ open: true, loading: false, data });
-        } catch (err) {
-            toast.error(err.response?.data?.message || 'Không tải được thông tin thanh toán.');
-            setPayment({ open: false, loading: false, data: null });
-        }
-    };
-
-    const closePayment = () => setPayment({ open: false, loading: false, data: null });
 
     if (loading) {
         return (
@@ -150,16 +137,21 @@ const TenantBillDetail = () => {
                         </div>
                         {payable && (
                             <button
-                                onClick={openPayment}
+                                onClick={() => setPaying(true)}
                                 className="flex items-center gap-2 px-6 py-3 rounded-lg bg-[#2563eb] hover:bg-[#004ac6] text-white text-sm font-semibold"
                             >
                                 <Wallet size={18} /> Thanh toán
                             </button>
                         )}
                         {bill.status === 'pending_approval' && (
-                            <span className="px-4 py-2.5 rounded-lg bg-blue-50 text-blue-700 text-sm font-semibold">
-                                Đang chờ chủ nhà xác nhận thanh toán
-                            </span>
+                            <div className="flex flex-wrap items-center gap-3">
+                                <span className="px-4 py-2.5 rounded-lg bg-blue-50 text-blue-700 text-sm font-semibold">
+                                    Đang chờ chủ trọ duyệt
+                                </span>
+                                {bill.payment_method === 'cash' && (
+                                    <CallLandlordButton name={bill.landlord_name} phone={bill.landlord_phone} />
+                                )}
+                            </div>
                         )}
                         {bill.status === 'paid' && (
                             <span className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-50 text-emerald-700 text-sm font-semibold">
@@ -180,15 +172,13 @@ const TenantBillDetail = () => {
                 )}
             </div>
 
-            {payment.open && (
+            {paying && (
                 <PayBillsModal
-                    qrData={payment.data}
-                    loadingQr={payment.loading}
-                    onClose={closePayment}
-                    onSubmitted={() => {
-                        closePayment();
-                        fetchBill();
-                    }}
+                    billIds={[bill.bill_id]}
+                    total={Number(bill.total_amount)}
+                    landlords={[{ name: bill.landlord_name, phone: bill.landlord_phone }]}
+                    onClose={() => setPaying(false)}
+                    onCashSent={fetchBill}
                 />
             )}
         </div>
