@@ -3,9 +3,10 @@ const http = require('http');
 const { Server } = require('socket.io');
 const cors = require('cors');
 const dotenv = require('dotenv');
+dotenv.config();
 const authRoutes = require('./routes/authRoutes');
 
-dotenv.config();
+
 
 const app = express();
 const PORT = process.env.PORT || 3000;
