@@ -1,4 +1,5 @@
 import { io } from 'socket.io-client';
+import api from './api';
 
 let socket;
 let currentToken;
@@ -13,7 +14,9 @@ const getSocketUrl = () => {
     if (['localhost', '127.0.0.1'].includes(window.location.hostname)) {
         return `http://${window.location.hostname}:3000`;
     }
-    return window.location.origin;
+    // In production the page is served by a static host, so the socket goes to
+    // the same backend as the API calls.
+    return api.defaults.baseURL.replace(/\/api$/, '');
 };
 
 const chatSocket = {
