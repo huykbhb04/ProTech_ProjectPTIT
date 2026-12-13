@@ -12,6 +12,7 @@ import { toast } from 'react-hot-toast';
 import axios from 'axios';
 import contractService from '../../services/contractService';
 import { getRoleBasePath } from '../../utils/rolePaths';
+import { contractTerms } from '../../utils/contractText';
 
 /* ─── constants ─────────────────────────────────────── */
 const DURATION_OPTIONS = [
@@ -34,15 +35,6 @@ const addMonths = (dateStr, m) => {
     d.setMonth(d.getMonth() + m);
     return d.toISOString().split('T')[0];
 };
-const parseTerms = (content) => {
-    if (!content) return [];
-    try {
-        const parsed = typeof content === 'string' ? JSON.parse(content) : content;
-        if (Array.isArray(parsed?.sections)) return parsed.sections.map(section => `${section.heading}\n${section.body}`);
-    return Array.isArray(parsed?.terms) ? parsed.terms : [];
-    } catch { return []; }
-};
-
 /* ─── sub-components ─────────────────────────────────── */
 const StepBadge = ({ n, done }) => (
     <div className={`w-9 h-9 rounded-xl flex items-center justify-center font-black text-sm flex-shrink-0 transition-colors ${
@@ -125,7 +117,8 @@ const ContractSigning = () => {
 
     /* computed */
     const endDate = startDate ? addMonths(startDate, duration) : '';
-    const terms   = parseTerms(contract?.contract_content);
+    // en-CA prints the local date as yyyy-mm-dd.
+    const terms   = contractTerms(contract, { info, startDate, endDate, today: new Date().toLocaleDateString('en-CA') });
 
     /* ── fetch contract ── */
     useEffect(() => {
@@ -378,7 +371,7 @@ const ContractSigning = () => {
                                             {terms.map((t, i) => (
                                                 <li key={i} className="flex gap-3 p-4 bg-gray-50/60 rounded-2xl">
                                                     <span className="w-6 h-6 bg-indigo-100 text-indigo-600 rounded-lg flex items-center justify-center text-[11px] font-black flex-shrink-0">{i + 1}</span>
-                                                    <span className="text-sm text-gray-700 font-medium leading-relaxed">{t}</span>
+                                                    <span className="text-sm text-gray-700 font-medium leading-relaxed whitespace-pre-line">{t}</span>
                                                 </li>
                                             ))}
                                         </ol>
