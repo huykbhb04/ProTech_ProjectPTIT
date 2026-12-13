@@ -81,7 +81,7 @@ module.exports.io = io;
 if (require.main === module) {
     const CronJobs = require('./services/cronJobs');
     CronJobs.init();
-    httpServer.listen(PORT, () => {
+    httpServer.listen(PORT, '0.0.0.0', () => {
         console.log(`Server is running on port ${PORT}`);
     });
 }
