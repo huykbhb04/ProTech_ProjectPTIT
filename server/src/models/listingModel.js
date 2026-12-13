@@ -86,6 +86,9 @@ class Listing {
 
     static async getByLandlordPaginated(landlordId, { page = 1, limit = 10, status = '', search = '' } = {}) {
         const offset = (page - 1) * limit;
+        // MySQL 8 rejects a number bound to LIMIT/OFFSET, so checked integers go into the SQL.
+        const safeLimit = Math.max(parseInt(limit, 10) || 10, 1);
+        const safeOffset = Math.max(parseInt(offset, 10) || 0, 0);
         const conditions = ['b.landlord_id = ?'];
         const params = [landlordId];
 
@@ -121,8 +124,8 @@ class Listing {
             LEFT JOIN categories c ON rl.category_id = c.category_id
             ${whereStr}
             ORDER BY rl.created_at DESC
-            LIMIT ? OFFSET ?
-        `, [...params, limit, offset]);
+            LIMIT ${safeLimit} OFFSET ${safeOffset}
+        `, params);
 
         return {
             listings: rows,

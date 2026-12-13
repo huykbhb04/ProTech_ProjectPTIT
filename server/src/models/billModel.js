@@ -96,6 +96,8 @@ class Bill {
     }
 
     static async getBillsByRoom(roomId, limit = 12) {
+        // MySQL 8 rejects a number bound to LIMIT/OFFSET, so checked integers go into the SQL.
+        const safeLimit = Math.max(parseInt(limit, 10) || 12, 1);
         const query = `
             SELECT b.*, c.tenant_id, u.full_name as tenant_name
             FROM bills b
@@ -103,9 +105,9 @@ class Bill {
             JOIN users u ON c.tenant_id = u.user_id
             WHERE b.room_id = ?
             ORDER BY b.billing_month DESC
-            LIMIT ?
+            LIMIT ${safeLimit}
         `;
-        const [rows] = await db.execute(query, [roomId, limit]);
+        const [rows] = await db.execute(query, [roomId]);
         return rows.map(r => this.formatBillRow(r));
     }
 

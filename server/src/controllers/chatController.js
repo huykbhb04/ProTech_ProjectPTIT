@@ -136,6 +136,7 @@ exports.listMessages = async (req, res) => {
         }
         return res.json(await Chat.listMessages(conversationId, userId, before, limit));
     } catch (error) {
+        console.error('[chat] listMessages failed:', error);
         return res.status(error.statusCode || 500).json({ message: error.message });
     }
 };
