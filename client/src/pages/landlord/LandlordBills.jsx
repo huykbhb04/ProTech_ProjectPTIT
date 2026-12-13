@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import api from '../../services/api';
 import notificationService from '../../services/notificationService';
+import CreateInvoiceModal from '../../components/landlord/CreateInvoiceModal';
 
 const TopAppBar = ({ unreadCount }) => (
     <header
@@ -111,7 +112,6 @@ const Pagination = ({ currentPage, totalPages, onPageChange, total }) => {
 const StatusBadge = ({ status }) => {
     const statusMap = {
         paid: { label: 'Đã thu', bg: '#eef2ff', color: '#4f46e5' },
-        pending: { label: 'Chờ duyệt', bg: '#fef3c7', color: '#d97706' },
         confirmed: { label: 'Chưa thu', bg: '#e2e8f0', color: '#737686' },
         pending_approval: { label: 'Chờ duyệt', bg: '#fef3c7', color: '#d97706' },
         overdue: { label: 'Quá hạn', bg: '#fee2e2', color: '#dc2626' }
@@ -145,9 +145,6 @@ const LandlordBills = () => {
     const [searchTerm, setSearchTerm] = useState('');
     const [currentPage, setCurrentPage] = useState(1);
     const [showCreateModal, setShowCreateModal] = useState(false);
-    const [activeContracts, setActiveContracts] = useState([]);
-    const [createForm, setCreateForm] = useState({ contract_id: '', electricity_old: 0, water_old: 0, room_rent: '', billing_month: '', due_date: '' });
-    const [creating, setCreating] = useState(false);
     const [unreadCount, setUnreadCount] = useState(0);
 
     useEffect(() => {
@@ -169,57 +166,7 @@ const LandlordBills = () => {
 
     useEffect(() => { fetchBills(); }, []);
 
-    const defaultBillingMonth = () => new Date().toISOString().substring(0, 7) + '-01';
-    const defaultDueDate = () => {
-        const now = new Date();
-        return new Date(now.getFullYear(), now.getMonth(), 10).toISOString().substring(0, 10);
-    };
-
-    const openCreateModal = () => {
-        api.get('/contracts/landlord/list')
-            .then(r => setActiveContracts((r.data || []).filter(c => c.status === 'active')))
-            .catch(console.error);
-        setCreateForm({ contract_id: '', electricity_old: 0, water_old: 0, room_rent: '', billing_month: defaultBillingMonth(), due_date: defaultDueDate() });
-        setShowCreateModal(true);
-    };
-
-    const handleSelectContract = (contractId) => {
-        const contract = activeContracts.find(c => String(c.contract_id) === String(contractId));
-        setCreateForm(prev => ({
-            ...prev,
-            contract_id: contractId,
-            electricity_old: contract?.handover_electricity_index ?? 0,
-            water_old: contract?.handover_water_index ?? 0,
-            room_rent: contract?.monthly_price ?? '',
-        }));
-    };
-
-    const handleCreateBill = async (e) => {
-        e.preventDefault();
-        const contract = activeContracts.find(c => String(c.contract_id) === String(createForm.contract_id));
-        if (!contract) {
-            alert('Vui lòng chọn một hợp đồng đang hoạt động.');
-            return;
-        }
-        setCreating(true);
-        try {
-            await api.post('/bills/create', {
-                contract_id: contract.contract_id,
-                room_id: contract.room_id,
-                billing_month: createForm.billing_month,
-                electricity_old: Number(createForm.electricity_old || 0),
-                water_old: Number(createForm.water_old || 0),
-                room_rent: Number(createForm.room_rent || 0),
-                due_date: createForm.due_date,
-            });
-            setShowCreateModal(false);
-            await fetchBills();
-        } catch (err) {
-            alert(err.response?.data?.message || 'Không thể tạo hóa đơn.');
-        } finally {
-            setCreating(false);
-        }
-    };
+    const openCreateModal = () => setShowCreateModal(true);
 
     const filtered = bills.filter(b => {
         const matchesFilter = filter === 'all' ? true : b.status === filter;
@@ -263,8 +210,8 @@ const LandlordBills = () => {
 
     const displayStats = {
         revenue: stats.totalRevenue || 0,
-        pending: stats.pending + stats.confirmed || 0,
-        pendingAmount: sumAmount(['pending', 'confirmed']),
+        unpaid: stats.confirmed || 0,
+        unpaidAmount: sumAmount(['confirmed']),
         paid: stats.paid || 0,
         overdue: stats.overdue || 0,
         overdueAmount: sumAmount(['overdue']),
@@ -311,9 +258,9 @@ const LandlordBills = () => {
                 <StatCard
                     icon={<Clock style={{ color: '#d97706', width: 18, height: 18 }} />}
                     iconBg="#fef3c7"
-                    label="Chờ duyệt"
-                    value={`${displayStats.pending} hóa đơn`}
-                    subtitle={`Tổng: ${fmtVND(displayStats.pendingAmount)}`}
+                    label="Chưa thu"
+                    value={`${displayStats.unpaid} hóa đơn`}
+                    subtitle={`Tổng: ${fmtVND(displayStats.unpaidAmount)}`}
                 />
                 <StatCard
                     icon={<CheckCircle style={{ color: '#4f46e5', width: 18, height: 18 }} />}
@@ -456,79 +403,8 @@ const LandlordBills = () => {
                 <Plus style={{ width: 28, height: 28 }} />
             </button>
 
-            {/* Modal Tạo hóa đơn mới */}
             {showCreateModal && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-                    <div className="absolute inset-0 bg-black/50" onClick={() => setShowCreateModal(false)} />
-                    <div className="relative bg-white rounded-[16px] w-full max-w-lg shadow-xl overflow-hidden" style={{ fontFamily: "'Be Vietnam Pro', sans-serif" }}>
-                        <div className="flex items-center justify-between px-6 py-4 border-b" style={{ borderColor: '#e2e8f0', backgroundColor: '#faf8ff' }}>
-                            <h3 className="text-[20px] font-bold text-[#0c1a3a]">Tạo hóa đơn mới</h3>
-                            <button onClick={() => setShowCreateModal(false)} className="p-2 hover:bg-[#f1f4fb] rounded-lg transition-colors">×</button>
-                        </div>
-                        <form onSubmit={handleCreateBill} className="p-6 space-y-4">
-                            <div>
-                                <label className="block text-[14px] font-semibold text-[#0c1a3a] mb-2">Hợp đồng đang hoạt động</label>
-                                <select
-                                    required
-                                    value={createForm.contract_id}
-                                    onChange={e => handleSelectContract(e.target.value)}
-                                    className="w-full px-4 py-3 rounded-lg border text-[14px] focus:outline-none focus:border-[#004ac6]"
-                                    style={{ borderColor: '#e2e8f0' }}
-                                >
-                                    <option value="">-- Chọn hợp đồng --</option>
-                                    {activeContracts.map(c => (
-                                        <option key={c.contract_id} value={c.contract_id}>
-                                            Phòng {c.room_number} · {c.tenant_name} · {Number(c.monthly_price).toLocaleString('vi-VN')}đ/tháng
-                                        </option>
-                                    ))}
-                                </select>
-                                {activeContracts.length === 0 && (
-                                    <p className="mt-1 text-xs text-[#737686]">Không có hợp đồng nào đang hoạt động.</p>
-                                )}
-                            </div>
-                            <div className="grid grid-cols-2 gap-4">
-                                <div>
-                                    <label className="block text-[14px] font-semibold text-[#0c1a3a] mb-2">Kỳ hóa đơn</label>
-                                    <input type="month" required value={createForm.billing_month?.substring(0, 7)}
-                                        onChange={e => setCreateForm({ ...createForm, billing_month: e.target.value + '-01' })}
-                                        className="w-full px-4 py-3 rounded-lg border text-[14px] focus:outline-none focus:border-[#004ac6]" style={{ borderColor: '#e2e8f0' }} />
-                                </div>
-                                <div>
-                                    <label className="block text-[14px] font-semibold text-[#0c1a3a] mb-2">Hạn thanh toán</label>
-                                    <input type="date" required value={createForm.due_date}
-                                        onChange={e => setCreateForm({ ...createForm, due_date: e.target.value })}
-                                        className="w-full px-4 py-3 rounded-lg border text-[14px] focus:outline-none focus:border-[#004ac6]" style={{ borderColor: '#e2e8f0' }} />
-                                </div>
-                            </div>
-                            <div className="grid grid-cols-2 gap-4">
-                                <div>
-                                    <label className="block text-[14px] font-semibold text-[#0c1a3a] mb-2">Số điện cũ (kWh)</label>
-                                    <input type="number" min="0" value={createForm.electricity_old}
-                                        onChange={e => setCreateForm({ ...createForm, electricity_old: e.target.value })}
-                                        className="w-full px-4 py-3 rounded-lg border text-[14px] focus:outline-none focus:border-[#004ac6]" style={{ borderColor: '#e2e8f0' }} />
-                                </div>
-                                <div>
-                                    <label className="block text-[14px] font-semibold text-[#0c1a3a] mb-2">Số nước cũ (m³)</label>
-                                    <input type="number" min="0" value={createForm.water_old}
-                                        onChange={e => setCreateForm({ ...createForm, water_old: e.target.value })}
-                                        className="w-full px-4 py-3 rounded-lg border text-[14px] focus:outline-none focus:border-[#004ac6]" style={{ borderColor: '#e2e8f0' }} />
-                                </div>
-                            </div>
-                            <div>
-                                <label className="block text-[14px] font-semibold text-[#0c1a3a] mb-2">Tiền phòng (đ)</label>
-                                <input type="number" min="0" required value={createForm.room_rent}
-                                    onChange={e => setCreateForm({ ...createForm, room_rent: e.target.value })}
-                                    className="w-full px-4 py-3 rounded-lg border text-[14px] focus:outline-none focus:border-[#004ac6]" style={{ borderColor: '#e2e8f0' }} />
-                            </div>
-                            <p className="text-xs text-[#737686]">Người thuê sẽ chụp ảnh chỉ số điện nước mới để hệ thống tự tính tổng tiền.</p>
-                            <button type="submit" disabled={creating || !createForm.contract_id}
-                                className="w-full py-3 rounded-lg text-white font-bold hover:opacity-90 transition disabled:opacity-50"
-                                style={{ backgroundColor: '#2563eb' }}>
-                                {creating ? 'Đang tạo...' : 'Tạo hóa đơn'}
-                            </button>
-                        </form>
-                    </div>
-                </div>
+                <CreateInvoiceModal onClose={() => setShowCreateModal(false)} onCreated={fetchBills} />
             )}
         </div>
     );

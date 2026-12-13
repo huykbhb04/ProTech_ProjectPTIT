@@ -13,21 +13,6 @@ const billService = {
         return response.data;
     },
 
-    tenantConfirmBill: async (id, formData) => {
-        // formData contains electric_reading, water_reading, and proof_image
-        // The server expects type and reading_value per uploadMeterReading, or we need to update it.
-        // Current server PUT /:id/meter-reading handles ONE type at a time.
-        // We will adapt the component to call this twice or update server if needed.
-        // Let's assume we want to update both at once if possible, but the server has single endpoints.
-        // For now, let's keep it simple and fulfill the component's expectations by wrapping the calls.
-
-        // Actually, let's just make the methods the component needs.
-        const response = await api.put(`/bills/${id}/meter-reading`, formData, {
-            headers: { 'Content-Type': 'multipart/form-data' }
-        });
-        return response.data;
-    },
-
     tenantPayBill: async (id, paymentData) => {
         const response = await api.put(`/bills/${id}/payment-proof`, paymentData, {
             headers: { 'Content-Type': 'multipart/form-data' }
@@ -50,8 +35,11 @@ const billService = {
         return response.data;
     },
 
-    getPayAllQR: async () => {
-        const response = await api.get('/bills/tenant/pay-all/qr');
+    // Without ids the QR covers every unpaid bill.
+    getPayAllQR: async (billIds) => {
+        const response = await api.get('/bills/tenant/pay-all/qr', {
+            params: billIds?.length ? { bill_ids: billIds.join(',') } : {}
+        });
         return response.data;
     },
 
@@ -64,6 +52,17 @@ const billService = {
 
     createBillPayment: async ({ method, billIds }) => {
         const response = await api.post('/bill-payments/create', { method, bill_ids: billIds });
+        return response.data;
+    },
+
+    // Landlord specific
+    previewBill: async (invoice) => {
+        const response = await api.post('/bills/preview', invoice);
+        return response.data;
+    },
+
+    createBill: async (invoice) => {
+        const response = await api.post('/bills/create', invoice);
         return response.data;
     },
 
