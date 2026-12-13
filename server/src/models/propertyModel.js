@@ -1,4 +1,5 @@
 const db = require('../config/database');
+const { listingPrices } = require('../utils/contractPrices');
 
 class Property {
     // --- Building Operations ---
@@ -273,6 +274,8 @@ class Property {
         if (electricityPrice !== undefined) { fields.push('electricity_price = ?'); values.push(electricityPrice); }
         if (waterPrice !== undefined) { fields.push('water_price = ?'); values.push(waterPrice); }
         if (servicePrice !== undefined) { fields.push('service_price = ?'); values.push(servicePrice); }
+        const prices = listingPrices({ electricity_price: electricityPrice, water_price: waterPrice, service_price: servicePrice });
+        if (servicePrice === undefined) delete prices.service_price;
         if (description !== undefined) { fields.push('description = ?'); values.push(description); }
         if (amenities !== undefined) { fields.push('amenities = ?'); values.push(JSON.stringify(amenities)); }
         if (images !== undefined) { fields.push('images = ?'); values.push(JSON.stringify(images)); }
@@ -294,6 +297,15 @@ class Property {
         values.push(roomId);
         const query = `UPDATE rooms SET ${fields.join(', ')} WHERE room_id = ?`;
         await db.execute(query, values);
+
+        // The room's listings show the same prices.
+        const columns = Object.entries(prices);
+        if (columns.length) {
+            await db.execute(
+                `UPDATE room_listings SET ${columns.map(([column]) => `${column} = ?`).join(', ')} WHERE room_id = ?`,
+                [...columns.map(([, price]) => price), roomId]
+            );
+        }
     }
 
     static async deleteRoom(roomId) {

@@ -17,6 +17,8 @@ function loadModule(relativePath, dependencies, env = {}) {
         module,
         exports: module.exports,
         require(name) {
+            // The price rules are plain functions, so the real module is used.
+            if (name === '../utils/contractPrices') return require('../src/utils/contractPrices');
             assert.ok(Object.hasOwn(dependencies, name), `Unmocked dependency ${name} in ${relativePath}`);
             return dependencies[name];
         },
@@ -212,6 +214,7 @@ for (const user of [{ user_id: 17, role: 'tenant' }, { userId: 17, role: 'tenant
             '../models/propertyModel': property.value,
             '../models/notificationModel': notification.value,
             '../middleware/ownershipMiddleware': ownershipWith({}),
+            '../utils/contractDates': require('../src/utils/contractDates'),
         });
         const res = response();
         await controller.createContractFromBooking({ user, body: { bookingId: 9 } }, res);

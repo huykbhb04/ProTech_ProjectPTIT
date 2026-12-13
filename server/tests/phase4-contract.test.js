@@ -15,6 +15,8 @@ function loadModule(relativePath, dependencies) {
         module, exports: module.exports, Buffer, Date,
         console: { error() {}, log() {}, warn() {} },
         require(name) {
+            // The price rules are plain functions, so the real module is used.
+            if (name === '../utils/contractPrices') return require('../src/utils/contractPrices');
             assert.ok(Object.hasOwn(dependencies, name), `Unmocked dependency ${name}`);
             return dependencies[name];
         },
@@ -55,6 +57,7 @@ function controllerWith(overrides = {}) {
             getContractForTenant: async () => ({ contract_id: 91, status: 'draft' }),
         },
         '../config/contractTemplates': { CONTRACT_TEMPLATES: [template], cloneTemplate: value => JSON.parse(JSON.stringify(value)) },
+        '../utils/contractDates': require('../src/utils/contractDates'),
         ...overrides,
     });
     return { controller, calls };

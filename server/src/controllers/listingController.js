@@ -1,5 +1,6 @@
 const Listing = require('../models/listingModel');
 const db = require('../config/database');
+const { listingPrices } = require('../utils/contractPrices');
 const { getUserId, getRoomForLandlord, getListingForLandlord } = require('../middleware/ownershipMiddleware');
 
 exports.createListing = async (req, res) => {
@@ -74,7 +75,7 @@ exports.createListing = async (req, res) => {
             }
         }
 
-        const listingId = await Listing.create({ ...req.body, package_id: null, expires_at: null });
+        const listingId = await Listing.create({ ...req.body, ...listingPrices(room), package_id: null, expires_at: null });
         res.status(201).json({ message: 'Listing created successfully', listingId });
     } catch (error) {
         console.error('Error creating listing:', error);
@@ -144,7 +145,7 @@ exports.updateListing = async (req, res) => {
                 return res.status(400).json({ message: 'Phòng không trống hoặc tin chưa có thời hạn hợp lệ. Vui lòng gia hạn trước khi mở tin.' });
             }
         }
-        const updates = { ...req.body };
+        const updates = { ...req.body, ...listingPrices(await getRoomForLandlord(listing.room_id, landlordId)) };
         for (const field of protectedFields) delete updates[field];
         await Listing.update(req.params.id, updates);
         res.json({ message: 'Listing updated successfully' });

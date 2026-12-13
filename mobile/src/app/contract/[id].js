@@ -135,6 +135,7 @@ export default function Contract() {
                         <Row label="Tiền cọc" value={formatMoney(contract.deposit_amount)} />
                         <Row label="Điện" value={formatMoney(contract.electricity_price)} />
                         <Row label="Nước" value={formatMoney(contract.water_price)} />
+                        <Row label="Phí dịch vụ" value={formatMoney(contract.service_price)} />
                         {draft && bookingId ? null : (
                             <Row label="Thời hạn" value={`${formatDate(contract.start_date)} – ${formatDate(contract.end_date)}`} />
                         )}

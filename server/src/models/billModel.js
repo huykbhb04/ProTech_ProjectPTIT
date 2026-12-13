@@ -1,5 +1,7 @@
 const db = require('../config/database');
 
+const { priceOf } = require('../utils/contractPrices');
+
 class Bill {
     // ==================== CRUD Operations ====================
 
@@ -553,6 +555,8 @@ class Bill {
         if (!(typedRent >= 0)) errors.push('Tiền phòng không hợp lệ.');
 
         const serviceFees = this.normalizeServiceFees(contract.additional_services);
+        const serviceFee = priceOf(contract.service_commitments, 'service');
+        if (serviceFee) serviceFees['Phí dịch vụ'] = serviceFee;
         const serviceTotal = Object.values(serviceFees).reduce((sum, fee) => sum + fee, 0);
 
         return {

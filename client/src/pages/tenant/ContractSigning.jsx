@@ -356,6 +356,9 @@ const ContractSigning = () => {
                                     </div>
                                     <InfoRow label="Giá thuê / tháng"    value={`${fmt(contract.monthly_price)}₫`} />
                                     <InfoRow label="Tiền đặt cọc"        value={`${fmt(contract.deposit_amount)}₫`} />
+                                    <InfoRow label="Điện / số"            value={contract.electricity_price ? `${fmt(contract.electricity_price)}₫` : '--'} />
+                                    <InfoRow label="Nước / khối"          value={contract.water_price ? `${fmt(contract.water_price)}₫` : '--'} />
+                                    <InfoRow label="Phí dịch vụ / tháng"  value={contract.service_price ? `${fmt(contract.service_price)}₫` : '--'} />
                                     <InfoRow label="Ngày bắt đầu"        value={fmtDate(contract.start_date)} />
                                     <InfoRow label="Ngày kết thúc (gốc)" value={fmtDate(contract.end_date)} />
                                 </div>
