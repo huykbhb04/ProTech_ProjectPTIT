@@ -36,17 +36,17 @@ const AlertBanner = ({ type = 'warning', message, actionText, onAction }) => {
 
     return (
         <div
-            className="rounded-[10px] p-4 flex items-center justify-between mb-6 border-l-4"
+            className="rounded-[10px] p-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mb-6 border-l-4"
             style={{ backgroundColor: c.bg, borderLeftColor: c.border }}
         >
             <div className="flex items-center gap-3">
-                <TriangleAlert size={20} style={{ color: c.icon }} />
+                <TriangleAlert size={20} className="shrink-0" style={{ color: c.icon }} />
                 <span className="text-sm font-medium" style={{ color: c.text }}>{message}</span>
             </div>
             {actionText && onAction && (
                 <button
                     onClick={onAction}
-                    className="text-[#004ac6] font-bold text-sm hover:underline"
+                    className="self-end sm:self-auto shrink-0 whitespace-nowrap text-[#004ac6] font-bold text-sm hover:underline"
                 >
                     {actionText}
                 </button>
@@ -93,11 +93,11 @@ const RevenueBox = ({ amount, progress, goalLabel }) => (
     >
         <div className="relative z-10">
             <p className="text-sm font-semibold text-[#434655] mb-1">Tổng thu tháng này</p>
-            <h2 className="text-[36px] font-bold text-[#004ac6] leading-tight">
+            <h2 className="text-[28px] sm:text-[36px] font-bold text-[#004ac6] leading-tight break-words">
                 {amount}
             </h2>
             <div className="mt-4 flex items-center gap-3">
-                <div className="h-2 w-48 rounded-full overflow-hidden" style={{ backgroundColor: '#f1f4fb' }}>
+                <div className="h-2 flex-1 max-w-48 rounded-full overflow-hidden" style={{ backgroundColor: '#f1f4fb' }}>
                     <div
                         className="h-full rounded-full"
                         style={{ width: `${progress}%`, backgroundColor: '#004ac6' }}
@@ -117,21 +117,21 @@ const RevenueBox = ({ amount, progress, goalLabel }) => (
 /* ── Activity Item ── */
 const ActivityItem = ({ icon, title, subtitle, time, onClick }) => (
     <div
-        className="px-6 py-4 flex items-center gap-4 cursor-pointer hover:bg-[#faf8ff] transition-colors border-b"
+        className="px-4 md:px-6 py-4 flex items-center gap-3 md:gap-4 cursor-pointer hover:bg-[#faf8ff] transition-colors border-b"
         style={{ borderColor: '#e2e8f0' }}
         onClick={onClick}
     >
         <div
-            className="w-10 h-10 rounded-full flex items-center justify-center"
+            className="w-10 h-10 shrink-0 rounded-full flex items-center justify-center"
             style={{ backgroundColor: '#f1f4fb' }}
         >
             {icon}
         </div>
-        <div className="flex-1">
+        <div className="flex-1 min-w-0 break-words">
             <p className="text-sm font-medium text-[#0c1a3a]">{title}</p>
             <p className="text-[11.5px] text-[#737686]">{subtitle}</p>
         </div>
-        <span className="text-[11.5px] text-[#737686]">{time}</span>
+        <span className="shrink-0 whitespace-nowrap text-[11.5px] text-[#737686]">{time}</span>
     </div>
 );
 
@@ -228,8 +228,8 @@ const TopAppBar = ({ unreadCount = 0 }) => {
             }}
         >
             <div className="flex items-center gap-8">
-                <h2 className="text-[20px] font-semibold text-[#0c1a3a]">Trang chủ</h2>
-                <div className="hidden md:flex gap-6">
+                <h2 className="whitespace-nowrap text-lg sm:text-[20px] font-semibold text-[#0c1a3a]">Trang chủ</h2>
+                <div className="hidden lg:flex gap-6">
                     <Link to="/landlord/properties" className="text-[#004ac6] font-bold border-b-2 border-[#004ac6] pb-1 text-sm">
                         Tất cả tòa nhà
                     </Link>
@@ -238,8 +238,8 @@ const TopAppBar = ({ unreadCount = 0 }) => {
                     </Link>
                 </div>
             </div>
-            <div className="flex items-center gap-4">
-                <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 sm:gap-4">
+                <div className="flex items-center gap-1 sm:gap-2">
                     <Link to="/landlord/notifications" className="p-1.5 rounded-full hover:bg-[#f1f4fb] transition-all relative">
                         <Bell style={{ color: '#434655', width: 22, height: 22 }} />
                         {unreadCount > 0 && (
@@ -255,10 +255,10 @@ const TopAppBar = ({ unreadCount = 0 }) => {
                 </div>
                 <Link
                     to="/landlord/properties"
-                    className="text-white px-4 py-1.5 rounded-lg text-sm font-semibold hover:opacity-90 transition-all"
+                    className="whitespace-nowrap text-white px-3 sm:px-4 py-1.5 rounded-lg text-sm font-semibold hover:opacity-90 transition-all"
                     style={{ backgroundColor: '#2563eb' }}
                 >
-                    + Thêm tòa nhà
+                    + <span className="max-[359px]:hidden">Thêm </span>tòa nhà
                 </Link>
             </div>
         </header>
@@ -330,12 +330,10 @@ const LandlordDashboard = () => {
 
     return (
         <div
-            className="min-h-screen pb-20 pt-20"
+            className="min-h-screen px-4 md:px-6 pb-20 pt-20"
             style={{
                 backgroundColor: '#faf8ff',
                 fontFamily: "'Be Vietnam Pro', sans-serif",
-                paddingLeft: '24px',
-                paddingRight: '24px',
                 maxWidth: '1280px',
                 margin: '0 auto'
             }}
@@ -344,9 +342,9 @@ const LandlordDashboard = () => {
             <TopAppBar unreadCount={unread} />
 
             {/* Welcome Header */}
-            <section className="flex justify-between items-end mb-6">
+            <section className="flex flex-col gap-1 sm:flex-row sm:justify-between sm:items-end mt-4 sm:mt-0 mb-6">
                 <div>
-                    <h1 className="text-[32px] font-bold text-[#0c1a3a] leading-10 tracking-tight">
+                    <h1 className="text-2xl sm:text-[32px] font-bold text-[#0c1a3a] leading-8 sm:leading-10 tracking-tight">
                         Xin chào, {getUserName()}
                     </h1>
                     <p className="text-sm text-[#434655]">
@@ -355,7 +353,7 @@ const LandlordDashboard = () => {
                             : 'Chúc bạn một ngày làm việc hiệu quả.'}
                     </p>
                 </div>
-                <div className="text-right">
+                <div className="sm:text-right">
                     <p className="text-sm text-[#737686] font-medium">
                         {new Date().toLocaleDateString('vi-VN', {
                             weekday: 'long',
@@ -383,11 +381,11 @@ const LandlordDashboard = () => {
                 />
             )}
 
-            <div className="grid grid-cols-12 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 {/* Left Column: Stats & Revenue */}
-                <div className="lg:col-span-8 space-y-6">
+                <div className="min-w-0 lg:col-span-8 space-y-6">
                     {/* Stats Grid */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+                    <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
                         <StatCard
                             icon={<TrendingUp style={{ color: '#004ac6', width: 18, height: 18 }} />}
                             iconBg="#eff4ff"
@@ -475,7 +473,7 @@ const LandlordDashboard = () => {
                 </div>
 
                 {/* Right Column: Quick Access & Trends */}
-                <div className="lg:col-span-4 space-y-6">
+                <div className="min-w-0 lg:col-span-4 space-y-6">
                     {/* Quick Access Grid */}
                     <div className="grid grid-cols-2 gap-4">
                         <QuickAccessBtn
