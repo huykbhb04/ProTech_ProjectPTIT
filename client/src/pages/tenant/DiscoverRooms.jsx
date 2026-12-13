@@ -8,17 +8,22 @@ import {
   BadgeCheck,
   Banknote,
   Bed,
+  Calendar,
   ChevronLeft,
   ChevronRight,
   Clock3,
+  CreditCard,
+  FileText,
   Flame,
   Heart,
   Home,
   MapPin,
+  MessageCircle,
   ParkingCircle,
   PawPrint,
   Refrigerator,
   Ruler,
+  Search,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
@@ -485,6 +490,20 @@ const DiscoverRooms = () => {
   const dispatch = useDispatch();
   const { user } = useSelector(state => state.auth);
   const { savedIds } = useSelector(state => state.savedListings);
+  const basePath = getRoleBasePath(user?.role);
+  const guestBottomNavItems = [
+    { icon: Search, label: 'Tìm phòng', path: '/guest/discover' },
+    { icon: Calendar, label: 'Lịch hẹn', path: `${basePath}/bookings` },
+    { icon: Users2, label: 'Tìm bạn', path: `${basePath}/roommates` },
+    { icon: MessageCircle, label: 'Tin nhắn', path: `${basePath}/messages` },
+    { icon: Heart, label: 'Đã lưu', path: `${basePath}/saved`, badge: savedIds.length },
+  ];
+  const tenantBottomNavItems = [
+    { icon: Home, label: 'Tổng quan', path: '/tenant/dashboard' },
+    { icon: FileText, label: 'Hợp Đồng', path: '/tenant/contract' },
+    { icon: CreditCard, label: 'Ví & Thanh toán', path: '/tenant/bills' },
+    { icon: Search, label: 'Trang Chủ', path: '/guest/discover' },
+  ];
 
   const [searchTerm, setSearchTerm] = useState(searchParams.get('search') || '');
   const [selectedLocation, setSelectedLocation] = useState(null);
@@ -663,7 +682,7 @@ const DiscoverRooms = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#faf8ff] text-[#191b23]">
+    <div className="min-h-screen bg-[#faf8ff] text-[#191b23] pb-16 sm:pb-0">
       <style>{`:root { --primary: ${primary}; } .no-scrollbar::-webkit-scrollbar { display: none; } .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }`}</style>
 
       <TenantSiteNavbar primaryColor={primary}>
@@ -996,6 +1015,32 @@ const DiscoverRooms = () => {
       </main>
 
       <Footer />
+
+      {/* Mobile bottom nav — kept visible here since this page (and the shared
+          TenantSiteNavbar header) hides Tin đã lưu/Tin nhắn/Lịch hẹn below sm. */}
+      <nav className={`fixed bottom-0 left-0 right-0 z-40 items-center justify-around border-t border-[#e2e8f0] bg-white px-2 py-2.5 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] sm:hidden ${!user || user.role === 'guest' || user.role === 'tenant' ? 'flex' : 'hidden'}`}>
+        {(user?.role === 'tenant' ? tenantBottomNavItems : guestBottomNavItems).map((item) => {
+          const Icon = item.icon;
+          const isActive = location.pathname === item.path;
+          return (
+            <Link
+              key={item.label}
+              to={item.path}
+              className={`flex flex-col items-center gap-0.5 px-2 transition-all duration-200 ${isActive ? 'text-[var(--primary)]' : 'text-[#9ba3b4]'}`}
+            >
+              <div className={`${isActive ? 'rounded-xl bg-[var(--primary)]/10 p-2' : 'p-2'} transition-all`}>
+                <Icon size={20} />
+              </div>
+              <span className="text-[8px] font-black uppercase tracking-widest">{item.label}</span>
+              {item.badge > 0 && (
+                <span className="absolute -mt-6 ml-4 min-w-4 rounded-full bg-[#ba1a1a] px-1 text-[9px] font-black leading-tight text-white">
+                  {item.badge > 99 ? '99+' : item.badge}
+                </span>
+              )}
+            </Link>
+          );
+        })}
+      </nav>
 
     </div>
   );

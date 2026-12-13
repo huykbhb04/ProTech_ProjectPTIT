@@ -131,7 +131,7 @@ const Avatar = ({ src, size, className = '', online = false }) => (
 );
 
 const SubHeader = ({ search, onSearchChange }) => (
-    <div className="sticky top-16 z-30 border-b" style={{ backgroundColor: '#faf8ff', borderColor: '#e2e8f0' }}>
+    <div className="sticky top-0 z-30 border-b" style={{ backgroundColor: '#faf8ff', borderColor: '#e2e8f0' }}>
         <div className="mx-auto flex h-[72px] max-w-[1280px] items-center justify-between gap-6 px-4 md:px-8">
             <h1 className="text-[24px] font-semibold tracking-tight" style={{ color: '#191b23' }}>Tin nhắn</h1>
             <div className="relative hidden w-80 md:block">
@@ -252,12 +252,17 @@ const TenantMessages = () => {
                 await chatService.getAiConversation().catch(() => {});
                 rows = await chatService.listConversations();
             }
+            // Only auto-open a conversation when the caller explicitly asked for one
+            // (a deep link or "Ask the assistant" shortcut). Otherwise land on the
+            // conversation list — on mobile the list and the chat are separate full
+            // screens, so auto-picking the first conversation would skip the list
+            // entirely and strand the tenant inside a chat with no way back to it.
             if (!activeId) {
                 if (requestedConversationId) setActiveId(requestedConversationId);
                 else if (openAssistant) {
                     const ai = rows.find(item => item.kind === 'ai');
                     setActiveId(ai ? ai.conversation_id : rows[0]?.conversation_id);
-                } else if (rows[0]) setActiveId(rows[0].conversation_id);
+                }
             }
             setConversations(rows);
         } catch (error) { toast.error(error.response?.data?.message || 'Không tải được hộp thư.'); }
@@ -423,12 +428,12 @@ const TenantMessages = () => {
     let lastDividerDay = null;
 
     return (
-        <div className="min-h-screen pb-6" style={{ backgroundColor: '#faf8ff', fontFamily: "'Be Vietnam Pro', sans-serif" }}>
+        <div className="pb-6" style={{ backgroundColor: '#faf8ff', fontFamily: "'Be Vietnam Pro', sans-serif" }}>
             <SubHeader search={search} onSearchChange={setSearch} />
 
             <div
-                className="mx-auto grid overflow-hidden border bg-white md:grid-cols-[320px_1fr]"
-                style={{ borderColor: '#c3c6d7', maxWidth: '1280px', height: 'calc(100vh - 136px)', minHeight: 560 }}
+                className="mx-auto grid overflow-hidden border bg-white md:grid-cols-[320px_1fr] h-[calc(100vh-224px)] md:h-[calc(100vh-160px)]"
+                style={{ borderColor: '#c3c6d7', maxWidth: '1280px', minHeight: 560 }}
             >
                 <aside
                     className={`${activeId ? 'hidden md:flex' : 'flex'} flex-col border-r`}
@@ -523,7 +528,14 @@ const TenantMessages = () => {
                         <>
                             <div className="flex shrink-0 items-center justify-between gap-4 px-6 py-4 border-b" style={{ backgroundColor: '#ffffff', borderColor: '#c3c6d7' }}>
                                 <div className="flex min-w-0 items-center gap-3.5">
-                                    <button onClick={() => chooseConversation(null)} className="rounded-xl p-2 md:hidden" style={{ color: '#434655' }}><ArrowLeft size={18} /></button>
+                                    <button
+                                        onClick={() => chooseConversation(null)}
+                                        aria-label="Quay lại danh sách cuộc trò chuyện"
+                                        className="flex shrink-0 items-center justify-center rounded-full p-2.5 transition-colors active:scale-95 md:hidden"
+                                        style={{ backgroundColor: '#f3f3fe', color: '#2563eb' }}
+                                    >
+                                        <ArrowLeft size={20} />
+                                    </button>
                                     {active?.kind === 'ai' ? (
                                         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ backgroundColor: '#2563eb' }}>
                                             <Bot size={20} color="#ffffff" />
@@ -553,10 +565,11 @@ const TenantMessages = () => {
                                 {active?.room_number && (
                                     <button
                                         onClick={() => setShowBooking(true)}
-                                        className="flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-2 text-[14px] font-medium text-white transition-colors hover:bg-[#004ac6] active:scale-95"
+                                        aria-label="Đặt lịch xem phòng"
+                                        className="flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-2 text-[14px] font-medium text-white transition-colors hover:bg-[#004ac6] active:scale-95 sm:px-3.5"
                                         style={{ backgroundColor: '#2563eb' }}
                                     >
-                                        <Calendar size={18} /> Đặt lịch xem phòng
+                                        <Calendar size={18} /> <span className="hidden sm:inline">Đặt lịch xem phòng</span>
                                     </button>
                                 )}
                             </div>

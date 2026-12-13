@@ -198,22 +198,22 @@ const MyBookings = () => {
             <p className="text-[16px] leading-6 text-[#434655]">Theo dõi, xác nhận và quản lý các cuộc hẹn xem phòng của bạn.</p>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-xl border border-[#c3c6d7] bg-white px-4 py-3 text-center">
-              <p className="text-xl font-black text-[#191b23]">{stats.total}</p>
-              <p className="text-[12px] text-[#737686]">Tổng cộng</p>
+          <div className="grid w-full grid-cols-4 gap-2 sm:w-auto sm:gap-3">
+            <div className="rounded-xl border border-[#c3c6d7] bg-white px-2 py-2.5 text-center sm:px-4 sm:py-3">
+              <p className="text-lg font-black text-[#191b23] sm:text-xl">{stats.total}</p>
+              <p className="text-[11px] text-[#737686] sm:text-[12px]">Tổng cộng</p>
             </div>
-            <div className="rounded-xl border border-[#c3c6d7] bg-white px-4 py-3 text-center">
-              <p className="text-xl font-black text-amber-500">{stats.pending}</p>
-              <p className="text-[12px] text-[#737686]">Chờ duyệt</p>
+            <div className="rounded-xl border border-[#c3c6d7] bg-white px-2 py-2.5 text-center sm:px-4 sm:py-3">
+              <p className="text-lg font-black text-amber-500 sm:text-xl">{stats.pending}</p>
+              <p className="text-[11px] text-[#737686] sm:text-[12px]">Chờ duyệt</p>
             </div>
-            <div className="rounded-xl border border-[#c3c6d7] bg-white px-4 py-3 text-center">
-              <p className="text-xl font-black text-emerald-500">{stats.confirmed}</p>
-              <p className="text-[12px] text-[#737686]">Đã chốt</p>
+            <div className="rounded-xl border border-[#c3c6d7] bg-white px-2 py-2.5 text-center sm:px-4 sm:py-3">
+              <p className="text-lg font-black text-emerald-500 sm:text-xl">{stats.confirmed}</p>
+              <p className="text-[11px] text-[#737686] sm:text-[12px]">Đã chốt</p>
             </div>
-            <div className="rounded-xl border border-[#c3c6d7] bg-white px-4 py-3 text-center">
-              <p className="text-xl font-black text-[#ba1a1a]">{stats.cancelled}</p>
-              <p className="text-[12px] text-[#737686]">Đã hủy</p>
+            <div className="rounded-xl border border-[#c3c6d7] bg-white px-2 py-2.5 text-center sm:px-4 sm:py-3">
+              <p className="text-lg font-black text-[#ba1a1a] sm:text-xl">{stats.cancelled}</p>
+              <p className="text-[11px] text-[#737686] sm:text-[12px]">Đã hủy</p>
             </div>
           </div>
         </div>
