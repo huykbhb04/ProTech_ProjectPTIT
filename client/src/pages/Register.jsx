@@ -3,8 +3,10 @@ import { useSelector, useDispatch } from 'react-redux';
 import { useNavigate, Link } from 'react-router-dom';
 import { register, reset } from '../features/auth/authSlice';
 import authService from '../services/authService';
-import { User, Building2, Check, Mail, Phone, Lock, Loader2 } from 'lucide-react';
+import { User, Building2, Check, Mail, Phone, Loader2 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import PasswordInput from '../components/ui/PasswordInput';
+import { MIN_PASSWORD_LENGTH } from '../utils/password';
 
 const GoogleIcon = () => (
     <svg viewBox="0 0 24 24" width="18" height="18" xmlns="http://www.w3.org/2000/svg">
@@ -68,7 +70,7 @@ function Register() {
         if (!fullName.trim()) return toast.error('Vui lòng nhập họ và tên'), false;
         if (!emailRegex.test(email)) return toast.error('Email không đúng định dạng (VD: example@mail.com)'), false;
         if (!phoneRegex.test(phoneNumber)) return toast.error('Số điện thoại không hợp lệ (VD: 0912345678)'), false;
-        if (password.length < 6) return toast.error('Mật khẩu phải có ít nhất 6 ký tự'), false;
+        if (password.length < MIN_PASSWORD_LENGTH) return toast.error(`Mật khẩu phải có ít nhất ${MIN_PASSWORD_LENGTH} ký tự`), false;
         if (password !== confirmPassword) return toast.error('Mật khẩu xác nhận không khớp'), false;
         if (!['guest', 'landlord'].includes(role)) return toast.error('Vui lòng chọn vai trò người dùng'), false;
         if (!agreed) return toast.error('Vui lòng đồng ý với Điều khoản dịch vụ để tiếp tục'), false;
@@ -211,20 +213,17 @@ function Register() {
                                     </div>
                                 </div>
 
-                                <div className="grid grid-cols-2 gap-4">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div>
                                         <label className="mb-1.5 block text-sm font-medium text-gray-700">Mật khẩu</label>
-                                        <div className="relative">
-                                            <Lock className={fieldIconClass} size={18} />
-                                            <input type="password" name="password" value={password} onChange={onChange} required placeholder="••••••••" className={inputClass} />
-                                        </div>
+                                        <PasswordInput label="Mật khẩu" name="password" value={password} onChange={onChange} />
+                                        <p className={`mt-1.5 text-xs ${password && password.length < MIN_PASSWORD_LENGTH ? 'text-red-600' : 'text-gray-500'}`}>
+                                            Tối thiểu {MIN_PASSWORD_LENGTH} ký tự
+                                        </p>
                                     </div>
                                     <div>
                                         <label className="mb-1.5 block text-sm font-medium text-gray-700">Xác nhận mật khẩu</label>
-                                        <div className="relative">
-                                            <Lock className={fieldIconClass} size={18} />
-                                            <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required placeholder="••••••••" className={inputClass} />
-                                        </div>
+                                        <PasswordInput label="Xác nhận mật khẩu" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
                                     </div>
                                 </div>
 

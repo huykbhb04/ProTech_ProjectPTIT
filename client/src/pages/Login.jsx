@@ -5,6 +5,8 @@ import { login, reset, googleLogin } from '../features/auth/authSlice';
 import authService from '../services/authService';
 import { ShieldCheck, Eye, EyeOff, Loader2, Lock, Mail, HeadphonesIcon, Sparkles } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import PasswordInput from '../components/ui/PasswordInput';
+import { MIN_PASSWORD_LENGTH } from '../utils/password';
 
 const GoogleIcon = () => (
     <svg viewBox="0 0 24 24" width="18" height="18" xmlns="http://www.w3.org/2000/svg">
@@ -123,7 +125,7 @@ function Login() {
     const handleResetPassword = async (e) => {
         e.preventDefault();
         if (!forgotOtp.trim()) return toast.error('Vui lòng nhập mã xác thực');
-        if (forgotNewPassword.length < 6) return toast.error('Mật khẩu mới phải có ít nhất 6 ký tự');
+        if (forgotNewPassword.length < MIN_PASSWORD_LENGTH) return toast.error(`Mật khẩu mới phải có ít nhất ${MIN_PASSWORD_LENGTH} ký tự`);
         if (forgotNewPassword !== forgotConfirmPassword) return toast.error('Mật khẩu xác nhận không khớp');
 
         setForgotLoading(true);
@@ -286,17 +288,14 @@ function Login() {
                                     </div>
                                     <div>
                                         <label className="mb-1.5 block text-sm font-medium text-gray-700">Mật khẩu mới</label>
-                                        <div className="relative">
-                                            <Lock className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-                                            <input type="password" value={forgotNewPassword} onChange={(e) => setForgotNewPassword(e.target.value)} required placeholder="••••••••" className={inputClass} />
-                                        </div>
+                                        <PasswordInput label="Mật khẩu mới" value={forgotNewPassword} onChange={(e) => setForgotNewPassword(e.target.value)} />
+                                        <p className={`mt-1.5 text-xs ${forgotNewPassword && forgotNewPassword.length < MIN_PASSWORD_LENGTH ? 'text-red-600' : 'text-gray-500'}`}>
+                                            Tối thiểu {MIN_PASSWORD_LENGTH} ký tự
+                                        </p>
                                     </div>
                                     <div>
                                         <label className="mb-1.5 block text-sm font-medium text-gray-700">Xác nhận mật khẩu mới</label>
-                                        <div className="relative">
-                                            <Lock className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-                                            <input type="password" value={forgotConfirmPassword} onChange={(e) => setForgotConfirmPassword(e.target.value)} required placeholder="••••••••" className={inputClass} />
-                                        </div>
+                                        <PasswordInput label="Xác nhận mật khẩu mới" value={forgotConfirmPassword} onChange={(e) => setForgotConfirmPassword(e.target.value)} />
                                     </div>
                                     <button
                                         type="submit"

@@ -116,6 +116,7 @@ exports.confirmEmailChange = async (req, res) => {
     }
 };
 
+const MIN_NEW_PASSWORD_LENGTH = 8;
 const SELF_REGISTER_ROLES = ['guest', 'landlord'];
 const resolveSelfRegisterRole = (requestedRole) =>
     SELF_REGISTER_ROLES.includes(requestedRole) ? requestedRole : 'guest';
@@ -184,8 +185,8 @@ exports.resetPassword = async (req, res) => {
         if (!email || !otp || !newPassword) {
             return res.status(400).json({ message: 'Thiếu thông tin khôi phục mật khẩu' });
         }
-        if (String(newPassword).length < 6) {
-            return res.status(400).json({ message: 'Mật khẩu mới phải có ít nhất 6 ký tự' });
+        if (typeof newPassword !== 'string' || newPassword.length < MIN_NEW_PASSWORD_LENGTH) {
+            return res.status(400).json({ message: `Mật khẩu mới phải có ít nhất ${MIN_NEW_PASSWORD_LENGTH} ký tự` });
         }
 
         const otpKey = String(email).toLowerCase();
@@ -219,6 +220,9 @@ exports.resetPassword = async (req, res) => {
 exports.register = async (req, res) => {
     try {
         const { fullName, email, password, phoneNumber, role, identityCardNumber, otp } = req.body;
+        if (typeof password !== 'string' || password.length < MIN_NEW_PASSWORD_LENGTH) {
+            return res.status(400).json({ message: `Mật khẩu phải có ít nhất ${MIN_NEW_PASSWORD_LENGTH} ký tự` });
+        }
         const otpKey = String(email || '').toLowerCase();
         const storedOtp = OTP_STORE.get(otpKey);
 
