@@ -29,6 +29,7 @@ const createJwt = (user) => jwt.sign(
     { expiresIn: '1d' }
 );
 
+
 const sendOtpEmailWithContent = async (email, subject, html, otp) => {
     const result = await sendEmail({ to: email, subject, html, text: `Mã xác thực của bạn: ${otp}` });
 
@@ -43,6 +44,7 @@ const sendOtpEmailWithContent = async (email, subject, html, otp) => {
     }
     return { mode: 'resend' };
 };
+
 
 const sendOtpEmail = async (email, otp) => {
     const subject = 'Mã xác thực đăng ký tài khoản';

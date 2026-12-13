@@ -3,9 +3,11 @@ const http = require('http');
 const { Server } = require('socket.io');
 const cors = require('cors');
 const dotenv = require('dotenv');
+dotenv.config();
+const db = require('./config/database');
 const authRoutes = require('./routes/authRoutes');
 
-dotenv.config();
+
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -81,7 +83,7 @@ module.exports.io = io;
 if (require.main === module) {
     const CronJobs = require('./services/cronJobs');
     CronJobs.init();
-    httpServer.listen(PORT, () => {
+    httpServer.listen(PORT, '0.0.0.0', () => {
         console.log(`Server is running on port ${PORT}`);
     });
 }
