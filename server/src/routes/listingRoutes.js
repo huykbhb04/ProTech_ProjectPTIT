@@ -1,11 +1,13 @@
 const express = require('express');
 const router = express.Router();
 const listingController = require('../controllers/listingController');
+const nearbyController = require('../controllers/nearbyController');
 const { protect, landlordOnly } = require('../middleware/authMiddleware');
 
 // Public routes
 router.get('/active', listingController.getActiveListings);
 router.get('/room/:roomId', listingController.getListingByRoom);
+router.get('/room/:roomId/nearby', nearbyController.getNearbyPlaces);
 
 // Public Banners & Theme
 const adminConfigController = require('../controllers/adminConfigController');

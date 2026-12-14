@@ -7,6 +7,7 @@ import L from 'leaflet';
 // Fix for default marker icon in React Leaflet
 import icon from 'leaflet/dist/images/marker-icon.png';
 import iconShadow from 'leaflet/dist/images/marker-shadow.png';
+import { MAP_TILES } from '../utils/mapTiles';
 
 let DefaultIcon = L.icon({
     iconUrl: icon,
@@ -51,10 +52,7 @@ const LocationPicker = ({ position, onLocationChange, readOnly = false, height =
                 style={{ height: '100%', width: '100%' }}
                 scrollWheelZoom={!readOnly}
             >
-                <TileLayer
-                    attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-                    url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                />
+                <TileLayer {...MAP_TILES} />
 
                 {!readOnly && <MapEvents onLocationSelect={onLocationChange} />}
 

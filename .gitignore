@@ -148,3 +148,6 @@ firebase-service-account.json
 
 # Exclude tabpfn experiment from Git
 ai_service/research/ml_new/project/tabpfn_experiment/
+
+# Saved map lookups
+server/.cache/

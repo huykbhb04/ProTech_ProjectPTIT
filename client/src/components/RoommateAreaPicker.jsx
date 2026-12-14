@@ -5,6 +5,7 @@ import { loadGoogleMaps } from '../services/googleMaps';
 import { Circle, MapContainer, Marker, TileLayer, useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { MAP_TILES } from '../utils/mapTiles';
 
 const initialCenter = { lat: 20.9808, lng: 105.7877 };
 const pin = L.divIcon({ className: '', html: '<div style="width:22px;height:22px;background:#2563eb;border:4px solid white;border-radius:50%;box-shadow:0 2px 10px #1d4ed866"></div>', iconSize: [22, 22], iconAnchor: [11, 11] });
@@ -231,7 +232,7 @@ export default function RoommateAreaPicker({ area, radius, onChange }) {
     {status && <p className="rm-map-status" role="status">{status}</p>}
     <div className="rm-map">{apiKey ? <GoogleArea area={area} radius={radius} onChange={onChange} apiKey={apiKey} onStatus={setStatus} /> :
       <MapContainer center={area || initialCenter} zoom={13} scrollWheelZoom={false} style={{ height: '100%', width: '100%' }}>
-        <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+        <TileLayer {...MAP_TILES} />
         <MapEvents area={area} radius={radius} onChange={onChange} />
         {area && <><Circle center={area} radius={radius} pathOptions={{ color: '#2563eb', weight: 2, fillOpacity: 0.14 }} /><Marker position={area} icon={pin} /></>}
       </MapContainer>}
