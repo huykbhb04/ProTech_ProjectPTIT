@@ -169,9 +169,35 @@ exports.deleteListing = async (req, res) => {
     }
 };
 
+// Online state lives in Realtime Database. The room page must still load when Firebase
+// is off or slow, so give up after a moment and report it as unknown.
+const readPresence = async (userId) => {
+    let timer;
+    try {
+        // Loaded here so that only the room page depends on Firebase.
+        const firebaseService = require('../services/firebaseService');
+        return await Promise.race([
+            firebaseService.getUserPresence(userId),
+            new Promise(resolve => { timer = setTimeout(resolve, 1500, null); })
+        ]);
+    } catch (error) {
+        console.warn('[Listing] presence unavailable:', error.message);
+        return null;
+    } finally {
+        clearTimeout(timer);
+    }
+};
+
 exports.getListingByRoom = async (req, res) => {
     try {
         const listing = await Listing.getByRoomId(req.params.roomId);
+        if (listing) {
+            const [profile, presence] = await Promise.all([
+                Listing.getLandlordProfile(listing.landlord_id),
+                readPresence(listing.landlord_id)
+            ]);
+            listing.landlord_profile = profile && { ...profile, presence };
+        }
         res.json(listing);
     } catch (error) {
         console.error(error);

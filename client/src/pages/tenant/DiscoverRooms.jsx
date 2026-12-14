@@ -40,7 +40,7 @@ import { toggleSaveListing } from '../../features/savedListings/savedListingsSli
 import Footer from '../../components/layout/Footer';
 import TenantSiteNavbar from '../../components/layout/TenantSiteNavbar';
 import provincesData from '../../data/vietnam_provinces.json';
-import { resolveQuickCategoryTabs } from '../../utils/quickCategories';
+import { categoryIdsUnder, resolveQuickCategoryTabs } from '../../utils/quickCategories';
 import { getRoleBasePath, isRoomSeeker } from '../../utils/rolePaths';
 
 const removeAccents = (str) => {
@@ -509,7 +509,8 @@ const DiscoverRooms = () => {
 
   const [searchTerm, setSearchTerm] = useState(searchParams.get('search') || '');
   const [selectedLocation, setSelectedLocation] = useState(null);
-  const [selectedCategory, setSelectedCategory] = useState(searchParams.get('category') || 'all');
+  const categoryParam = searchParams.get('category');
+  const selectedCategory = categoryParam || 'all';
   const [priceMax, setPriceMax] = useState(PRICE_SLIDER_MAX);
   const [areaBucket, setAreaBucket] = useState('all');
   const [selectedAmenities, setSelectedAmenities] = useState([]);
@@ -571,16 +572,25 @@ const DiscoverRooms = () => {
     } else {
       setSearchTerm('');
     }
-
-    const cat = searchParams.get('category');
-    if (cat) {
-      setSelectedCategory(cat);
-    } else {
-      setSelectedCategory('all');
-    }
   }, [searchParams]);
 
+  // The results sit below the hero, so bring them into view when a category is picked.
+  useEffect(() => {
+    if (categoryParam && !loading) document.getElementById('discover')?.scrollIntoView();
+  }, [categoryParam, loading]);
+
+  // Picking the active category again shows everything.
+  const chooseCategory = (id) => {
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev);
+      if (next.get('category') !== id) next.set('category', id);
+      else next.delete('category');
+      return next;
+    });
+  };
+
   const filtered = useMemo(() => {
+    const categoryIds = selectedCategory === 'all' ? null : categoryIdsUnder(categories, selectedCategory);
     let result = listings.filter(item => {
       let matchesSearch = true;
       if (selectedLocation) {
@@ -603,7 +613,7 @@ const DiscoverRooms = () => {
         matchesSearch = (item.title || '').toLowerCase().includes(q) || (item.building_name || '').toLowerCase().includes(q) || (item.address || '').toLowerCase().includes(q);
       }
       
-      const matchesCategory = selectedCategory === 'all' || item.category_id === Number(selectedCategory);
+      const matchesCategory = !categoryIds || categoryIds.has(item.category_id);
       const matchesPrice = priceMax >= PRICE_SLIDER_MAX || (item.rent_price || 0) <= priceMax;
 
       const areaRange = AREA_RANGES.find(r => r.id === areaBucket);
@@ -636,7 +646,7 @@ const DiscoverRooms = () => {
     };
 
     return [...result].sort(sortFunction);
-  }, [listings, searchTerm, selectedLocation, selectedCategory, priceMax, sortBy, areaBucket, selectedAmenities, petsOnly, roommateOnly, windowOnly]);
+  }, [listings, categories, searchTerm, selectedLocation, selectedCategory, priceMax, sortBy, areaBucket, selectedAmenities, petsOnly, roommateOnly, windowOnly]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / itemsPerPage));
   const visibleListings = filtered.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
@@ -648,7 +658,7 @@ const DiscoverRooms = () => {
   const heroBanner = banners.find(b => b.type === 'home_banner');
   const heroImage = splitImages(heroBanner?.image_url)[0] || defaultHeroImage;
   const heroTitle = heroBanner?.listing_title || 'Khám phá không gian sống hoàn hảo';
-  const heroSubtitle = heroBanner?.description || 'Hơn 5,000+ phòng trọ và căn hộ cao cấp đang chờ bạn.';
+  const heroSubtitle = heroBanner?.description || (listings.length ? `Đang có ${listings.length} tin cho thuê chờ bạn.` : 'Tìm phòng trọ, căn hộ và nhà nguyên căn cho thuê.');
   
   const newestListings = useMemo(() => {
     return [...listings]
@@ -673,7 +683,7 @@ const DiscoverRooms = () => {
   const resetFilters = () => {
     setSearchTerm('');
     setSelectedLocation(null);
-    setSelectedCategory('all');
+    setSearchParams(new URLSearchParams());
     setPriceMax(PRICE_SLIDER_MAX);
     setAreaBucket('all');
     setSelectedAmenities([]);
@@ -705,11 +715,7 @@ const DiscoverRooms = () => {
                         navigate(`${getRoleBasePath(user?.role)}/roommates`);
                         return;
                       }
-                      setSelectedCategory(cat.id);
-                      setSearchParams(prev => {
-                        prev.set('category', cat.id);
-                        return prev;
-                      });
+                      chooseCategory(cat.id);
                     }}
                     className={`rounded-full border px-4 py-2 text-[13px] whitespace-nowrap transition-colors shrink-0 ${
                       isActive
@@ -727,13 +733,15 @@ const DiscoverRooms = () => {
       </TenantSiteNavbar>
 
       <main>
-        <section className="relative z-[45]">
+        {/* The banner comes from the server: showing the fallback while waiting would flash another one first. */}
+        <section className="relative z-[45] bg-[#0c1a3a]">
           <div className="absolute inset-0">
-            <img src={heroImage} alt="Discover rooms hero" className="h-full w-full object-cover" />
+            {!loading && <img src={heroImage} alt="Discover rooms hero" className="h-full w-full object-cover" />}
             <div className="absolute inset-0 bg-gradient-to-r from-[#0c1a3a]/80 to-transparent" />
           </div>
-            <div className="relative mx-auto flex h-[500px] max-w-[1280px] items-center px-4 md:px-8 w-full">
-              <div className="max-w-2xl w-full">
+            <div className={`relative mx-auto flex h-[500px] max-w-[1280px] items-center px-4 md:px-8 w-full ${loading ? 'invisible' : ''}`}>
+              {/* Remounted once loaded, so buttons start in the theme colour instead of fading into it. */}
+              <div key={loading ? 'waiting' : 'ready'} className="max-w-2xl w-full">
                 <h1 className="mb-6 text-[36px] font-bold leading-[44px] tracking-[-0.01em] text-white md:text-[48px] md:leading-[56px]">{heroTitle}</h1>
                 <p className="mb-8 text-[16px] leading-7 text-white/80 md:text-[18px] md:leading-7">{heroSubtitle}</p>
                 <div className="rounded-xl bg-white p-2 shadow-lg flex flex-col md:flex-row items-stretch md:items-center gap-2">
@@ -791,13 +799,7 @@ const DiscoverRooms = () => {
                   <button
                     key={cat.id}
                     type="button"
-                    onClick={() => {
-                      setSelectedCategory(cat.id);
-                      setSearchParams(prev => {
-                        prev.set('category', cat.id);
-                        return prev;
-                      });
-                    }}
+                    onClick={() => chooseCategory(cat.id)}
                     className={`rounded-full border px-4 py-2 text-[13px] font-semibold shrink-0 transition-colors ${selectedCategory === cat.id ? 'border-[var(--primary)] text-[var(--primary)] bg-[var(--primary)]/5' : 'border-[#c3c6d7] text-[#191b23] hover:border-[var(--primary)]'}`}
                   >
                     {cat.name}
@@ -808,7 +810,7 @@ const DiscoverRooms = () => {
           </div>
         </div>
 
-        <section id="discover" className="mx-auto max-w-[1280px] px-4 py-12 md:px-8 md:py-16 pb-28 md:pb-16">
+        <section id="discover" className="scroll-mt-52 mx-auto max-w-[1280px] px-4 py-12 md:px-8 md:py-16 pb-28 md:pb-16">
           {isFilterPanelOpen && (
             <div className="mb-8">
               <InlineFilterPanel

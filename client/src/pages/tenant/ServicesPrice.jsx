@@ -18,6 +18,7 @@ import api from '../../services/api';
 import { logout, reset } from '../../features/auth/authSlice';
 import { fetchSavedIds } from '../../features/savedListings/savedListingsSlice';
 import { getRoleBasePath, isRoomSeeker } from '../../utils/rolePaths';
+import { resolveQuickCategoryTabs } from '../../utils/quickCategories';
 import Footer from '../../components/layout/Footer';
 
 const defaultHeroImage = 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?q=80&w=2670&auto=format&fit=crop';
@@ -190,11 +191,7 @@ const ServicesPrice = () => {
         <div className="border-t border-[#e2e8f0] bg-white">
           <div className="mx-auto max-w-[1280px] px-4 md:px-8 py-2.5 flex items-center gap-6 overflow-x-auto no-scrollbar scroll-smooth">
             {[
-              { id: '1', name: 'Phòng trọ' },
-              { id: '3', name: 'Nhà nguyên căn' },
-              { id: '2', name: 'Căn hộ chung cư' },
-              { id: '8', name: 'Căn hộ mini' },
-              { id: '5', name: 'Ở ghép' },
+              ...resolveQuickCategoryTabs(categories),
               ...(isRoomSeeker(user) ? [{ id: 'roommates', name: 'Tìm bạn cùng phòng' }] : [])
             ].map(cat => (
               <button

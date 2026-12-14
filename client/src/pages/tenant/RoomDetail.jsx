@@ -6,7 +6,6 @@ import {
     ArrowLeft,
     Bath,
     BedDouble,
-    Calendar,
     CarFront,
     ChevronLeft,
     ChevronRight,
@@ -14,13 +13,10 @@ import {
     Droplets,
     Heart,
     MapPin,
-    MessageCircle,
-    Phone,
     Ruler,
     Share2,
     ShieldCheck,
     Sparkles,
-    Star,
     Tv,
     Wifi,
     Wind,
@@ -36,6 +32,7 @@ import listingService from '../../services/listingService';
 import bookingService from '../../services/bookingService';
 import chatService from '../../services/chatService';
 import BookingModal from '../../components/tenant/BookingModal';
+import LandlordCard from '../../components/tenant/LandlordCard';
 import { getRoleBasePath, isRoomSeeker } from '../../utils/rolePaths';
 import TenantSiteNavbar from '../../components/layout/TenantSiteNavbar';
 import { toggleSaveListing } from '../../features/savedListings/savedListingsSlice';
@@ -602,34 +599,7 @@ const RoomDetail = () => {
                             servicePrice={listing.service_price}
                         />
 
-                        <div className="rounded-[14px] border border-[#e2e8f0] bg-white p-6 shadow-[0_10px_15px_-3px_rgba(0,0,0,0.05)]">
-                            <div className="mb-8 flex items-center gap-4">
-                                <div className="h-16 w-16 overflow-hidden rounded-full border border-[#c3c6d7] bg-[#f3f3fe]">
-                                    <img className="h-full w-full object-cover" src={listing.landlord_avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(listing.landlord_name || 'Host')}&background=004ac6&color=fff`} alt="landlord" />
-                                </div>
-                                <div className="min-w-0">
-                                    <h4 className="truncate text-[20px] font-semibold text-[#191b23]">{listing.landlord_name || 'Minh Nguyen'}</h4>
-                                    <div className="mt-1 flex items-center gap-1 text-[#943700]">
-                                        <Star size={16} fill="currentColor" />
-                                        <span className="text-[14px] font-medium">4.9 (42 đánh giá)</span>
-                                    </div>
-                                </div>
-                            </div>
-                            <div className="space-y-3">
-                                <button onClick={handleBooking} disabled={hasBooking} className={`flex w-full items-center justify-center gap-2 rounded-[14px] px-4 py-4 text-[14px] font-semibold transition-colors ${hasBooking ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-[#2563eb] text-white hover:opacity-90'}`}>
-                                    <Calendar size={18} /> Đặt lịch xem phòng
-                                </button>
-                                <div className="grid grid-cols-2 gap-3">
-                                    <a href={`tel:${listing.landlord_phone || ''}`} className="flex items-center justify-center gap-2 rounded-[14px] border border-[#c3c6d7] px-4 py-3 text-[14px] font-semibold text-[#004ac6] hover:bg-[#f3f3fe]">
-                                        <Phone size={18} /> Gọi điện
-                                    </a>
-                                    <button onClick={handleMessageLandlord} className="flex items-center justify-center gap-2 rounded-[14px] border border-[#c3c6d7] px-4 py-3 text-[14px] font-semibold text-[#004ac6] hover:bg-[#f3f3fe]">
-                                        <MessageCircle size={18} /> Nhắn tin
-                                    </button>
-                                </div>
-                            </div>
-                            <p className="mt-4 text-center text-[12px] font-medium text-[#737686]">Chủ nhà xác thực từ 2021</p>
-                        </div>
+                        <LandlordCard listing={listing} hasBooking={hasBooking} onBooking={handleBooking} onMessage={handleMessageLandlord} />
                     </div>
                 </div>
 
