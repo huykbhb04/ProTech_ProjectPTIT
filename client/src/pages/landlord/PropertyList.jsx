@@ -9,7 +9,8 @@ import {
 import axios from 'axios';
 import aiService from '../../services/aiService';
 import notificationService from '../../services/notificationService';
-import LocationPicker from '../../components/LocationPicker';
+import AddressMapPicker from '../../components/landlord/AddressMapPicker';
+import { splitAddress } from '../../utils/geocodeAddress';
 import { toast } from 'react-hot-toast';
 import { BUILDING_TYPES, getBuildingTypeLabel } from '../../utils/buildingType';
 
@@ -282,19 +283,19 @@ const BuildingModal = ({
                         />
                     </div>
 
-            {!editing && (
-                <Field label="Vị trí bản đồ">
-                    <LocationPicker
-                        position={form.coordinates}
-                        onLocationChange={latlng => setForm({ ...form, coordinates: latlng })}
-                    />
-                    {form.coordinates && (
-                        <p className="text-[11.5px] text-[#004ac6] font-semibold mt-1">
-                            ✓ Đã chọn: {form.coordinates.lat.toFixed(6)}, {form.coordinates.lng.toFixed(6)}
-                        </p>
-                    )}
-                </Field>
-            )}
+            <Field label="Vị trí bản đồ">
+                        <AddressMapPicker
+                            {...(editing ? splitAddress(form.detailAddress) : {
+                                street: form.detailAddress,
+                                ward: wards.find(w => w.code == selWard)?.name || '',
+                                district: districts.find(d => d.code == selDistrict)?.name || '',
+                                province: provinces.find(p => p.code == selProvince)?.name || '',
+                            })}
+                            keepPin={editing}
+                            position={form.coordinates}
+                            onChange={coordinates => setForm(prev => ({ ...prev, coordinates }))}
+                        />
+                    </Field>
 
                     <div className="grid grid-cols-2 gap-4">
                         <Field label="Loại hình">

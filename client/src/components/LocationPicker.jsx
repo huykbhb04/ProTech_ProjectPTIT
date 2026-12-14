@@ -29,17 +29,18 @@ const MapEvents = ({ onLocationSelect }) => {
 };
 
 // Component to recenter map when coordinates change
-const MapUpdater = ({ center }) => {
+// Keyed on the numbers, so re-rendering the form does not move the map again.
+const MapUpdater = ({ lat, lng, zoom }) => {
     const map = useMap();
     useEffect(() => {
-        if (center) {
-            map.flyTo(center, map.getZoom());
+        if (lat != null && lng != null) {
+            map.flyTo([lat, lng], zoom || map.getZoom());
         }
-    }, [center, map]);
+    }, [lat, lng, zoom, map]);
     return null;
 };
 
-const LocationPicker = ({ position, onLocationChange, readOnly = false, height = "300px" }) => {
+const LocationPicker = ({ position, onLocationChange, readOnly = false, height = "300px", zoom }) => {
     // Default to Ho Chi Minh City if no position
     const defaultPosition = [10.762622, 106.660172];
     const center = position ? [position.lat, position.lng] : defaultPosition;
@@ -56,7 +57,7 @@ const LocationPicker = ({ position, onLocationChange, readOnly = false, height =
 
                 {!readOnly && <MapEvents onLocationSelect={onLocationChange} />}
 
-                <MapUpdater center={position ? [position.lat, position.lng] : null} />
+                <MapUpdater lat={position?.lat} lng={position?.lng} zoom={zoom} />
 
                 {position && (
                     <Marker position={[position.lat, position.lng]} />
