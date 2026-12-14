@@ -38,7 +38,9 @@ import api from '../../services/api';
 import listingService from '../../services/listingService';
 import { toggleSaveListing } from '../../features/savedListings/savedListingsSlice';
 import Footer from '../../components/layout/Footer';
-import TenantSiteNavbar from '../../components/layout/TenantSiteNavbar';
+import SearchHeader from '../../components/tenant/SearchHeader';
+import { useWardArea } from '../../components/tenant/useWardArea';
+import { byCloseness, listingsAround } from '../../utils/wardArea';
 import provincesData from '../../data/vietnam_provinces.json';
 import { categoryIdsUnder, resolveQuickCategoryTabs } from '../../utils/quickCategories';
 import { getRoleBasePath, isRoomSeeker } from '../../utils/rolePaths';
@@ -326,7 +328,11 @@ const splitImages = (value) => {
   return [];
 };
 
-const ListingCard = ({ item, saved, onToggleSave }) => {
+const distanceText = meters => (meters < 1000
+  ? `${Math.max(100, Math.round(meters / 100) * 100)} m`
+  : `${(meters / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} km`);
+
+const ListingCard = ({ item, ward, saved, onToggleSave }) => {
   const images = splitImages(item.images);
   const cover = images[0] || defaultHeroImage;
   const badge = getPremiumBadge(item);
@@ -369,6 +375,12 @@ const ListingCard = ({ item, saved, onToggleSave }) => {
           <span className="inline-flex items-center gap-1"><Ruler size={18} /> {item.area ? `${item.area}m²` : 'Đang cập nhật'}</span>
           <span className="inline-flex items-center gap-1"><Bed size={18} /> {item.bedrooms ? `${item.bedrooms} PN` : '1 PN'}</span>
         </div>
+        {ward && (item.inWard || item.distance != null) && (
+          <p className="-mt-2 mb-3 flex items-center gap-1 text-[13px] font-medium text-[var(--primary)]">
+            <MapPin size={14} className="shrink-0" />
+            <span className="truncate">{item.inWard ? `Trong ${ward}` : `${distanceText(item.distance)} tới ${ward}`}</span>
+          </p>
+        )}
         <div className="flex items-center justify-between border-t border-[#e2e8f0] pt-4">
           <div className="flex flex-col">
             <span className="text-[12px] text-[#737686]">Giá thuê</span>
@@ -518,6 +530,7 @@ const DiscoverRooms = () => {
   const [roommateOnly, setRoommateOnly] = useState(false);
   const [windowOnly, setWindowOnly] = useState(false);
   const [sortBy, setSortBy] = useState('recommended');
+  const [wardArea, setWardArea] = useWardArea();
   const [listings, setListings] = useState([]);
   const [banners, setBanners] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -574,10 +587,10 @@ const DiscoverRooms = () => {
     }
   }, [searchParams]);
 
-  // The results sit below the hero, so bring them into view when a category is picked.
+  // The results sit below the hero, so bring them into view when a category or a ward is picked.
   useEffect(() => {
-    if (categoryParam && !loading) document.getElementById('discover')?.scrollIntoView();
-  }, [categoryParam, loading]);
+    if ((categoryParam || location.state?.showResults) && !loading) document.getElementById('discover')?.scrollIntoView();
+  }, [categoryParam, location.state, loading]);
 
   // Picking the active category again shows everything.
   const chooseCategory = (id) => {
@@ -589,9 +602,20 @@ const DiscoverRooms = () => {
     });
   };
 
+  // One area at a time: the ward replaces whatever place the search box held.
+  const chooseWard = (next) => {
+    setWardArea(next);
+    if (!next) return;
+    setSelectedLocation(null);
+    setSearchTerm('');
+    document.getElementById('discover')?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const around = useMemo(() => (wardArea ? listingsAround(listings, wardArea) : listings), [listings, wardArea]);
+
   const filtered = useMemo(() => {
     const categoryIds = selectedCategory === 'all' ? null : categoryIdsUnder(categories, selectedCategory);
-    let result = listings.filter(item => {
+    let result = around.filter(item => {
       let matchesSearch = true;
       if (selectedLocation) {
         const cleanAddress = removeAccents(item.address || '').toLowerCase();
@@ -642,18 +666,19 @@ const DiscoverRooms = () => {
       if (aVip && !bVip) return -1;
       if (!aVip && bVip) return 1;
 
-      return new Date(b.created_at || 0) - new Date(a.created_at || 0);
+      // After the promoted listings: nearest the chosen ward, then newest.
+      return (wardArea && byCloseness(a, b)) || new Date(b.created_at || 0) - new Date(a.created_at || 0);
     };
 
     return [...result].sort(sortFunction);
-  }, [listings, categories, searchTerm, selectedLocation, selectedCategory, priceMax, sortBy, areaBucket, selectedAmenities, petsOnly, roommateOnly, windowOnly]);
+  }, [around, wardArea, categories, searchTerm, selectedLocation, selectedCategory, priceMax, sortBy, areaBucket, selectedAmenities, petsOnly, roommateOnly, windowOnly]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / itemsPerPage));
   const visibleListings = filtered.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchTerm, selectedCategory, priceMax, itemsPerPage, sortBy, areaBucket, selectedAmenities, petsOnly, roommateOnly, windowOnly]);
+  }, [wardArea, searchTerm, selectedCategory, priceMax, itemsPerPage, sortBy, areaBucket, selectedAmenities, petsOnly, roommateOnly, windowOnly]);
 
   const heroBanner = banners.find(b => b.type === 'home_banner');
   const heroImage = splitImages(heroBanner?.image_url)[0] || defaultHeroImage;
@@ -661,17 +686,17 @@ const DiscoverRooms = () => {
   const heroSubtitle = heroBanner?.description || (listings.length ? `Đang có ${listings.length} tin cho thuê chờ bạn.` : 'Tìm phòng trọ, căn hộ và nhà nguyên căn cho thuê.');
   
   const newestListings = useMemo(() => {
-    return [...listings]
+    return [...around]
       .sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))
       .slice(0, 5);
-  }, [listings]);
+  }, [around]);
 
   const featuredListings = useMemo(() => {
-    return listings
+    return around
       .filter(item => item.premium_until && new Date(item.premium_until) > new Date())
       .sort((a, b) => Number(b.reputation_score || 0) - Number(a.reputation_score || 0))
       .slice(0, 3);
-  }, [listings]);
+  }, [around]);
 
   const primary = themeConfig.primary_color || '#004ac6';
 
@@ -683,6 +708,7 @@ const DiscoverRooms = () => {
   const resetFilters = () => {
     setSearchTerm('');
     setSelectedLocation(null);
+    setWardArea(null);
     setSearchParams(new URLSearchParams());
     setPriceMax(PRICE_SLIDER_MAX);
     setAreaBucket('all');
@@ -697,40 +723,14 @@ const DiscoverRooms = () => {
     <div className="min-h-screen bg-[#faf8ff] text-[#191b23] pb-16 sm:pb-0">
       <style>{`:root { --primary: ${primary}; } .no-scrollbar::-webkit-scrollbar { display: none; } .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }`}</style>
 
-      <TenantSiteNavbar primaryColor={primary}>
-        <div className="border-t border-[#e2e8f0] bg-white">
-          <div className="mx-auto max-w-[1280px] px-4 md:px-8 py-3 flex items-center gap-3 overflow-x-auto no-scrollbar">
-            <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar scroll-smooth">
-              {[
-                ...quickCategoryTabs,
-                ...(isRoomSeeker(user) ? [{ id: 'roommates', name: 'Tìm bạn cùng phòng' }] : [])
-              ].map(cat => {
-                const isActive = selectedCategory === cat.id;
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => {
-                      if (cat.id === 'roommates') {
-                        navigate(`${getRoleBasePath(user?.role)}/roommates`);
-                        return;
-                      }
-                      chooseCategory(cat.id);
-                    }}
-                    className={`rounded-full border px-4 py-2 text-[13px] whitespace-nowrap transition-colors shrink-0 ${
-                      isActive
-                        ? 'border-[var(--primary)] bg-[var(--primary)] text-white font-bold shadow-sm'
-                        : 'border-[#e2e8f0] text-[#515d81] hover:border-[var(--primary)]/40 hover:text-[var(--primary)] font-semibold'
-                    }`}
-                  >
-                    {cat.name}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      </TenantSiteNavbar>
+      <SearchHeader
+        primaryColor={primary}
+        categories={categories}
+        activeCategory={selectedCategory}
+        onCategory={chooseCategory}
+        ward={wardArea}
+        onWard={chooseWard}
+      />
 
       <main>
         {/* The banner comes from the server: showing the fallback while waiting would flash another one first. */}
@@ -755,6 +755,7 @@ const DiscoverRooms = () => {
                       }}
                       onSelectLocation={(loc) => {
                         setSelectedLocation(loc);
+                        setWardArea(null);
                         setSearchTerm(loc.district ? `${loc.district}, ${loc.province}` : loc.province);
                       }}
                     />
@@ -836,13 +837,22 @@ const DiscoverRooms = () => {
               <div className="mb-4 flex items-center gap-2">
                 <span className="text-[14px] text-[#737686] whitespace-nowrap">Sắp xếp:</span>
                 <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="border-none bg-transparent p-0 text-[14px] font-bold text-[#191b23] outline-none cursor-pointer">
-                  <option value="recommended">Đề xuất</option>
+                  <option value="recommended">{wardArea ? 'Gần phường đã chọn' : 'Đề xuất'}</option>
                   <option value="newest">Mới nhất</option>
                   <option value="price_asc">Giá thấp đến cao</option>
                   <option value="price_desc">Giá cao đến thấp</option>
                 </select>
                 <span className="ml-auto text-[13px] font-medium text-[#737686] whitespace-nowrap">{filtered.length} kết quả</span>
               </div>
+
+              {wardArea && (
+                <p className="mb-4 rounded-lg bg-[#f3f3fe] px-4 py-2.5 text-[13px] text-[#434655]">
+                  {wardArea.center
+                    ? `Đang tìm quanh ${wardArea.ward}, ${wardArea.province}.`
+                    : `Chưa định vị được ${wardArea.ward} nên đang lọc theo ${wardArea.province}.`}
+                  <button type="button" onClick={() => setWardArea(null)} className="ml-2 font-semibold text-[var(--primary)] underline">Xem tất cả khu vực</button>
+                </p>
+              )}
 
               {loading ? (
                 <div className="flex items-center justify-center py-24"><div className="h-10 w-10 animate-spin rounded-full border-2 border-[var(--primary)] border-t-transparent" /></div>
@@ -853,6 +863,7 @@ const DiscoverRooms = () => {
                       <ListingCard
                         key={item.listing_id}
                         item={item}
+                        ward={wardArea?.ward}
                         saved={savedIds.map(Number).includes(Number(item.listing_id))}
                         onToggleSave={!isRoomSeeker(user) ? undefined : async (listingId) => {
                           if (!user) {
@@ -901,7 +912,7 @@ const DiscoverRooms = () => {
               ) : (
                 <div className="rounded-[14px] border border-dashed border-[#c3c6d7] bg-white p-12 text-center">
                   <p className="mb-2 text-[18px] font-semibold text-[#191b23]">Không tìm thấy phòng phù hợp</p>
-                  <p className="text-[14px] text-[#737686]">Thử xóa bộ lọc hoặc thay đổi từ khóa tìm kiếm.</p>
+                  <p className="text-[14px] text-[#737686]">{wardArea && !around.length ? `Chưa có tin nào quanh ${wardArea.ward}. Hãy chọn phường khác hoặc xóa bộ lọc.` : 'Thử xóa bộ lọc hoặc thay đổi từ khóa tìm kiếm.'}</p>
                   <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
                     <button onClick={resetFilters} className="rounded-[8px] bg-[var(--primary)] px-5 py-3 text-[14px] font-semibold text-white">Xóa bộ lọc</button>
                     {(!user || user.role === 'guest') && (
