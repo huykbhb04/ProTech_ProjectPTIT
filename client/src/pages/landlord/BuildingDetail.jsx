@@ -48,6 +48,8 @@ import {
     Pencil
 } from 'lucide-react';
 import LocationPicker from '../../components/LocationPicker';
+import AddressMapPicker from '../../components/landlord/AddressMapPicker';
+import { splitAddress } from '../../utils/geocodeAddress';
 
 const ROOM_STATUS_META = {
     available: { label: 'Phòng trống', bg: 'rgba(199,211,253,0.5)', color: '#515d81', icon: DoorOpen },
@@ -2236,7 +2238,10 @@ const BuildingDetail = () => {
             address: currentBuilding?.address || '',
             type: currentBuilding?.type || 'room',
             totalFloors: currentBuilding?.total_floors || 1,
-            description: currentBuilding?.description || ''
+            description: currentBuilding?.description || '',
+            coordinates: typeof currentBuilding?.coordinates === 'string'
+                ? JSON.parse(currentBuilding.coordinates)
+                : currentBuilding?.coordinates || null
         });
         setShowEditBuilding(true);
     };
@@ -2537,14 +2542,14 @@ const BuildingDetail = () => {
             {/* Modal: Chỉnh sửa tòa nhà */}
             {showEditBuilding && (
                 <div className="fixed inset-0 z-[60] flex items-center justify-center p-4" style={{ backgroundColor: 'rgba(12,26,58,0.5)' }}>
-                    <div className="relative w-full max-w-lg rounded-[16px] bg-white shadow-xl overflow-hidden" style={{ fontFamily: "'Be Vietnam Pro', sans-serif" }}>
-                        <div className="flex items-center justify-between px-6 py-4 border-b" style={{ borderColor: '#c3c6d7', backgroundColor: '#faf8ff' }}>
+                    <div className="relative flex max-h-[90vh] w-full max-w-lg flex-col rounded-[16px] bg-white shadow-xl overflow-hidden" style={{ fontFamily: "'Be Vietnam Pro', sans-serif" }}>
+                        <div className="flex shrink-0 items-center justify-between px-6 py-4 border-b" style={{ borderColor: '#c3c6d7', backgroundColor: '#faf8ff' }}>
                             <h2 className="text-[20px] font-semibold text-[#191b23]">Chỉnh sửa tòa nhà</h2>
                             <button type="button" onClick={() => setShowEditBuilding(false)} className="p-2 hover:bg-[#f3f3fe] rounded-lg transition-colors">
                                 <X style={{ color: '#737686', width: 20, height: 20 }} />
                             </button>
                         </div>
-                        <form onSubmit={handleSaveBuilding} className="p-6 space-y-5">
+                        <form onSubmit={handleSaveBuilding} className="min-h-0 overflow-y-auto p-6 space-y-5">
                             <div>
                                 <label className="block text-[13px] font-semibold text-[#191b23] mb-1.5">Tên tòa nhà</label>
                                 <input
@@ -2563,6 +2568,15 @@ const BuildingDetail = () => {
                                     style={{ borderColor: '#c3c6d7' }}
                                     value={buildingForm.address}
                                     onChange={(e) => setBuildingForm({ ...buildingForm, address: e.target.value })}
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-[13px] font-semibold text-[#191b23] mb-1.5">Vị trí bản đồ</label>
+                                <AddressMapPicker
+                                    {...splitAddress(buildingForm.address)}
+                                    keepPin
+                                    position={buildingForm.coordinates}
+                                    onChange={coordinates => setBuildingForm(prev => ({ ...prev, coordinates }))}
                                 />
                             </div>
                             <div className="grid grid-cols-2 gap-4">
