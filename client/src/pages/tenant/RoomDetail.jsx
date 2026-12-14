@@ -36,9 +36,9 @@ import BookingModal from '../../components/tenant/BookingModal';
 import LandlordCard from '../../components/tenant/LandlordCard';
 import NearbyPlacesModal from '../../components/tenant/NearbyPlacesModal';
 import { getRoleBasePath, isRoomSeeker } from '../../utils/rolePaths';
-import TenantSiteNavbar from '../../components/layout/TenantSiteNavbar';
+import SearchHeader from '../../components/tenant/SearchHeader';
+import { saveWard, useWardArea } from '../../components/tenant/useWardArea';
 import { toggleSaveListing } from '../../features/savedListings/savedListingsSlice';
-import { resolveQuickCategoryTabs } from '../../utils/quickCategories';
 
 const AMENITY_MAP = {
     fridge: { label: 'Tủ lạnh', icon: Refrigerator },
@@ -151,6 +151,7 @@ const RoomDetail = () => {
     const { id } = useParams();
     const navigate = useNavigate();
     const location = useLocation();
+    const [wardArea] = useWardArea();
     const dispatch = useDispatch();
     const { user } = useSelector(state => state.auth);
     const { savedIds } = useSelector(state => state.savedListings);
@@ -370,7 +371,6 @@ const RoomDetail = () => {
         return imgs.length > 0 ? imgs : ['https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?q=80&w=2670&auto=format&fit=crop'];
     }, [listing]);
 
-    const quickCategoryTabs = useMemo(() => resolveQuickCategoryTabs(categories), [categories]);
 
     const amenities = useMemo(() => {
         try {
@@ -470,27 +470,16 @@ const RoomDetail = () => {
     return (
         <div className="min-h-screen bg-[#faf8ff] text-[#191b23]">
             <style>{`.no-scrollbar::-webkit-scrollbar { display: none; } .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }`}</style>
-            <TenantSiteNavbar>
-                <div className="border-t border-[#c3c6d7]/40 bg-white">
-                    <div className="mx-auto max-w-[1280px] px-4 md:px-8 py-2.5 flex items-center gap-6 overflow-x-auto no-scrollbar scroll-smooth">
-                        {[
-                            ...quickCategoryTabs,
-                            ...(isRoomSeeker(user) ? [{ id: 'roommates', name: 'Tìm bạn cùng phòng' }] : [])
-                        ].map(cat => {
-                            const targetUrl = cat.id === 'roommates' ? `${basePath}/roommates` : `/guest/discover?category=${cat.id}`;
-                            return (
-                                <Link
-                                    key={cat.id}
-                                    className="text-[13px] font-bold text-[#434655] hover:text-[#004ac6] transition-colors whitespace-nowrap py-1"
-                                    to={targetUrl}
-                                >
-                                    {cat.name}
-                                </Link>
-                            );
-                        })}
-                    </div>
-                </div>
-            </TenantSiteNavbar>
+            <SearchHeader
+                categories={categories}
+                onCategory={id => navigate(`/guest/discover?category=${id}`)}
+                ward={wardArea}
+                onWard={next => {
+                    // Saved before leaving, so the search page opens on this ward.
+                    saveWard(next);
+                    navigate('/guest/discover', { state: { showResults: true } });
+                }}
+            />
 
             <main className="mx-auto max-w-[1280px] px-4 py-8 md:px-8">
                 <div className="mb-6 flex items-center justify-between">
@@ -596,7 +585,7 @@ const RoomDetail = () => {
                         </section>
                     </div>
 
-                    <div className="col-span-12 lg:col-span-4 xl:col-span-3 space-y-6 lg:sticky lg:top-24">
+                    <div className="col-span-12 lg:col-span-4 xl:col-span-3 space-y-6 lg:sticky lg:top-36">
                         <aside className="space-y-6 mb-8">
                             <h3 className="text-[18px] font-semibold text-[#191b23]">Tin nổi bật</h3>
                             <div className="space-y-4">

@@ -5,7 +5,7 @@ const SEARCH_URL = 'https://photon.komoot.io/api/';
 const TIMEOUT_MS = 8000;
 
 // "Phường Mộ Lao" and "Mỗ Lao" are the same place.
-const core = (name = '') => name
+export const core = (name = '') => name
     .toLowerCase()
     .replace(/đ/g, 'd')
     .normalize('NFD')
@@ -14,7 +14,7 @@ const core = (name = '') => name
     .replace(/\s+/g, ' ')
     .trim();
 
-const metersBetween = (a, b) => {
+export const metersBetween = (a, b) => {
     const rad = value => value * Math.PI / 180;
     const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2
         + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
@@ -30,9 +30,11 @@ const toPoint = ({ geometry, properties }) => ({
 // The service blocks callers who ask too much, so answers are remembered.
 const answers = new WeakMap();
 
-const search = async (query, { near, tag }, { fetchImpl, signal }) => {
+export const searchPlaces = async (query, { near, tag }, { fetchImpl, signal }) => {
     const url = new URL(SEARCH_URL);
     url.searchParams.set('q', query);
+    // Without this the names follow the browser's language: "Ha Dong District".
+    url.searchParams.set('lang', 'default');
     url.searchParams.set('limit', '10');
     if (tag) url.searchParams.set('osm_tag', tag);
     if (near) {
@@ -81,13 +83,13 @@ export const geocodeAddress = async (address, { fetchImpl = fetch, signal } = {}
     // Numbered districts only show up as boundaries; some places have no boundary at all.
     // These searches may throw: that tells "service down" from "not found".
     const query = district ? `${district} ${city}` : city;
-    const anchor = pick(await search(query, { tag: 'boundary' }, options)) ?? pick(await search(query, {}, options));
+    const anchor = pick(await searchPlaces(query, { tag: 'boundary' }, options)) ?? pick(await searchPlaces(query, {}, options));
     if (!anchor) return null;
 
     let best = { lat: anchor.lat, lng: anchor.lng, level: district ? 'district' : 'province' };
     const closest = async (query, searchOptions, matches, within) => {
         try {
-            const results = await search(query, searchOptions, options);
+            const results = await searchPlaces(query, searchOptions, options);
             return results.find(place => matches(place) && metersBetween(searchOptions.near, place) <= within);
         } catch (error) {
             if (signal?.aborted) throw error;
