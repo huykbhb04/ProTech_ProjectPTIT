@@ -1,10 +1,11 @@
 import { useAuth } from '../context/auth';
+import { canSaveListings } from './roles';
 import { useLoad } from './useLoad';
 
 // Saving is a guest feature on the website; tenants do not get it.
 export function useSaved() {
     const { api, user } = useAuth();
-    const guest = user?.role === 'guest';
+    const guest = canSaveListings(user?.role);
     const { data, setData, reload } = useLoad(
         async () => (guest ? (await api.request('/saved-listings/ids')).map(Number) : []),
         [api, guest],

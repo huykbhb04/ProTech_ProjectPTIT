@@ -3,12 +3,12 @@ import { Pressable, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 
-import { Button, Card, Chips, Empty, ErrorBox, Field, Loading, Screen, Scroll, styles } from '../components/ui';
-import { useAuth } from '../context/auth';
-import { formatMoney } from '../lib/booking';
-import { DISTRICTS, formFromProfile, profileError, profilePayload } from '../lib/roommate';
-import { useLoad } from '../lib/useLoad';
-import { colors } from '../theme';
+import { Button, Card, Chips, Empty, ErrorBox, Field, Loading, Screen, Scroll, styles } from '../../components/ui';
+import { useAuth } from '../../context/auth';
+import { formatMoney } from '../../lib/booking';
+import { DISTRICTS, formFromProfile, profileError, profilePayload } from '../../lib/roommate';
+import { useLoad } from '../../lib/useLoad';
+import { colors } from '../../theme';
 
 const options = pairs => pairs.map(([value, label]) => ({ value, label }));
 const times = list => list.map(value => ({ value, label: value }));
@@ -90,7 +90,7 @@ export default function Roommates() {
     const districts = Object.keys(DISTRICTS).concat(form?.area && !DISTRICTS[form.area.label] ? [form.area.label] : []);
 
     return (
-        <Screen back title="Tìm bạn ở ghép" edges={['top', 'left', 'right', 'bottom']}>
+        <Screen title="Tìm bạn ở ghép">
             <ErrorBox message={own.error} onRetry={own.reload} />
             {!form ? (own.error ? null : <Loading />) : (
                 <Scroll>

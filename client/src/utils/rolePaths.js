@@ -4,3 +4,7 @@
 // thuộc tenant một cách mập mờ. Dùng helper này thay vì hardcode "/tenant" ở
 // những chỗ dùng chung cho cả hai role.
 export const getRoleBasePath = (role) => (role === 'tenant' ? '/tenant' : '/guest');
+
+// Saving listings and finding roommates belong to people still looking for a room.
+// A visitor sees them too and is asked to sign in.
+export const isRoomSeeker = (user) => !user || user.role === 'guest';

@@ -9,7 +9,6 @@ export const QUICK_CATEGORY_SLUGS = [
     { slug: 'nha-nguyen-can', fallbackName: 'Nhà nguyên căn' },
     { slug: 'can-ho', fallbackName: 'Căn hộ chung cư' },
     { slug: 'chung-cu-mini', fallbackName: 'Căn hộ mini' },
-    { slug: 'o-ghep', fallbackName: 'Ở ghép' },
 ];
 
 export const findCategoryBySlug = (cats, slug) => {
@@ -34,4 +33,22 @@ export const resolveQuickCategoryTabs = (categories) => {
             return { id: String(match.category_id), name: match.name || fallbackName };
         })
         .filter(Boolean);
+};
+
+const findCategoryById = (cats, id) => {
+    for (const cat of cats || []) {
+        const found = String(cat.category_id) === String(id) ? cat : findCategoryById(cat.children, id);
+        if (found) return found;
+    }
+    return null;
+};
+
+const hasOwnTab = cat => QUICK_CATEGORY_SLUGS.some(tab => tab.slug === cat.slug);
+
+// The ids a category filter should accept: the category and what is under it,
+// except sub-categories that have a tab of their own.
+export const categoryIdsUnder = (categories, id) => {
+    const collect = cat => [cat.category_id, ...(cat.children || []).filter(child => !hasOwnTab(child)).flatMap(collect)];
+    const root = findCategoryById(categories, id);
+    return new Set(root ? collect(root) : [Number(id)]);
 };

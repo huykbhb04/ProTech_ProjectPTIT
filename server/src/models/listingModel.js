@@ -38,6 +38,7 @@ class Listing {
                    b.name as building_name, b.address_full as address, b.type as type,
                    b.coordinates, b.has_elevator as building_has_elevator,
                    ps.badge_type as premium_badge,
+                   c.category_id as effective_category_id,
                    c.name as category_name, c.slug as category_slug, c.icon as category_icon, c.color as category_color,
                    u.reputation_score
             FROM room_listings rl
@@ -45,7 +46,15 @@ class Listing {
             JOIN buildings b ON r.building_id = b.building_id
             JOIN users u ON b.landlord_id = u.user_id
             LEFT JOIN premium_services ps ON rl.premium_service_id = ps.service_id
-            LEFT JOIN categories c ON rl.category_id = c.category_id
+            -- The posting form has no category field, so fall back to the building's type.
+            LEFT JOIN categories c ON c.category_id = COALESCE(rl.category_id, (
+                SELECT category_id FROM categories WHERE slug = CASE b.type
+                    WHEN 'room' THEN 'phong-tro'
+                    WHEN 'mini_apartment' THEN 'chung-cu-mini'
+                    WHEN 'house' THEN 'nha-nguyen-can'
+                    WHEN 'apartment' THEN 'can-ho'
+                END
+                LIMIT 1))
             WHERE rl.status = 'active'
               AND r.status = 'available'
               AND (rl.expires_at IS NULL OR rl.expires_at > NOW())
@@ -59,8 +68,9 @@ class Listing {
         // Debug: Log count
         console.log(`[getAllActive] Returned ${rows.length} active listings (Current UNIX TS: ${nowTs})`);
 
-        return rows.map(r => ({
+        return rows.map(({ effective_category_id, ...r }) => ({
             ...r,
+            category_id: effective_category_id ?? r.category_id,
             amenities: r.amenities || r.room_amenities,
             coordinates: typeof r.coordinates === 'string' ? JSON.parse(r.coordinates) : r.coordinates,
             images: typeof r.images === 'string' ? JSON.parse(r.images) : r.images
@@ -254,6 +264,30 @@ class Listing {
             };
         }
         return null;
+    }
+
+    // What a visitor may know about the person renting out the room.
+    static async getLandlordProfile(landlordId) {
+        const [rows] = await db.execute(`
+            SELECT u.is_verified, u.created_at,
+                   (SELECT COUNT(*)
+                    FROM room_listings rl
+                    JOIN rooms r ON rl.room_id = r.room_id
+                    JOIN buildings b ON r.building_id = b.building_id
+                    WHERE b.landlord_id = u.user_id
+                      AND rl.status = 'active'
+                      AND r.status = 'available'
+                      AND (rl.expires_at IS NULL OR rl.expires_at > NOW())) AS listing_count
+            FROM users u
+            WHERE u.user_id = ?
+        `, [landlordId]);
+
+        if (!rows[0]) return null;
+        return {
+            is_verified: Boolean(rows[0].is_verified),
+            joined_at: rows[0].created_at,
+            listing_count: Number(rows[0].listing_count)
+        };
     }
 
     static async incrementView(listingId) {

@@ -7,7 +7,7 @@ import billService from '../../services/billService';
 import {
     Building2, Zap, Droplets, Wrench, ArrowRight,
     Wallet, MapPin, FileText, Search, Calendar,
-    Users, Loader2, X
+    Loader2, X
 } from 'lucide-react';
 
 const formatMoney = (value) => `${new Intl.NumberFormat('vi-VN').format(Number(value || 0))}đ`;
@@ -255,27 +255,6 @@ const TenantDashboard = () => {
                     </div>
                 </section>
             )}
-
-            {/* Roommate CTA */}
-            <Link
-                to="/tenant/roommates"
-                className="relative flex flex-col items-center gap-8 overflow-hidden rounded-xl p-8 text-white md:flex-row"
-                style={{ backgroundColor: '#0c1a3a' }}
-            >
-                <div className="relative z-10 flex-1 space-y-3">
-                    <span className="text-[12px] font-semibold uppercase tracking-widest" style={{ color: '#b4c5ff' }}>Cộng đồng</span>
-                    <h3 className="text-[24px] font-semibold">Bạn đang tìm người ở ghép?</h3>
-                    <p className="max-w-xl text-[16px]" style={{ color: '#b9c6ef' }}>
-                        Kết nối với những người có cùng phong cách sống và sở thích trong cộng đồng PropTech để chia sẻ chi phí và niềm vui.
-                    </p>
-                    <span className="mt-4 inline-flex items-center gap-2 rounded-lg px-6 py-3 text-[14px] font-medium text-white" style={{ backgroundColor: '#2563eb' }}>
-                        Tìm bạn chung phòng ngay <ArrowRight size={16} />
-                    </span>
-                </div>
-                <div className="relative z-10 shrink-0">
-                    <Users size={64} style={{ color: '#b4c5ff' }} />
-                </div>
-            </Link>
 
             {showMaintenanceModal && (
                 <MaintenanceModal
