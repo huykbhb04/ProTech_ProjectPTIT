@@ -1,4 +1,15 @@
 const db = require('../config/database');
+// The posting form has no category field, so a listing without one takes its building's type.
+const CATEGORY_JOIN = `
+            LEFT JOIN categories c ON c.category_id = COALESCE(rl.category_id, (
+                SELECT category_id FROM categories WHERE slug = CASE b.type
+                    WHEN 'room' THEN 'phong-tro'
+                    WHEN 'mini_apartment' THEN 'chung-cu-mini'
+                    WHEN 'house' THEN 'nha-nguyen-can'
+                    WHEN 'apartment' THEN 'can-ho'
+                END
+                LIMIT 1))`;
+
 const MlDataset = require('./mlDatasetModel');
 
 class Listing {
@@ -46,15 +57,7 @@ class Listing {
             JOIN buildings b ON r.building_id = b.building_id
             JOIN users u ON b.landlord_id = u.user_id
             LEFT JOIN premium_services ps ON rl.premium_service_id = ps.service_id
-            -- The posting form has no category field, so fall back to the building's type.
-            LEFT JOIN categories c ON c.category_id = COALESCE(rl.category_id, (
-                SELECT category_id FROM categories WHERE slug = CASE b.type
-                    WHEN 'room' THEN 'phong-tro'
-                    WHEN 'mini_apartment' THEN 'chung-cu-mini'
-                    WHEN 'house' THEN 'nha-nguyen-can'
-                    WHEN 'apartment' THEN 'can-ho'
-                END
-                LIMIT 1))
+            ${CATEGORY_JOIN}
             WHERE rl.status = 'active'
               AND r.status = 'available'
               AND (rl.expires_at IS NULL OR rl.expires_at > NOW())
@@ -240,7 +243,8 @@ class Listing {
     static async getByRoomId(roomId) {
         const [rows] = await db.execute(`
             SELECT rl.*, r.room_number, r.area, r.floor, r.images, r.amenities as room_amenities,
-                   r.bedrooms, r.bathrooms, r.has_ac, r.has_water_heater, r.has_parking,
+                   r.bedrooms, r.bathrooms, r.max_occupants, c.name as category_name,
+                   r.has_ac, r.has_water_heater, r.has_parking,
                    r.has_wifi, r.has_balcony, r.has_private_bathroom,
                    COALESCE(r.has_elevator, b.has_elevator, 0) as has_elevator,
                    b.has_elevator as building_has_elevator,
@@ -251,6 +255,7 @@ class Listing {
             JOIN rooms r ON rl.room_id = r.room_id
             JOIN buildings b ON r.building_id = b.building_id
             JOIN users u ON b.landlord_id = u.user_id
+            ${CATEGORY_JOIN}
             WHERE rl.room_id = ?
         `, [roomId]);
 

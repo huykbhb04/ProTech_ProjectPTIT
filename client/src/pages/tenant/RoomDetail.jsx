@@ -13,6 +13,7 @@ import {
     Droplets,
     Heart,
     MapPin,
+    MapPinned,
     Ruler,
     Share2,
     ShieldCheck,
@@ -33,6 +34,7 @@ import bookingService from '../../services/bookingService';
 import chatService from '../../services/chatService';
 import BookingModal from '../../components/tenant/BookingModal';
 import LandlordCard from '../../components/tenant/LandlordCard';
+import NearbyPlacesModal from '../../components/tenant/NearbyPlacesModal';
 import { getRoleBasePath, isRoomSeeker } from '../../utils/rolePaths';
 import TenantSiteNavbar from '../../components/layout/TenantSiteNavbar';
 import { toggleSaveListing } from '../../features/savedListings/savedListingsSlice';
@@ -87,8 +89,11 @@ const timeAgo = (dateString) => {
     return `${diffDays} ngày trước`;
 };
 
+// Above this a water price is a flat charge per person, not a price per cubic metre.
+const isFlatWaterPrice = price => Number(price) > 30000;
+
 const CostEstimator = ({ rentPrice = 0, electricPrice = 0, waterPrice = 0, servicePrice = 0 }) => {
-    const isFlatWater = waterPrice > 30000;
+    const isFlatWater = isFlatWaterPrice(waterPrice);
     const [electricUsage, setElectricUsage] = useState(90);
     const [waterUsage, setWaterUsage] = useState(5);
 
@@ -155,6 +160,7 @@ const RoomDetail = () => {
     const [loading, setLoading] = useState(true);
     const [activeImage, setActiveImage] = useState(0);
     const [showLightbox, setShowLightbox] = useState(false);
+    const [showNearby, setShowNearby] = useState(false);
     const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
     const [hasBooking, setHasBooking] = useState(false);
     const [vipListings, setVipListings] = useState([]);
@@ -422,13 +428,24 @@ const RoomDetail = () => {
     if (!listing) return <div className="flex min-h-[400px] flex-col items-center justify-center gap-4 bg-[#faf8ff] px-4 text-center"><TriangleAlert size={40} className="text-amber-500" /><h2 className="text-[24px] font-semibold text-[#191b23]">Không tìm thấy phòng trọ này</h2><Link to="/guest/discover" className="rounded-[8px] bg-[#004ac6] px-5 py-3 text-[14px] font-semibold text-white">Quay lại tìm kiếm</Link></div>;
 
     const isVip = listing.premium_until && new Date(listing.premium_until) > new Date();
-    const tags = [listing.category_name || 'Master Suite', listing.building_name || 'Vinhomes Central Park', listing.address || 'District 1, HCMC'];
+    const tags = [listing.category_name, listing.building_name, listing.address].filter(Boolean);
     const stats = [
         { label: 'Giá thuê hàng tháng', value: `${formatCurrency(listing.rent_price)} VNĐ`, accent: true },
         { label: 'Diện tích', value: `${listing.area || '—'} m²` },
         { label: 'Tiền đặt cọc', value: listing.deposit_amount ? `${formatCurrency(listing.deposit_amount)} VNĐ` : 'Không yêu cầu' },
-        { label: 'Số người ở', value: `Tối đa ${listing.max_occupants || 2} người` },
-    ];
+        listing.max_occupants && { label: 'Số người ở', value: `Tối đa ${listing.max_occupants} người` },
+    ].filter(Boolean);
+
+    // Prices are copied from the room. A meter price of 0 means "not set"; a service fee of 0 means free.
+    const vnd = value => `${formatCurrency(value)}đ`;
+    const utilities = [
+        Number(listing.electricity_price) > 0 && { label: 'Giá điện', value: vnd(listing.electricity_price), unit: '/kWh' },
+        Number(listing.water_price) > 0 && { label: 'Giá nước', value: vnd(listing.water_price), unit: isFlatWaterPrice(listing.water_price) ? '/người' : '/m³' },
+        listing.service_price != null && (Number(listing.service_price) > 0
+            ? { label: 'Phí dịch vụ', value: vnd(listing.service_price), unit: '/tháng' }
+            : { label: 'Phí dịch vụ', value: 'Miễn phí' }),
+    ].filter(Boolean);
+    if (utilities.length) utilities[0].newRow = true;
     const rawAmenityEntries = Object.entries(amenities).filter(([, value]) => Boolean(value));
     const existingKeys = new Set(rawAmenityEntries.map(([k]) => k));
     const booleanAmenityFlags = [
@@ -515,10 +532,13 @@ const RoomDetail = () => {
                             </div>
                             <h1 className="mb-6 text-[30px] font-semibold leading-10 text-[#191b23] md:text-[36px] md:leading-[44px]">{listing.title}</h1>
                             <div className="grid grid-cols-2 gap-6 border-y border-[#c3c6d7] py-6 md:grid-cols-4">
-                                {stats.map(stat => (
-                                    <div key={stat.label} className="flex flex-col">
+                                {[...stats, ...utilities].map(stat => (
+                                    <div key={stat.label} className={`flex flex-col ${stat.newRow ? 'md:col-start-1' : ''}`}>
                                         <span className="mb-1 text-[12px] font-medium uppercase tracking-wider text-[#434655]">{stat.label}</span>
-                                        <span className={`text-[24px] font-semibold ${stat.accent ? 'text-[#004ac6]' : 'text-[#191b23]'}`}>{stat.value}</span>
+                                        <span className={`text-[24px] font-semibold ${stat.accent ? 'text-[#004ac6]' : 'text-[#191b23]'}`}>
+                                            {stat.value}
+                                            {stat.unit && <span className="text-[14px] font-medium text-[#737686]">{stat.unit}</span>}
+                                        </span>
                                     </div>
                                 ))}
                             </div>
@@ -549,7 +569,17 @@ const RoomDetail = () => {
                         </section>
 
                         <section>
-                            <h2 className="mb-4 text-[24px] font-semibold text-[#191b23]">Vị trí bản đồ</h2>
+                            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                                <h2 className="text-[24px] font-semibold text-[#191b23]">Vị trí bản đồ</h2>
+                                {/* Without a pinned position there is nothing to measure from. */}
+                                {listing.coordinates?.lat && (
+                                    <button type="button" onClick={() => setShowNearby(true)} className="flex items-center gap-2 rounded-[8px] bg-[#004ac6] px-4 py-2 text-[14px] font-medium text-white hover:bg-[#2563eb]">
+                                        <MapPinned size={16} />
+                                        Tiện ích xung quanh
+                                    </button>
+                                )}
+                            </div>
+                            {showNearby && <NearbyPlacesModal roomId={listing.room_id} roomName={listing.title} onClose={() => setShowNearby(false)} />}
                             <div className="relative h-80 overflow-hidden rounded-[14px] border border-[#c3c6d7] bg-[#ededf9]">
                                 <iframe
                                     title="map"
