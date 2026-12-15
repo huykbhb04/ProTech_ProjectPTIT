@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Droplets, Loader2, Send, X, Zap } from 'lucide-react';
+import { Droplets, Loader2, Save, Send, X, Zap } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import api from '../../services/api';
 import billService from '../../services/billService';
@@ -100,26 +100,38 @@ const SummaryRow = ({ label, value }) => (
     </div>
 );
 
-const CreateInvoiceModal = ({ onClose, onCreated }) => {
+// Passing `bill` (an invoice that is not paid yet) turns the form into an editor for it.
+const CreateInvoiceModal = ({ bill, onClose, onCreated }) => {
+    const editing = Boolean(bill);
     const [contracts, setContracts] = useState(null);
-    const [form, setForm] = useState({
+    const [form, setForm] = useState(() => (editing ? {
+        contract_id: String(bill.contract_id),
+        billing_month: String(bill.billing_month).slice(0, 7),
+        due_date: String(bill.due_date).slice(0, 10),
+        room_rent: String(Math.round(Number(bill.room_rent))),
+        electricity_old: String(bill.electricity_old ?? ''),
+        electricity_new: String(bill.electricity_new ?? ''),
+        water_old: String(bill.water_old ?? ''),
+        water_new: String(bill.water_new ?? ''),
+    } : {
         contract_id: '',
         billing_month: toDateInput(new Date()).slice(0, 7),
         due_date: '',
         room_rent: '',
         ...EMPTY_READINGS,
-    });
+    }));
     const [preview, setPreview] = useState({ key: '', data: null, error: '' });
     const [sending, setSending] = useState(false);
 
     useEffect(() => {
+        if (editing) return;
         api.get('/contracts/landlord/list')
             .then((res) => setContracts((res.data || []).filter((c) => c.status === 'active')))
             .catch(() => {
                 setContracts([]);
                 toast.error('Không tải được danh sách hợp đồng.');
             });
-    }, []);
+    }, [editing]);
 
     const payload = {
         contract_id: form.contract_id,
@@ -138,7 +150,7 @@ const CreateInvoiceModal = ({ onClose, onCreated }) => {
         if (!request.contract_id || !request.billing_month) return undefined;
         let stale = false;
         const timer = setTimeout(() => {
-            billService.previewBill(request)
+            (editing ? billService.previewBillEdit(bill.bill_id, request) : billService.previewBill(request))
                 .then((data) => { if (!stale) setPreview({ key: payloadKey, data, error: '' }); })
                 .catch((err) => {
                     if (!stale) setPreview({ key: payloadKey, data: null, error: err.response?.data?.message || 'Không tính được hóa đơn.' });
@@ -148,7 +160,7 @@ const CreateInvoiceModal = ({ onClose, onCreated }) => {
             stale = true;
             clearTimeout(timer);
         };
-    }, [payloadKey]);
+    }, [payloadKey, editing, bill?.bill_id]);
 
     const setField = (name, value) => setForm((prev) => ({ ...prev, [name]: value }));
 
@@ -175,12 +187,15 @@ const CreateInvoiceModal = ({ onClose, onCreated }) => {
         if (!canSend) return;
         setSending(true);
         try {
-            const result = await billService.createBill({ ...payload, due_date: form.due_date });
+            const invoice = { ...payload, due_date: form.due_date };
+            const result = editing
+                ? await billService.updateBill(bill.bill_id, invoice)
+                : await billService.createBill(invoice);
             toast.success(result.message || 'Đã gửi hóa đơn cho người thuê.');
             onCreated();
             onClose();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Không thể gửi hóa đơn.');
+            toast.error(err.response?.data?.message || (editing ? 'Không thể lưu hóa đơn.' : 'Không thể gửi hóa đơn.'));
             setSending(false);
         }
     };
@@ -198,7 +213,7 @@ const CreateInvoiceModal = ({ onClose, onCreated }) => {
                 style={{ fontFamily: "'Be Vietnam Pro', sans-serif" }}
             >
                 <div className="flex items-center justify-between px-6 py-4 border-b border-[#e2e8f0] bg-[#faf8ff]">
-                    <h3 id="invoice-modal-title" className="text-xl font-bold text-[#0c1a3a]">Tạo hóa đơn mới</h3>
+                    <h3 id="invoice-modal-title" className="text-xl font-bold text-[#0c1a3a]">{editing ? 'Sửa hóa đơn' : 'Tạo hóa đơn mới'}</h3>
                     <button type="button" onClick={onClose} aria-label="Đóng" className="p-2 rounded-lg hover:bg-[#f1f4fb]">
                         <X size={18} />
                     </button>
@@ -206,6 +221,12 @@ const CreateInvoiceModal = ({ onClose, onCreated }) => {
 
                 <form onSubmit={handleSubmit} className="flex flex-col min-h-0">
                     <div className="overflow-y-auto p-6 space-y-4">
+                        {editing ? (
+                            <div className="rounded-lg bg-[#f3f3fe] px-3 py-2.5 text-sm text-[#191b23]">
+                                <span className="font-bold">Phòng {bill.room_number}</span> · {bill.tenant_name}
+                                <span className="block text-xs text-[#737686]">Hóa đơn #{bill.bill_id} · chưa thanh toán</span>
+                            </div>
+                        ) : (
                         <div>
                             <label className={LABEL} htmlFor="contract_id">Hợp đồng đang hoạt động</label>
                             <select
@@ -226,6 +247,7 @@ const CreateInvoiceModal = ({ onClose, onCreated }) => {
                                 <p className="mt-1 text-xs text-[#737686]">Chưa có hợp đồng nào đang hoạt động.</p>
                             )}
                         </div>
+                        )}
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
@@ -234,9 +256,10 @@ const CreateInvoiceModal = ({ onClose, onCreated }) => {
                                     id="billing_month"
                                     type="month"
                                     required
+                                    disabled={editing}
                                     value={form.billing_month}
                                     onChange={(e) => setField('billing_month', e.target.value)}
-                                    className={INPUT}
+                                    className={`${INPUT} disabled:bg-[#f3f3fe] disabled:text-[#434655]`}
                                 />
                             </div>
                             <div>
@@ -245,7 +268,7 @@ const CreateInvoiceModal = ({ onClose, onCreated }) => {
                                     id="due_date"
                                     type="date"
                                     required
-                                    min={toDateInput(new Date())}
+                                    min={editing ? [toDateInput(new Date()), form.due_date].sort()[0] : toDateInput(new Date())}
                                     value={form.due_date}
                                     onChange={(e) => setField('due_date', e.target.value)}
                                     className={INPUT}
@@ -317,8 +340,8 @@ const CreateInvoiceModal = ({ onClose, onCreated }) => {
                             disabled={!canSend}
                             className="w-full flex items-center justify-center gap-2 py-3 rounded-lg bg-[#2563eb] hover:bg-[#004ac6] text-white font-bold transition-colors disabled:opacity-50"
                         >
-                            {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
-                            {sending ? 'Đang gửi...' : 'Gửi hóa đơn cho người thuê'}
+                            {sending ? <Loader2 size={16} className="animate-spin" /> : editing ? <Save size={16} /> : <Send size={16} />}
+                            {sending ? (editing ? 'Đang lưu...' : 'Đang gửi...') : (editing ? 'Lưu thay đổi' : 'Gửi hóa đơn cho người thuê')}
                         </button>
                     </div>
                 </form>

@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
     Download, Loader, Plus, Search, Bell,
     Receipt, Clock, CheckCircle, TriangleAlert, ChevronLeft, ChevronRight as ChevronRightIcon
@@ -7,6 +7,7 @@ import {
 import api from '../../services/api';
 import notificationService from '../../services/notificationService';
 import CreateInvoiceModal from '../../components/landlord/CreateInvoiceModal';
+import BillDetailModal from '../../components/landlord/BillDetailModal';
 
 const TopAppBar = ({ unreadCount }) => (
     <header
@@ -138,6 +139,11 @@ const FILTERS = [
 
 const LandlordBills = () => {
     const navigate = useNavigate();
+    // Link cũ /landlord/bills/:id vẫn mở thẳng popup chi tiết.
+    const { id: linkedBillId } = useParams();
+    const [pickedBillId, setOpenBillId] = useState(null);
+    const openBillId = pickedBillId ?? linkedBillId;
+    const [editBill, setEditBill] = useState(null);
     const [bills, setBills] = useState([]);
     const [stats, setStats] = useState({ total: 0, pending: 0, confirmed: 0, paid: 0, overdue: 0, totalRevenue: 0 });
     const [loading, setLoading] = useState(true);
@@ -167,6 +173,21 @@ const LandlordBills = () => {
     useEffect(() => { fetchBills(); }, []);
 
     const openCreateModal = () => setShowCreateModal(true);
+
+    const closeDetail = useCallback(() => {
+        setOpenBillId(null);
+        if (linkedBillId) navigate('/landlord/bills', { replace: true });
+    }, [linkedBillId, navigate]);
+
+    // Sửa hóa đơn: form thay popup chi tiết, lưu hoặc hủy xong thì quay lại chi tiết.
+    const startEdit = (bill) => {
+        setEditBill(bill);
+        closeDetail();
+    };
+    const finishEdit = () => {
+        setOpenBillId(editBill.bill_id);
+        setEditBill(null);
+    };
 
     const filtered = bills.filter(b => {
         const matchesFilter = filter === 'all' ? true : b.status === filter;
@@ -346,7 +367,7 @@ const LandlordBills = () => {
                                     key={bill.bill_id}
                                     className="hover:bg-[#faf8ff] transition-colors cursor-pointer group"
                                     style={{ borderColor: '#e2e8f0' }}
-                                    onClick={() => navigate(`/landlord/bills/${bill.bill_id}`)}
+                                    onClick={() => setOpenBillId(bill.bill_id)}
                                 >
                                     <td className="px-6 py-4">
                                         <div className="flex flex-col">
@@ -375,7 +396,7 @@ const LandlordBills = () => {
                                     </td>
                                     <td className="px-6 py-4 text-right">
                                         <button
-                                            onClick={(e) => { e.stopPropagation(); navigate(`/landlord/bills/${bill.bill_id}`); }}
+                                            onClick={(e) => { e.stopPropagation(); setOpenBillId(bill.bill_id); }}
                                             className="text-[#003b9e] text-sm font-semibold hover:underline decoration-2 underline-offset-4"
                                         >
                                             Chi tiết
@@ -402,6 +423,14 @@ const LandlordBills = () => {
             >
                 <Plus style={{ width: 28, height: 28 }} />
             </button>
+
+            {openBillId && (
+                <BillDetailModal billId={openBillId} onClose={closeDetail} onChanged={fetchBills} onEdit={startEdit} />
+            )}
+
+            {editBill && (
+                <CreateInvoiceModal bill={editBill} onClose={finishEdit} onCreated={fetchBills} />
+            )}
 
             {showCreateModal && (
                 <CreateInvoiceModal onClose={() => setShowCreateModal(false)} onCreated={fetchBills} />
