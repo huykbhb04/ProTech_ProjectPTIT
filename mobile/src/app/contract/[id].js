@@ -135,7 +135,9 @@ export default function Contract() {
                         <Row label="Tiền cọc" value={formatMoney(contract.deposit_amount)} />
                         <Row label="Điện" value={formatMoney(contract.electricity_price)} />
                         <Row label="Nước" value={formatMoney(contract.water_price)} />
-                        <Row label="Phí dịch vụ" value={formatMoney(contract.service_price)} />
+                        <Row label="Phí dịch vụ (mỗi người/tháng)" value={formatMoney(contract.service_price)} />
+                        <Row label="Số người ở" value={`${contract.occupants || 1} người`} />
+                        <Row label="Tổng phí dịch vụ/tháng" value={formatMoney(Number(contract.service_price || 0) * (contract.occupants || 1))} />
                         {draft && bookingId ? null : (
                             <Row label="Thời hạn" value={`${formatDate(contract.start_date)} – ${formatDate(contract.end_date)}`} />
                         )}

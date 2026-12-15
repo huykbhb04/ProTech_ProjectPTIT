@@ -3,13 +3,18 @@ import { Calendar, CalendarDays, CircleCheck, Info, Users } from 'lucide-react';
 import { toDateInput } from '../../utils/billFormat';
 import { Card, CardHeader, StepActions } from '../contract/signingUi';
 
-const OCCUPANT_OPTIONS = [1, 2, 3, 4, 5];
+const money = value => `${new Intl.NumberFormat('vi-VN').format(Math.round(Number(value) || 0))}đ`;
+// 1 to 5 people, or up to what the room allows when it takes more.
+const occupantOptions = maxOccupants => {
+    const limit = Number(maxOccupants) > 0 ? Math.min(Number(maxOccupants), 10) : 5;
+    return Array.from({ length: limit }, (_, index) => index + 1);
+};
 const HEADING = 'mb-3 flex items-center gap-2 text-xs font-semibold uppercase text-[#434655]';
 
 // Step 3 of online signing: when the lease starts, how long it runs and how many people move in.
 const ContractOptionsStep = ({
     startDate, setStartDate, durations, duration, setDuration,
-    startLabel, endLabel, occupants, setOccupants, onBack, onNext,
+    startLabel, endLabel, occupants, setOccupants, servicePrice, maxOccupants, onBack, onNext,
 }) => (
     <div className="flex flex-col gap-6">
         <Card>
@@ -58,7 +63,7 @@ const ContractOptionsStep = ({
                 <div>
                     <p className={HEADING}><Users size={16} className="text-[#2563eb]" /> Số người ở</p>
                     <div className="flex flex-wrap gap-3">
-                        {OCCUPANT_OPTIONS.map(count => (
+                        {occupantOptions(maxOccupants).map(count => (
                             <button key={count} type="button" aria-pressed={occupants === count} onClick={() => setOccupants(count)}
                                 className={`h-12 w-12 rounded-xl ${
                                     occupants === count
@@ -69,6 +74,12 @@ const ContractOptionsStep = ({
                             </button>
                         ))}
                     </div>
+                    {Number(servicePrice) > 0 && (
+                        <p className="mt-3 rounded-lg bg-[#f3f3fe] px-3 py-2 text-sm text-[#191b23]">
+                            Phí dịch vụ {money(servicePrice)}/người/tháng × {occupants} người
+                            {' = '}<span className="font-bold text-[#2563eb]">{money(servicePrice * occupants)}/tháng</span>
+                        </p>
+                    )}
                     <p className="mt-3 text-sm italic text-[#434655]">* Số người ở thực tế phải đúng như đã khai báo trong hợp đồng.</p>
                 </div>
             </div>

@@ -233,7 +233,11 @@ const TenantContractCard = ({ contract }) => {
                     <FeeTile icon={Droplets} label="Tiền nước"
                         value={hasValue(contract.water_price) ? `${money(contract.water_price)} VND / m³` : 'Chưa cấu hình'} />
                     <FeeTile icon={Package} label="Phí dịch vụ"
-                        value={Number(contract.service_price) > 0 ? `${money(contract.service_price)} VND / tháng` : '--'} />
+                        value={Number(contract.service_price) > 0 ? `${money(contract.service_price)} VND / người / tháng` : '--'} />
+                    {Number(contract.service_price) > 0 && (
+                        <FeeTile icon={Package} label={`Tổng phí dịch vụ (${contract.occupants || 1} người)`}
+                            value={`${money(contract.service_price * (contract.occupants || 1))} VND / tháng`} />
+                    )}
                     <FeeTile icon={Building2} label="Phí quản lý"
                         value={Number(contract.management_fee) > 0 ? `${money(contract.management_fee)} VND / tháng` : 'Miễn phí'} />
                     <FeeTile icon={Wifi} label="Internet & Truyền hình"

@@ -64,12 +64,21 @@ exports.claimDraftContract = async (req, res) => {
         if (!parseDate(start_date) || !parseDate(end_date) || parseDate(end_date) <= parseDate(start_date)) {
             return res.status(400).json({ message: 'Vui lòng nhập ngày bắt đầu và ngày kết thúc hợp lệ.' });
         }
+        // The service fee is charged per person, so the headcount signed here is what gets billed.
+        const occupants = req.body.occupants === undefined ? 1 : Number(req.body.occupants);
+        if (!Number.isInteger(occupants) || occupants < 1 || occupants > 20) {
+            return res.status(400).json({ message: 'Số người ở không hợp lệ.' });
+        }
         const booking = await Booking.findById(bookingId);
         const tenantId = getUserId(req.user);
         if (!booking || booking.tenant_id !== tenantId || booking.status !== 'completed') {
             return res.status(403).json({ message: 'Lịch hẹn không thuộc quyền của bạn hoặc chưa hoàn tất.' });
         }
-        const claimed = await Contract.claimDraftForTenant(id, tenantId, bookingId, booking.landlord_id, start_date, end_date);
+        const room = await Property.getRoomById(booking.room_id);
+        if (room?.max_occupants && occupants > Number(room.max_occupants)) {
+            return res.status(400).json({ message: `Phòng này cho tối đa ${room.max_occupants} người ở.` });
+        }
+        const claimed = await Contract.claimDraftForTenant(id, tenantId, bookingId, booking.landlord_id, start_date, end_date, occupants);
         if (!claimed) return res.status(409).json({ message: 'Hợp đồng đã được người khác nhận hoặc không còn là bản nháp.' });
         res.json({ success: true, message: 'Đã nhận hợp đồng, bạn có thể tiếp tục điền thông tin và ký.' });
     } catch (error) {

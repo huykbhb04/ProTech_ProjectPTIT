@@ -49,11 +49,11 @@ test('the contract price replaces the landlord price list for that utility', () 
 test('a contract row shows its own prices before the landlord configuration', () => {
     assert.deepEqual(
         applyContractPrices({ service_commitments: JSON.stringify(saved), electricity_price: '4000', water_price: '25000' }),
-        { service_commitments: JSON.stringify(saved), electricity_price: 3800, water_price: 18000, service_price: 120000 },
+        { service_commitments: JSON.stringify(saved), electricity_price: 3800, water_price: 18000, service_price: 120000, occupants: 1, service_total: 120000 },
     );
     assert.deepEqual(
         applyContractPrices({ service_commitments: null, electricity_price: '4000', water_price: null }),
-        { service_commitments: null, electricity_price: '4000', water_price: null, service_price: null },
+        { service_commitments: null, electricity_price: '4000', water_price: null, service_price: null, occupants: 1, service_total: null },
     );
     assert.equal(applyContractPrices(undefined), undefined);
 });

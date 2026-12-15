@@ -78,7 +78,7 @@ const TenantBillDetail = () => {
             icon: Droplets, name: 'Tiền nước', amount: bill.water_cost,
             detail: meterDetail(bill.old_water, bill.water_reading, bill.water_consumption, bill.water_cost, 'm³'),
         },
-        ...(bill.service_items || []).map((item) => ({ icon: Sparkles, name: item.name, detail: 'Phí dịch vụ hằng tháng', amount: item.amount })),
+        ...(bill.service_items || []).map((item) => ({ icon: Sparkles, name: item.name, detail: item.name.startsWith('Phí dịch vụ') ? 'Phí mỗi người × số người ở' : 'Phí hằng tháng', amount: item.amount })),
     ];
 
     return (

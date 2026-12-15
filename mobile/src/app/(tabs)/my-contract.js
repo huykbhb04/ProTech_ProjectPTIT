@@ -76,7 +76,9 @@ export default function MyContract() {
                             <Section title="Chi phí dịch vụ" rows={[
                                 ['Điện (mỗi số)', formatMoney(contract.electricity_price)],
                                 ['Nước (mỗi khối)', formatMoney(contract.water_price)],
-                                ['Phí dịch vụ', formatMoney(contract.service_price)],
+                                ['Phí dịch vụ (mỗi người/tháng)', formatMoney(contract.service_price)],
+                                ['Số người ở', `${contract.occupants || 1} người`],
+                                ['Tổng phí dịch vụ/tháng', formatMoney(Number(contract.service_price || 0) * (contract.occupants || 1))],
                                 ...(Number(contract.management_fee) > 0 ? [['Phí quản lý', formatMoney(contract.management_fee)]] : []),
                                 ...(Number(contract.internet_fee) > 0 ? [['Internet & Truyền hình', formatMoney(contract.internet_fee)]] : []),
                             ]} />

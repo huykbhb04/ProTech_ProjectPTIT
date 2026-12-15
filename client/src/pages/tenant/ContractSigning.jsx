@@ -95,6 +95,7 @@ const ContractSigning = () => {
                 const data = await contractService.getContractDetail(id, bookingId);
                 setContract(data);
                 setStartDate(data.start_date ? data.start_date.split('T')[0] : '');
+                if (data.occupants) setOccupants(Number(data.occupants));
                 // pre-fill if tenant info already saved
                 if (data.tenant_full_name) {
                     setInfo({
@@ -201,7 +202,7 @@ const ContractSigning = () => {
             // this is also what persists the start date/duration the tenant
             // picked in step 3, even when the contract was auto-created with
             // placeholder dates when the booking was marked completed.
-            await contractService.claimDraft(id, { bookingId: Number(bookingId), start_date: startDate, end_date: endDate });
+            await contractService.claimDraft(id, { bookingId: Number(bookingId), start_date: startDate, end_date: endDate, occupants });
             await contractService.updatePersonalInfo(id, info);
             if (frontFile && backFile) {
                 await contractService.uploadCCCD(id, frontFile, backFile);
@@ -316,6 +317,8 @@ const ContractSigning = () => {
                                 endLabel={fmtDate(endDate)}
                                 occupants={occupants}
                                 setOccupants={setOccupants}
+                                servicePrice={contract.service_price}
+                                maxOccupants={contract.max_occupants}
                                 onBack={() => setActiveStep(1)}
                                 onNext={() => {
                                     if (!startDate) { toast.error('Vui lòng chọn ngày bắt đầu thuê'); return; }
@@ -353,6 +356,9 @@ const ContractSigning = () => {
                                 <InfoRow label="Thời hạn"         value={`${duration} tháng`} accent />
                                 <InfoRow label="Ngày kết thúc"    value={fmtDate(endDate)} />
                                 <InfoRow label="Số người ở"       value={`${occupants} người`} />
+                                {Number(contract.service_price) > 0 && (
+                                    <InfoRow label="Phí dịch vụ / tháng" value={`${fmt(contract.service_price * occupants)}đ (${fmt(contract.service_price)}đ × ${occupants} người)`} />
+                                )}
                             </div>
 
                             {/* Tenant summary */}

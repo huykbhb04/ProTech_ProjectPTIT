@@ -92,10 +92,13 @@ const timeAgo = (dateString) => {
 // Above this a water price is a flat charge per person, not a price per cubic metre.
 const isFlatWaterPrice = price => Number(price) > 30000;
 
-const CostEstimator = ({ rentPrice = 0, electricPrice = 0, waterPrice = 0, servicePrice = 0 }) => {
+const CostEstimator = ({ rentPrice = 0, electricPrice = 0, waterPrice = 0, servicePrice = 0, maxOccupants = 5 }) => {
     const isFlatWater = isFlatWaterPrice(waterPrice);
     const [electricUsage, setElectricUsage] = useState(90);
     const [waterUsage, setWaterUsage] = useState(5);
+    // The service fee is charged per person per month.
+    const [people, setPeople] = useState(1);
+    const peopleLimit = Math.min(Math.max(Number(maxOccupants) || 5, 1), 10);
 
     const electricCost = electricUsage * Number(electricPrice || 0);
     const waterCost = isFlatWater ? Number(waterPrice || 0) : waterUsage * Number(waterPrice || 0);
@@ -103,7 +106,7 @@ const CostEstimator = ({ rentPrice = 0, electricPrice = 0, waterPrice = 0, servi
     const total = Number(rentPrice || 0)
         + electricCost
         + waterCost
-        + Number(servicePrice || 0);
+        + Number(servicePrice || 0) * people;
 
     return (
         <div className="rounded-[14px] border border-[#e2e8f0] bg-white p-6 shadow-sm">
@@ -133,7 +136,15 @@ const CostEstimator = ({ rentPrice = 0, electricPrice = 0, waterPrice = 0, servi
                 </div>
                 <div className="space-y-3 border-t border-[#e2e8f0] pt-5 text-[14px]">
                     <div className="flex justify-between text-[#434655]"><span>Tiền thuê phòng</span><span className="font-semibold text-[#191b23]">{formatCurrency(rentPrice)}₫</span></div>
-                    <div className="flex justify-between text-[#434655]"><span>Phí dịch vụ cố định</span><span className="font-semibold text-[#191b23]">{formatCurrency(servicePrice)}₫</span></div>
+                    <div className="flex items-center justify-between text-[#434655]">
+                        <span>Số người ở</span>
+                        <span className="flex items-center gap-2">
+                            <button type="button" aria-label="Giảm số người" disabled={people <= 1} onClick={() => setPeople(p => p - 1)} className="h-7 w-7 rounded-full border border-[#c3c6d7] font-bold disabled:opacity-40">−</button>
+                            <span className="w-5 text-center font-semibold text-[#191b23]">{people}</span>
+                            <button type="button" aria-label="Tăng số người" disabled={people >= peopleLimit} onClick={() => setPeople(p => p + 1)} className="h-7 w-7 rounded-full border border-[#c3c6d7] font-bold disabled:opacity-40">+</button>
+                        </span>
+                    </div>
+                    <div className="flex justify-between text-[#434655]"><span>Phí dịch vụ <span className="text-gray-400 text-xs font-normal">({formatCurrency(servicePrice)}đ × {people} người)</span></span><span className="font-semibold text-[#191b23]">{formatCurrency(Number(servicePrice || 0) * people)}₫</span></div>
                     {isFlatWater && (
                         <div className="flex justify-between text-[#434655]"><span>Tiền nước cố định</span><span className="font-semibold text-[#191b23]">{formatCurrency(waterPrice)}₫</span></div>
                     )}
@@ -442,7 +453,7 @@ const RoomDetail = () => {
         Number(listing.electricity_price) > 0 && { label: 'Giá điện', value: vnd(listing.electricity_price), unit: '/kWh' },
         Number(listing.water_price) > 0 && { label: 'Giá nước', value: vnd(listing.water_price), unit: isFlatWaterPrice(listing.water_price) ? '/người' : '/m³' },
         listing.service_price != null && (Number(listing.service_price) > 0
-            ? { label: 'Phí dịch vụ', value: vnd(listing.service_price), unit: '/tháng' }
+            ? { label: 'Phí dịch vụ', value: vnd(listing.service_price), unit: '/người/tháng' }
             : { label: 'Phí dịch vụ', value: 'Miễn phí' }),
     ].filter(Boolean);
     if (utilities.length) utilities[0].newRow = true;
@@ -616,6 +627,7 @@ const RoomDetail = () => {
                             electricPrice={listing.electricity_price}
                             waterPrice={listing.water_price}
                             servicePrice={listing.service_price}
+                            maxOccupants={listing.max_occupants}
                         />
 
                         <LandlordCard listing={listing} hasBooking={hasBooking} onBooking={handleBooking} onMessage={handleMessageLandlord} />

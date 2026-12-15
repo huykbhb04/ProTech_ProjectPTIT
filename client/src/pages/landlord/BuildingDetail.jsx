@@ -831,7 +831,7 @@ const RoomDetailModal = ({ room, onClose, onUpdate, initialEdit = false, onPostL
                                             />
                                         </div>
                                         <div>
-                                            <label className="flex items-center gap-1 text-[11px] font-semibold text-[#737686] uppercase tracking-wider mb-1.5"><CircleDollarSign size={12} style={{ color: '#16a34a' }} /> Dịch vụ</label>
+                                            <label className="flex items-center gap-1 text-[11px] font-semibold text-[#737686] uppercase tracking-wider mb-1.5"><CircleDollarSign size={12} style={{ color: '#16a34a' }} /> Dịch vụ (đ/người/tháng)</label>
                                             <input
                                                 type="number" required
                                                 className="w-full px-3.5 py-2.5 rounded-lg border text-sm text-[#191b23] focus:outline-none focus:ring-2 transition-all"
@@ -1428,7 +1428,7 @@ const RoomDetailModal = ({ room, onClose, onUpdate, initialEdit = false, onPostL
                                                     <span className="text-[10px] text-gray-400">đ/tháng</span>
                                                 </div>
                                             ) : (
-                                                <span className="font-medium">{new Intl.NumberFormat('vi-VN').format(details.service_price || 0)} đ/tháng</span>
+                                                <span className="font-medium">{new Intl.NumberFormat('vi-VN').format(details.service_price || 0)} đ/người/tháng</span>
                                             )}
                                         </div>
 
@@ -2878,7 +2878,7 @@ const BuildingDetail = () => {
                                                 />
                                             </div>
                                             <div>
-                                                <label className="flex items-center gap-1 text-[11px] font-semibold text-[#737686] uppercase tracking-wider mb-1.5"><CircleDollarSign size={12} style={{ color: '#16a34a' }} /> Dịch vụ</label>
+                                                <label className="flex items-center gap-1 text-[11px] font-semibold text-[#737686] uppercase tracking-wider mb-1.5"><CircleDollarSign size={12} style={{ color: '#16a34a' }} /> Dịch vụ (đ/người/tháng)</label>
                                                 <input
                                                     type="number" required
                                                     className="w-full px-3.5 py-2.5 rounded-lg border text-sm text-[#191b23] focus:outline-none focus:ring-2 transition-all"

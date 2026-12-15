@@ -333,6 +333,7 @@ const LandlordContractDetail = () => {
                                 <InfoRow label="Giá thuê / tháng" value={vnd(contract.monthly_price)} />
                                 <InfoRow label="Tiền cọc" value={vnd(contract.deposit_amount)} />
                                 {months && <InfoRow label="Thời hạn" value={`${months} tháng`} accent />}
+                                <InfoRow label="Số người ở" value={`${contract.occupants || 1} người`} />
                                 {contract.end_date && <InfoRow label="Ngày kết thúc" value={longDate(contract.end_date)} />}
                             </div>
 

@@ -7,7 +7,7 @@ import billService from '../../services/billService';
 import {
     Building2, Zap, Droplets, Wrench, ArrowRight,
     Wallet, MapPin, FileText, Search, Calendar,
-    Loader2, X
+    Loader2, X, Users
 } from 'lucide-react';
 
 const formatMoney = (value) => `${new Intl.NumberFormat('vi-VN').format(Number(value || 0))}đ`;
@@ -43,13 +43,13 @@ const ServiceRow = ({ cfg }) => (
         <div className="flex items-center gap-3">
             <div
                 className="flex h-7 w-7 items-center justify-center rounded"
-                style={cfg.type === 'electricity' ? { backgroundColor: '#fef3c7', color: '#b45309' } : { backgroundColor: '#cffafe', color: '#0e7490' }}
+                style={cfg.type === 'electricity' ? { backgroundColor: '#fef3c7', color: '#b45309' } : cfg.type === 'service' ? { backgroundColor: '#e0e7ff', color: '#4338ca' } : { backgroundColor: '#cffafe', color: '#0e7490' }}
             >
-                {cfg.type === 'electricity' ? <Zap size={14} /> : <Droplets size={14} />}
+                {cfg.type === 'electricity' ? <Zap size={14} /> : cfg.type === 'service' ? <Users size={14} /> : <Droplets size={14} />}
             </div>
             <div>
                 <span className="text-[14px] font-medium" style={{ color: '#191b23' }}>{cfg.name}</span>
-                <span className="ml-1 text-[12px]" style={{ color: '#737686' }}>({cfg.type === 'electricity' ? 'kWh' : 'm³'})</span>
+                <span className="ml-1 text-[12px]" style={{ color: '#737686' }}>({cfg.type === 'electricity' ? 'kWh' : cfg.type === 'service' ? 'người/tháng' : 'm³'})</span>
             </div>
         </div>
         <span className="text-[14px] font-bold" style={{ color: '#191b23' }}>{formatMoney(cfg.price)}</span>

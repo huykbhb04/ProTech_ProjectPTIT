@@ -38,7 +38,7 @@ export const billLines = bill => [
         name: 'Tiền nước', amount: bill.water_cost,
         detail: meter(bill.old_water, bill.water_reading, bill.water_consumption, bill.water_cost, 'm³'),
     },
-    ...(bill.service_items || []).map(item => ({ name: item.name, detail: 'Phí dịch vụ hằng tháng', amount: item.amount })),
+    ...(bill.service_items || []).map(item => ({ name: item.name, detail: item.name.startsWith('Phí dịch vụ') ? 'Phí mỗi người × số người ở' : 'Phí hằng tháng', amount: item.amount })),
 ];
 
 // Server dates are timestamps, so read the day in the phone's zone instead of cutting the string.

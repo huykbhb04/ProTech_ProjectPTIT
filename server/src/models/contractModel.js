@@ -101,7 +101,7 @@ class Contract {
         return rows[0] || null;
     }
 
-    static async claimDraftForTenant(contractId, tenantId, bookingId, landlordId, startDate, endDate) {
+    static async claimDraftForTenant(contractId, tenantId, bookingId, landlordId, startDate, endDate, occupants = 1) {
         // Idempotent for the tenant who already claimed this draft (e.g. a
         // contract auto-created from their own completed booking, or a retry
         // after this tenant adjusted the start date/duration on step 3) —
@@ -110,10 +110,10 @@ class Contract {
             UPDATE contracts c
             JOIN rooms r ON r.room_id = c.room_id
             JOIN buildings b ON b.building_id = r.building_id
-            SET c.tenant_id = ?, c.booking_id = ?, c.start_date = ?, c.end_date = ?
+            SET c.tenant_id = ?, c.booking_id = ?, c.start_date = ?, c.end_date = ?, c.occupants = ?
             WHERE c.contract_id = ? AND (c.tenant_id IS NULL OR c.tenant_id = ?)
               AND c.status = 'draft' AND b.landlord_id = ?`,
-            [tenantId, bookingId, startDate, endDate, contractId, tenantId, landlordId]
+            [tenantId, bookingId, startDate, endDate, occupants, contractId, tenantId, landlordId]
         );
         return result.affectedRows > 0;
     }
@@ -154,6 +154,7 @@ class Contract {
     static async getById(contractId) {
         const query = `
             SELECT c.contract_id, c.booking_id, c.tenant_id, c.room_id, c.building_id, c.start_date, c.end_date,
+                   c.occupants, r.max_occupants,
                    c.deposit_amount, c.monthly_price, c.contract_content, c.template_key,
                    c.tenant_signature_data, c.landlord_signature_data,
                    c.tenant_cccd_front_url, c.tenant_cccd_back_url,
@@ -204,7 +205,7 @@ class Contract {
     static async getTenantContracts(tenantId) {
         const [rows] = await db.execute(`
             SELECT c.contract_id, c.booking_id, c.tenant_id, c.room_id, c.building_id,
-                   c.start_date, c.end_date, c.deposit_amount, c.monthly_price,
+                   c.start_date, c.end_date, c.occupants, c.deposit_amount, c.monthly_price,
                    c.payment_day, c.management_fee, c.internet_fee, c.service_commitments,
                    c.tenant_full_name, c.tenant_signed_at, c.landlord_signed_at,
                    ${CONTRACT_CODE_SQL} AS contract_code,
