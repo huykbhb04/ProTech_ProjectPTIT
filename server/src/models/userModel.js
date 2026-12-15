@@ -76,9 +76,11 @@ class User {
 
     // Admin approves a pending verification after looking at the uploaded photo.
     static async approveVerification(userId) {
-        const query = "UPDATE users SET is_verified = 1, verification_status = 'none', reputation_score = reputation_score + 10 WHERE user_id = ? AND is_verified = 0";
+        const query = "UPDATE users SET is_verified = 1, verification_status = 'none' WHERE user_id = ? AND is_verified = 0";
         const [result] = await db.execute(query, [userId]);
-        return result.affectedRows > 0;
+        if (result.affectedRows === 0) return false;
+        await this.updateReputationScore(userId, 10, { source: 'verification', reason: 'Xác minh danh tính thành công' });
+        return true;
     }
 
     // Admin rejects a pending verification; the user can submit a new photo afterwards.
@@ -88,10 +90,10 @@ class User {
         return result.affectedRows > 0;
     }
 
-    static async updateReputationScore(userId, scoreChange) {
-        const query = 'UPDATE users SET reputation_score = reputation_score + ? WHERE user_id = ?';
-        const [result] = await db.execute(query, [scoreChange, userId]);
-        return result.affectedRows > 0;
+    // Đổi điểm uy tín và ghi lịch sử (xem services/reputationService).
+    static async updateReputationScore(userId, scoreChange, { source = 'report', reason = 'Điều chỉnh điểm uy tín', refId = null } = {}) {
+        const result = await require('../services/reputationService').applyChange(userId, scoreChange, { source, reason, refId });
+        return result.applied !== 0;
     }
 
     // ===== ADMIN METHODS =====

@@ -5,10 +5,11 @@ import { toast } from 'react-hot-toast';
 import tenantService from '../../services/tenantService';
 import billService from '../../services/billService';
 import ContractEndingNotice from '../../components/tenant/ContractEndingNotice';
+import ComplaintModal from '../../components/tenant/ComplaintModal';
 import {
     Building2, Zap, Droplets, Wrench, ArrowRight,
     Wallet, MapPin, FileText, Search, Calendar,
-    Loader2, X, Users
+    Loader2, X, Users, ShieldAlert
 } from 'lucide-react';
 
 const formatMoney = (value) => `${new Intl.NumberFormat('vi-VN').format(Number(value || 0))}đ`;
@@ -126,6 +127,7 @@ const TenantDashboard = () => {
     const [unpaidBillCount, setUnpaidBillCount] = useState(0);
     const [loading, setLoading] = useState(true);
     const [showMaintenanceModal, setShowMaintenanceModal] = useState(false);
+    const [showComplaintModal, setShowComplaintModal] = useState(false);
 
     const loadRoom = () => {
         tenantService.getMyRoom()
@@ -226,7 +228,7 @@ const TenantDashboard = () => {
             </div>
 
             {/* Quick Actions */}
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
                 <QuickAction
                     to="/tenant/bills"
                     icon={Wallet}
@@ -238,6 +240,12 @@ const TenantDashboard = () => {
                     icon={Wrench}
                     label="Yêu cầu sửa chữa"
                     desc={data.openMaintenanceCount > 0 ? `${data.openMaintenanceCount} yêu cầu đang xử lý` : 'Gửi yêu cầu mới'}
+                />
+                <QuickAction
+                    onClick={() => setShowComplaintModal(true)}
+                    icon={ShieldAlert}
+                    label="Khiếu nại chủ trọ"
+                    desc="Phản ánh vấn đề với chủ trọ"
                 />
                 <QuickAction
                     to="/tenant/bookings"
@@ -257,6 +265,10 @@ const TenantDashboard = () => {
                         {data.utility_configs.map((cfg) => <ServiceRow key={cfg.config_id} cfg={cfg} />)}
                     </div>
                 </section>
+            )}
+
+            {showComplaintModal && (
+                <ComplaintModal contractId={data.contract?.contract_id} onClose={() => setShowComplaintModal(false)} />
             )}
 
             {showMaintenanceModal && (

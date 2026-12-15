@@ -137,6 +137,22 @@ async function syncNotification(userId, { notiId, title, body, type }) {
     });
 }
 
+// Báo cho trình duyệt của các người dùng này tải lại số việc cần xử lý trên thanh bên.
+// Dùng lại tài liệu notification_meta (client đã được phép đọc) thay vì thêm collection mới.
+async function signalSidebarCounts(userIds = []) {
+    const db = getFirestore();
+    const ids = [...new Set(userIds.filter(Boolean).map(String))];
+    if (!db || !ids.length) return;
+
+    const batch = db.batch();
+    ids.forEach((uid) => {
+        batch.set(db.collection('notification_meta').doc(uid), {
+            counts_updated_at: FieldValue().serverTimestamp(),
+        }, { merge: true });
+    });
+    await batch.commit();
+}
+
 async function markNotificationRead(userId, notiId) {
     const db = getFirestore();
     if (!db || !userId || !notiId) return;
@@ -283,6 +299,7 @@ module.exports = {
     removeFcmToken,
     sendPushToUser,
     syncNotification,
+    signalSidebarCounts,
     markNotificationRead,
     markAllNotificationsRead,
     syncMessage,

@@ -166,6 +166,12 @@ export function subscribeUnreadNotifications(userId, callback) {
     }, () => {});
 }
 
+// Báo mỗi khi server đẩy tín hiệu "số việc cần xử lý đã đổi" (cũng kích hoạt khi thông báo mới/đã đọc).
+export function subscribeSidebarSignal(userId, callback) {
+    if (!firestoreDb || !userId) return () => {};
+    return onSnapshot(doc(firestoreDb, 'notification_meta', String(userId)), () => callback(), () => {});
+}
+
 // ==================== Chat Messages (Firestore) ====================
 
 export function subscribeConversationMessages(conversationId, callback) {

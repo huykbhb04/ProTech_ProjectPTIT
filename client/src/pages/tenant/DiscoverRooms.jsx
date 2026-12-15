@@ -44,6 +44,7 @@ import { byCloseness, listingsAround } from '../../utils/wardArea';
 import provincesData from '../../data/vietnam_provinces.json';
 import { categoryIdsUnder, resolveQuickCategoryTabs } from '../../utils/quickCategories';
 import { getRoleBasePath, canSaveListings } from '../../utils/rolePaths';
+import ReputationBadge from '../../components/common/ReputationBadge';
 
 const removeAccents = (str) => {
   if (!str) return '';
@@ -365,6 +366,7 @@ const ListingCard = ({ item, ward, saved, onToggleSave }) => {
           <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent p-4">
             <p className="text-[13px] font-medium text-white line-clamp-1">{item.building_name || item.address || 'Đang cập nhật địa chỉ'}</p>
           </div>
+          <ReputationBadge score={item.reputation_score} className="absolute bottom-12 left-4 shadow-sm" />
         </div>
       </Link>
       <div className="p-4">

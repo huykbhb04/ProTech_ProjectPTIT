@@ -37,6 +37,8 @@ app.use((req, res, next) => {
     next();
 });
 
+app.use(require('./middleware/sidebarSignalMiddleware').signalAdminsOnWrite);
+
 // Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/users', require('./routes/userRoutes'));
@@ -51,6 +53,8 @@ app.use('/api/ai', require('./routes/aiRoutes')); // Register AI Routes
 app.use('/api/admin', require('./routes/adminRoutes'));
 app.use('/api/bookings', require('./routes/bookingRoutes'));
 app.use('/api/notifications', require('./routes/notificationRoutes'));
+app.use('/api/reputation', require('./routes/reputationRoutes'));
+app.use('/api/sidebar-counts', require('./routes/sidebarCountRoutes'));
 app.use('/api/contracts', require('./routes/contractRoutes'));
 app.use('/api/bills', require('./routes/billRoutes'));
 app.use('/api/bill-payments', require('./routes/billPaymentRoutes'));

@@ -6,6 +6,8 @@ import { logout, reset } from '../features/auth/authSlice';
 import { fetchSavedIds, resetSavedListings } from '../features/savedListings/savedListingsSlice';
 import chatService from '../services/chatService';
 import chatSocket from '../services/chatSocket';
+import useSidebarCounts from '../hooks/useSidebarCounts';
+import NavBadge from '../components/layout/NavBadge';
 import NotificationDropdown from '../components/layout/NotificationDropdown';
 import {
     LayoutDashboard, Home, FileText, Receipt, Calendar, Search, Users, Heart,
@@ -28,7 +30,12 @@ const MENU_ITEMS = [
 
 const isOn = (pathname, path) => pathname === path || pathname.startsWith(`${path}/`);
 
-const NavList = ({ onLinkClick, unreadMessages }) => {
+const COUNT_KEYS = {
+    '/tenant/contract': 'contracts',
+    '/tenant/bills': 'bills',
+};
+
+const NavList = ({ onLinkClick, unreadMessages, counts = {} }) => {
     const { pathname } = useLocation();
     const savedCount = useSelector((state) => state.savedListings?.savedIds?.length || 0);
     return (
@@ -36,7 +43,7 @@ const NavList = ({ onLinkClick, unreadMessages }) => {
             {MENU_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const isActive = isOn(pathname, item.path) || (item.alsoActiveOn || []).some(path => isOn(pathname, path));
-                const badge = item.path === '/tenant/messages' ? unreadMessages : item.path === '/tenant/saved' ? savedCount : 0;
+                const badge = item.path === '/tenant/messages' ? unreadMessages : item.path === '/tenant/saved' ? savedCount : counts[COUNT_KEYS[item.path]] || 0;
                 return (
                     <Link
                         key={item.path}
@@ -55,11 +62,7 @@ const NavList = ({ onLinkClick, unreadMessages }) => {
                             <Icon style={{ width: 20, height: 20 }} />
                             <span className="text-[16px] leading-6">{item.label}</span>
                         </span>
-                        {badge > 0 && (
-                            <span className="rounded-full px-2 py-0.5 text-[12px] font-semibold leading-4" style={{ backgroundColor: '#2563eb', color: '#ffffff' }}>
-                                {badge}
-                            </span>
-                        )}
+                        <NavBadge count={badge} />
                     </Link>
                 );
             })}
@@ -119,6 +122,7 @@ const LogoutBtn = ({ onLogout }) => (
 const TenantSidebarLayout = () => {
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
     const [unreadMessages, setUnreadMessages] = useState(0);
+    const counts = useSidebarCounts();
     const navigate = useNavigate();
     const dispatch = useDispatch();
     const { user } = useSelector((state) => state.auth);
@@ -152,7 +156,7 @@ const TenantSidebarLayout = () => {
                 style={{ backgroundColor: '#0c1a3a', borderColor: '#c3c6d7' }}
             >
                 <SidebarHeader user={user} />
-                <NavList unreadMessages={unreadMessages} />
+                <NavList unreadMessages={unreadMessages} counts={counts} />
                 <AccountRow user={user} />
                 <LogoutBtn onLogout={onLogout} />
             </aside>
@@ -187,7 +191,7 @@ const TenantSidebarLayout = () => {
                         <div className="absolute inset-0" style={{ backgroundColor: 'rgba(0,0,0,0.5)' }} onClick={() => setIsSidebarOpen(false)} />
                         <aside className="absolute left-0 top-0 h-full w-[260px] flex flex-col" style={{ backgroundColor: '#0c1a3a' }}>
                             <SidebarHeader user={user} showClose onClose={() => setIsSidebarOpen(false)} />
-                            <NavList unreadMessages={unreadMessages} onLinkClick={() => setIsSidebarOpen(false)} />
+                            <NavList unreadMessages={unreadMessages} counts={counts} onLinkClick={() => setIsSidebarOpen(false)} />
                             <AccountRow user={user} />
                             <LogoutBtn onLogout={onLogout} />
                         </aside>
