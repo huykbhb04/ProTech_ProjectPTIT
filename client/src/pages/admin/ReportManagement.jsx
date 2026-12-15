@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import reportService from '../../services/reportService';
+import AdminPageHeader from '../../components/admin/AdminPageHeader';
 
 const ReportManagement = () => {
     const [activeTab, setActiveTab] = useState('reports'); // 'reports' or 'disputes'
@@ -105,48 +106,40 @@ const ReportManagement = () => {
     };
 
     return (
-        <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-7xl mx-auto p-2">
+        <div className="space-y-6">
             
-            {/* Header section */}
-            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-gray-200 pb-5">
-                <div>
-                    <h1 className="text-[28px] font-black text-gray-900 leading-9 tracking-tight flex items-center gap-3">
-                        <ShieldAlert className="text-red-500 shrink-0" size={32} />
-                        Quản lý Phản ánh & Khiếu nại
-                    </h1>
-                    <p className="text-gray-500 text-sm mt-1">Duyệt phản ánh tin đăng bất thường từ người thuê và khiếu nại giải trình của chủ trọ.</p>
-                </div>
+            <AdminPageHeader eyebrow="Kiểm duyệt" title="Quản lý phản ánh và khiếu nại" description="Duyệt phản ánh tin đăng bất thường từ người thuê và khiếu nại giải trình của chủ trọ." />
 
-                {/* Tabs */}
-                <div className="flex bg-gray-100 p-1 rounded-2xl border border-gray-200/50 shrink-0">
-                    <button 
-                        onClick={() => setActiveTab('reports')}
-                        className={`px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all duration-300 ${activeTab === 'reports' ? 'bg-white text-indigo-600 shadow-md' : 'text-gray-500 hover:text-gray-900'}`}
+            <div className="flex flex-wrap gap-2" role="tablist">
+                {[
+                    { id: 'reports', label: `Phản ánh tin đăng (${reports.length})` },
+                    { id: 'disputes', label: `Đơn khiếu nại chủ trọ (${disputes.length})` },
+                ].map((tab) => (
+                    <button
+                        key={tab.id}
+                        role="tab"
+                        aria-selected={activeTab === tab.id}
+                        onClick={() => setActiveTab(tab.id)}
+                        className={`rounded-lg border px-4 py-2.5 text-sm font-semibold transition-colors ${activeTab === tab.id ? 'border-[#2563eb] bg-[#2563eb] text-white' : 'border-[#c3c6d7] bg-white text-[#434655] hover:bg-[#eff4ff]'}`}
                     >
-                        Phản ánh tin đăng ({reports.length})
+                        {tab.label}
                     </button>
-                    <button 
-                        onClick={() => setActiveTab('disputes')}
-                        className={`px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all duration-300 ${activeTab === 'disputes' ? 'bg-white text-indigo-600 shadow-md' : 'text-gray-500 hover:text-gray-900'}`}
-                    >
-                        Đơn khiếu nại chủ trọ ({disputes.length})
-                    </button>
-                </div>
+                ))}
             </div>
 
             {loading ? (
-                <div className="flex justify-center items-center py-20 bg-white rounded-3xl border border-gray-100 shadow-sm">
-                    <Loader2 className="animate-spin text-indigo-600" size={40} />
+                <div className="flex justify-center items-center py-20 bg-white rounded-2xl border border-[#c3c6d7]">
+                    <Loader2 className="animate-spin text-[#2563eb]" size={40} />
                 </div>
             ) : (
-                <div className="bg-white rounded-3xl border border-gray-200/50 shadow-xl overflow-hidden">
+                <div className="bg-white rounded-2xl border border-[#c3c6d7] overflow-hidden">
                     {activeTab === 'reports' ? (
                         /* REPORTS TABLE */
                         reports.length > 0 ? (
                             <div className="overflow-x-auto">
                                 <table className="w-full text-left border-collapse">
                                     <thead>
-                                        <tr className="bg-gray-50 text-gray-400 text-[10.5px] font-black uppercase tracking-wider border-b border-gray-100">
+                                        <tr className="bg-gray-50 text-gray-400 text-[10.5px] font-black uppercase tracking-wider border-b border-[#c3c6d7]">
                                             <th className="px-6 py-4">Mã / Thời gian</th>
                                             <th className="px-6 py-4">Tin đăng / Chủ trọ</th>
                                             <th className="px-6 py-4">Người phản ánh</th>
@@ -175,7 +168,7 @@ const ReportManagement = () => {
                                                                 <span>·</span>
                                                                 <a 
                                                                     href={`tel:${report.landlord_phone}`} 
-                                                                    className="text-indigo-600 font-bold hover:underline flex items-center gap-0.5 inline-flex"
+                                                                    className="text-[#2563eb] font-bold hover:underline flex items-center gap-0.5 inline-flex"
                                                                     title="Hotline đối chất trực tiếp"
                                                                 >
                                                                     <PhoneCall size={10} /> {report.landlord_phone}
@@ -266,7 +259,7 @@ const ReportManagement = () => {
                             <div className="overflow-x-auto">
                                 <table className="w-full text-left border-collapse">
                                     <thead>
-                                        <tr className="bg-gray-50 text-gray-400 text-[10.5px] font-black uppercase tracking-wider border-b border-gray-100">
+                                        <tr className="bg-gray-50 text-gray-400 text-[10.5px] font-black uppercase tracking-wider border-b border-[#c3c6d7]">
                                             <th className="px-6 py-4">Mã / Thời gian</th>
                                             <th className="px-6 py-4">Tin đăng / Chủ trọ</th>
                                             <th className="px-6 py-4">Giải trình khiếu nại</th>
@@ -292,7 +285,7 @@ const ReportManagement = () => {
                                                             <span>·</span>
                                                             <a 
                                                                 href={`tel:${dispute.landlord_phone}`} 
-                                                                className="text-indigo-600 font-bold hover:underline inline-flex items-center gap-0.5"
+                                                                className="text-[#2563eb] font-bold hover:underline inline-flex items-center gap-0.5"
                                                             >
                                                                 <PhoneCall size={10} /> {dispute.landlord_phone}
                                                             </a>
@@ -369,7 +362,7 @@ const ReportManagement = () => {
             {showNotesModal && selectedItem && (
                 <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm">
                     <div className="w-full max-w-md overflow-hidden rounded-[24px] bg-white shadow-2xl animate-in zoom-in duration-200">
-                        <div className="border-b border-gray-100 bg-slate-900 px-6 py-5 text-white">
+                        <div className="border-b border-[#c3c6d7] bg-slate-900 px-6 py-5 text-white">
                             <h3 className="text-lg font-bold">Xác nhận phán quyết</h3>
                             <p className="mt-0.5 text-xs text-white/75">Lập hồ sơ lý do xử lý phản ánh / khiếu nại này.</p>
                         </div>
@@ -378,7 +371,7 @@ const ReportManagement = () => {
                                 <div className="flex justify-between"><span className="text-gray-400">Đối tượng:</span><strong className="text-gray-800">{selectedItem.listing_title}</strong></div>
                                 <div className="flex justify-between"><span className="text-gray-400">Chủ trọ:</span><strong className="text-slate-700">{selectedItem.landlord_name}</strong></div>
                                 <div className="flex justify-between"><span className="text-gray-400">Quyết định:</span>
-                                    <strong className="text-indigo-600">
+                                    <strong className="text-[#2563eb]">
                                         {notesAction === 'lock_listing' && 'Khóa tin đăng vĩnh viễn'}
                                         {notesAction === 'block_user' && 'Khóa tài khoản chủ nhà'}
                                         {notesAction === 'dismiss' && 'Bỏ qua báo cáo (Kích hoạt lại)'}
@@ -409,7 +402,7 @@ const ReportManagement = () => {
                                 <button 
                                     onClick={handleConfirmAction}
                                     disabled={actionLoading}
-                                    className="rounded-xl bg-slate-900 hover:bg-slate-950 text-white px-5 py-2.5 text-xs font-bold flex items-center gap-1.5 shadow-lg"
+                                    className="rounded-xl bg-slate-900 hover:bg-slate-950 text-white px-5 py-2.5 text-xs font-bold flex items-center gap-1.5"
                                 >
                                     {actionLoading && <Loader2 className="animate-spin" size={14} />}
                                     Xác nhận phán quyết

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import api from '../../services/api';
 import { Search, Save, Globe, Loader, Plus } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import AdminPageHeader from '../../components/admin/AdminPageHeader';
 
 const SeoManager = () => {
     const [configs, setConfigs] = useState([]);
@@ -32,7 +33,7 @@ const SeoManager = () => {
             await api.post('/admin/system/seo', formData);
             toast.success('Cập nhật SEO thành công');
             fetchConfigs();
-        } catch (err) {
+        } catch {
             toast.error('Có lỗi xảy ra');
         } finally {
             setSaving(false);
@@ -48,13 +49,7 @@ const SeoManager = () => {
     return (
         <div className="max-w-6xl mx-auto space-y-6 pb-20 animate-fade-in-up">
 
-            {/* ── Header ── */}
-            <div className="section-divider flex items-end justify-between">
-                <div>
-                    <p className="section-label mb-1">Hệ thống</p>
-                    <h1 className="page-title">Quản lý SEO</h1>
-                </div>
-            </div>
+            <AdminPageHeader eyebrow="Hệ thống" title="Quản lý SEO" />
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
@@ -108,7 +103,7 @@ const SeoManager = () => {
                         <h2 className="section-label mb-4 flex items-center gap-2">
                             <Globe size={12} /> Xem trước trên Google
                         </h2>
-                        <div className="p-4 bg-gray-50 border border-gray-100">
+                        <div className="p-4 bg-gray-50 border border-[#c3c6d7]">
                             <div className="text-xs text-gray-500 flex items-center gap-1 mb-1">
                                 <Globe size={10} />
                                 <span>smartproptech.vn › {(formData.route_path || '/').replace('/', '')}</span>
@@ -128,7 +123,7 @@ const SeoManager = () => {
                         <div className="space-y-2">
                             {configs.map(item => (
                                 <button key={item.id} onClick={() => setFormData(item)}
-                                    className={`w-full text-left p-3 border transition-all ${formData.id === item.id ? 'border-blue-700 bg-blue-700 text-white' : 'border-gray-100 hover:border-gray-300 bg-white'}`}>
+                                    className={`w-full text-left p-3 border transition-all ${formData.id === item.id ? 'border-blue-700 bg-blue-700 text-white' : 'border-[#c3c6d7] hover:border-gray-300 bg-white'}`}>
                                     <div className={`font-black text-xs uppercase tracking-widest ${formData.id === item.id ? 'text-white' : 'text-black'}`}>{item.route_path}</div>
                                     <div className={`text-xs truncate mt-0.5 ${formData.id === item.id ? 'text-white/60' : 'text-gray-400'}`}>{item.meta_title}</div>
                                 </button>

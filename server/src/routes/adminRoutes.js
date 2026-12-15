@@ -20,6 +20,14 @@ router.put('/services/:id', adminController.updatePremiumService);
 router.patch('/services/:id/toggle', adminController.toggleServiceStatus);
 router.delete('/services/:id', adminController.deleteService);
 
+// ===== PAYMENT METHODS LANDLORDS CAN USE TO PAY THE PLATFORM =====
+const paymentMethodController = require('../controllers/platformPaymentMethodController');
+router.get('/payment-methods', paymentMethodController.adminList);
+router.post('/payment-methods', paymentMethodController.adminCreate);
+router.put('/payment-methods/:id', paymentMethodController.adminUpdate);
+router.patch('/payment-methods/:id/toggle', paymentMethodController.adminToggle);
+router.delete('/payment-methods/:id', paymentMethodController.adminDelete);
+
 // ===== SYSTEM CONFIGS =====
 const adminConfigController = require('../controllers/adminConfigController');
 router.get('/system-configs', adminConfigController.getSystemConfigs);

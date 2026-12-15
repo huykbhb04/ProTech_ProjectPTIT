@@ -3,6 +3,8 @@ const axios = require('axios');
 const db = require('../config/database');
 const WalletTopup = require('../models/walletTopupModel');
 const gateway = require('../services/paymentGateway');
+const PaymentMethod = require('../models/platformPaymentMethodModel');
+const { isProviderConfigured } = require('./platformPaymentMethodController');
 
 // Only used by the legacy heuristic reconciliation fallback below
 // (pollWalletTopups/debugWalletTopupReconciliation) — new 'vietqr' top-ups
@@ -41,7 +43,13 @@ exports.createWalletTopup = async (req, res) => {
     try {
         const userId = req.user.user_id;
         const amount = Number(req.body.amount || 0);
+        // The landlord picks one of the methods the admin enabled; an inactive or
+        // deleted method (or one whose gateway is not configured) cannot be paid with.
         const method = String(req.body.method || 'vietqr').toLowerCase();
+        const allowed = (await PaymentMethod.getActive()).some((row) => row.provider === method && isProviderConfigured(row.provider));
+        if (!allowed) {
+            return res.status(400).json({ message: 'Phương thức thanh toán này hiện không khả dụng. Vui lòng chọn phương thức khác.' });
+        }
         const orderInfo = req.body.orderInfo || `Nạp tiền ví ${userId}`;
         if (!Number.isFinite(amount) || amount <= 0) {
             return res.status(400).json({ message: 'Số tiền nạp không hợp lệ' });

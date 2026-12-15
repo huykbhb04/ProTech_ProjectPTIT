@@ -184,7 +184,6 @@ ReactDOM.createRoot(document.getElementById('root')).render(
               <Route path="theme" element={<ThemeManager />} />
               <Route path="users" element={<UserManagement />} />
               <Route path="reports" element={<ReportManagement />} />
-              <Route path="logs" element={<div className="text-center mt-10 text-gray-500">Äang phÃ¡t triá»ƒn: System Logs</div>} />
             </Route>
           </Routes>
         </ErrorBoundary>

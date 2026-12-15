@@ -7,6 +7,7 @@ import {
     ArrowUpDown
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import AdminPageHeader from '../../components/admin/AdminPageHeader';
 
 // Icon mapping for categories
 const iconOptions = [
@@ -172,16 +173,11 @@ const CategoryManagement = () => {
 
     return (
         <div className="max-w-7xl mx-auto space-y-6 animate-fade-in-up">
-            {/* Header */}
-            <div className="section-divider flex items-end justify-between">
-                <div>
-                    <p className="section-label mb-2">Quản trị</p>
-                    <h1 className="page-title">Quản lý Danh mục</h1>
-                </div>
+            <AdminPageHeader eyebrow="Nội dung" title="Quản lý danh mục" action={
                 <button onClick={openCreateModal} className="btn-primary">
-                    <Plus size={16} /> Thêm danh mục
-                </button>
-            </div>
+                  <Plus size={16} /> Thêm danh mục
+              </button>
+            } />
 
             {/* Stats Cards */}
             <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
@@ -277,8 +273,8 @@ const CategoryManagement = () => {
                                     key={category.category_id}
                                     className={`p-5 rounded-2xl border-2 transition-all hover:shadow-lg ${
                                         category.is_active 
-                                            ? 'bg-white border-gray-100 hover:border-indigo-200' 
-                                            : 'bg-gray-50 border-gray-100 opacity-60'
+                                            ? 'bg-white border-[#c3c6d7] hover:border-indigo-200' 
+                                            : 'bg-gray-50 border-[#c3c6d7] opacity-60'
                                     }`}
                                 >
                                     {/* Header */}
@@ -327,7 +323,7 @@ const CategoryManagement = () => {
                                     </div>
 
                                     {/* Actions */}
-                                    <div className="flex items-center justify-between pt-4 border-t border-gray-100">
+                                    <div className="flex items-center justify-between pt-4 border-t border-[#c3c6d7]">
                                         <div 
                                             className="w-6 h-6 rounded-full cursor-pointer"
                                             style={{ backgroundColor: category.color }}
@@ -373,7 +369,7 @@ const CategoryManagement = () => {
                 <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
                     <div className="bg-white w-full max-w-lg max-h-[90vh] overflow-hidden shadow-2xl rounded-3xl">
                         {/* Header */}
-                        <div className="p-6 border-b border-gray-100 flex justify-between items-center bg-gradient-to-r from-indigo-50 to-purple-50">
+                        <div className="p-6 border-b border-[#c3c6d7] flex justify-between items-center bg-gradient-to-r from-indigo-50 to-purple-50">
                             <h2 className="text-xl font-black text-gray-900">
                                 {editingCategory ? 'Chỉnh sửa danh mục' : 'Thêm danh mục mới'}
                             </h2>

@@ -77,6 +77,13 @@ const adminService = {
         return response.data;
     },
 
+    // ===== PAYMENT METHODS LANDLORDS USE TO PAY THE PLATFORM =====
+    getPaymentMethods: async (token) => (await api.get(`${API_URL}/payment-methods`, { headers: { Authorization: `Bearer ${token}` } })).data,
+    createPaymentMethod: async (data, token) => (await api.post(`${API_URL}/payment-methods`, data, { headers: { Authorization: `Bearer ${token}` } })).data,
+    updatePaymentMethod: async (id, data, token) => (await api.put(`${API_URL}/payment-methods/${id}`, data, { headers: { Authorization: `Bearer ${token}` } })).data,
+    togglePaymentMethod: async (id, token) => (await api.patch(`${API_URL}/payment-methods/${id}/toggle`, {}, { headers: { Authorization: `Bearer ${token}` } })).data,
+    deletePaymentMethod: async (id, token) => (await api.delete(`${API_URL}/payment-methods/${id}`, { headers: { Authorization: `Bearer ${token}` } })).data,
+
     getSystemConfigs: async (token) => {
         const response = await api.get(`${API_URL}/system-configs`, {
             headers: { Authorization: `Bearer ${token}` }

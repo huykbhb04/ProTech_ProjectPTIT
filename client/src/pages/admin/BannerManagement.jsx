@@ -32,6 +32,7 @@ import {
     Timer,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import AdminPageHeader from '../../components/admin/AdminPageHeader';
 
 const formatVND = (value) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(Number(value || 0));
 
@@ -68,7 +69,8 @@ const getDaysRemaining = (endDate) => {
     return Math.ceil((new Date(endDate) - new Date()) / (1000 * 60 * 60 * 24));
 };
 
-const StatCard = ({ icon: Icon, title, value, tone = 'red', hint }) => {
+const StatCard = ({ icon, title, value, tone = 'red', hint }) => {
+    const Icon = icon;
     const tones = {
         red: { bg: 'rgba(0,74,198,0.10)', color: '#004ac6' },
         amber: { bg: 'rgba(245,158,11,0.10)', color: '#b45309' },
@@ -77,12 +79,12 @@ const StatCard = ({ icon: Icon, title, value, tone = 'red', hint }) => {
     };
     const t = tones[tone] || tones.red;
     return (
-        <div className="rounded-[14px] border border-[#e2e8f0] bg-white p-6 shadow-sm">
+        <div className="rounded-2xl border border-[#c3c6d7] bg-white p-6">
             <div className="flex items-start justify-between gap-4">
                 <div>
-                    <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-[#515d81]">{title}</p>
-                    <h3 className="mt-2 text-[28px] font-extrabold leading-none text-[#0b1c30]">{value}</h3>
-                    {hint && <p className="mt-2 text-[12px] font-semibold text-[#515d81]">{hint}</p>}
+                    <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-[#434655]">{title}</p>
+                    <h3 className="mt-2 text-[28px] font-extrabold leading-none text-[#191b23]">{value}</h3>
+                    {hint && <p className="mt-2 text-[12px] font-semibold text-[#434655]">{hint}</p>}
                 </div>
                 <div className="flex h-12 w-12 items-center justify-center rounded-full" style={{ backgroundColor: t.bg, color: t.color }}>
                     <Icon className="h-5 w-5" />
@@ -186,25 +188,9 @@ const BannerManagement = () => {
     const daysLeft = selectedBanner?.end_date ? getDaysRemaining(selectedBanner.end_date) : null;
 
     return (
-        <div className="min-h-screen bg-[#f8f9ff]" style={{ fontFamily: 'Be Vietnam Pro, sans-serif' }}>
-            <div className="space-y-8 px-4 py-4 lg:px-8 lg:py-8">
-                <div className="rounded-[14px] border border-[#e2e8f0] bg-white p-6 shadow-sm">
-                    <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-                        <div>
-                            <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-[#515d81]">Quản trị</p>
-                            <h1 className="mt-1 text-[30px] font-bold leading-[38px] tracking-[-0.02em] text-[#0b1c30]">Quản lý Banner quảng cáo</h1>
-                            <p className="mt-1 text-[16px] text-[#515d81]">Duyệt, tạm dừng, gỡ banner và xem toàn bộ lịch sử chiến dịch.</p>
-                        </div>
-                        <div className="flex flex-wrap gap-3">
-                            <button className="flex items-center gap-2 rounded-lg border border-[#e2e8f0] bg-white px-4 py-3 text-[14px] font-semibold text-[#0b1c30] transition-colors hover:bg-[#eff4ff]">
-                                <Download className="h-4 w-4" /> Xuất báo cáo
-                            </button>
-                            <button className="flex items-center gap-2 rounded-lg bg-[#004ac6] px-4 py-3 text-[14px] font-semibold text-white transition-colors hover:bg-[#003b9e]">
-                                <Plus className="h-4 w-4" /> Tạo chiến dịch
-                            </button>
-                        </div>
-                    </div>
-                </div>
+        <div>
+            <div className="space-y-8">
+                <AdminPageHeader eyebrow="Quảng cáo" title="Quản lý banner quảng cáo" description="Duyệt, tạm dừng, gỡ banner và xem toàn bộ lịch sử chiến dịch." />
 
                 <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4">
                     <StatCard icon={Megaphone} title="Tổng yêu cầu" value={stats.total} tone="red" hint="Toàn bộ chiến dịch banner" />
@@ -214,37 +200,37 @@ const BannerManagement = () => {
                 </div>
 
                 <div className="grid grid-cols-12 gap-5 items-start">
-                    <section className="col-span-12 overflow-hidden rounded-[14px] border border-[#e2e8f0] bg-white shadow-sm xl:col-span-8">
-                        <div className="flex items-center justify-between border-b border-[#e2e8f0] px-6 py-4">
+                    <section className="col-span-12 overflow-hidden rounded-2xl border border-[#c3c6d7] bg-white xl:col-span-8">
+                        <div className="flex items-center justify-between border-b border-[#c3c6d7] px-6 py-4">
                             <div>
-                                <h2 className="text-[20px] font-semibold text-[#0b1c30]">Danh sách Banner</h2>
-                                <p className="mt-1 text-[14px] text-[#515d81]">{filteredRequests.length} kết quả phù hợp</p>
+                                <h2 className="text-[20px] font-semibold text-[#191b23]">Danh sách Banner</h2>
+                                <p className="mt-1 text-[14px] text-[#434655]">{filteredRequests.length} kết quả phù hợp</p>
                             </div>
                             <div className="flex gap-3">
-                                <button className="flex items-center gap-2 rounded-lg border border-[#e2e8f0] bg-white px-4 py-2.5 text-[14px] font-semibold text-[#515d81] transition-colors hover:bg-[#eff4ff]">
+                                <button className="flex items-center gap-2 rounded-lg border border-[#c3c6d7] bg-white px-4 py-2.5 text-[14px] font-semibold text-[#434655] transition-colors hover:bg-[#eff4ff]">
                                     <SlidersHorizontal className="h-4 w-4" /> Lọc
                                 </button>
-                                <button onClick={fetchRequests} className="flex items-center gap-2 rounded-lg border border-[#e2e8f0] bg-white px-4 py-2.5 text-[14px] font-semibold text-[#515d81] transition-colors hover:bg-[#eff4ff]">
+                                <button onClick={fetchRequests} className="flex items-center gap-2 rounded-lg border border-[#c3c6d7] bg-white px-4 py-2.5 text-[14px] font-semibold text-[#434655] transition-colors hover:bg-[#eff4ff]">
                                     <RefreshCw className="h-4 w-4" /> Làm mới
                                 </button>
                             </div>
                         </div>
 
-                        <div className="border-b border-[#e2e8f0] bg-[#f8f9ff] px-6 py-4">
+                        <div className="border-b border-[#c3c6d7] bg-[#faf8ff] px-6 py-4">
                             <div className="flex flex-wrap items-center gap-3">
                                 <div className="relative min-w-[220px] flex-1">
-                                    <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#515d81]" />
+                                    <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#434655]" />
                                     <input
                                         value={search}
                                         onChange={(e) => setSearch(e.target.value)}
                                         placeholder="Tìm kiếm chiến dịch..."
-                                        className="w-full rounded-lg border border-[#e2e8f0] bg-white py-2.5 pl-11 pr-4 text-[14px] outline-none transition-colors focus:border-[#004ac6]"
+                                        className="w-full rounded-lg border border-[#c3c6d7] bg-white py-2.5 pl-11 pr-4 text-[14px] outline-none transition-colors focus:border-[#004ac6]"
                                     />
                                 </div>
                                 <select
                                     value={statusFilter}
                                     onChange={(e) => setStatusFilter(e.target.value)}
-                                    className="rounded-lg border border-[#e2e8f0] bg-white px-3 py-2.5 text-[14px] outline-none focus:border-[#004ac6]"
+                                    className="rounded-lg border border-[#c3c6d7] bg-white px-3 py-2.5 text-[14px] outline-none focus:border-[#004ac6]"
                                 >
                                     <option value="">Tất cả trạng thái</option>
                                     <option value="pending">Chờ duyệt</option>
@@ -253,7 +239,7 @@ const BannerManagement = () => {
                                     <option value="expired">Hết hạn</option>
                                 </select>
                                 {(search || statusFilter) && (
-                                    <button onClick={() => { setSearch(''); setStatusFilter(''); }} className="flex items-center gap-2 rounded-lg border border-[#e2e8f0] bg-white px-4 py-2.5 text-[14px] font-semibold text-[#515d81] transition-colors hover:bg-[#eff4ff]">
+                                    <button onClick={() => { setSearch(''); setStatusFilter(''); }} className="flex items-center gap-2 rounded-lg border border-[#c3c6d7] bg-white px-4 py-2.5 text-[14px] font-semibold text-[#434655] transition-colors hover:bg-[#eff4ff]">
                                         <X className="h-4 w-4" /> Xóa lọc
                                     </button>
                                 )}
@@ -263,21 +249,21 @@ const BannerManagement = () => {
                         <div className="overflow-x-auto">
                             <table className="w-full border-collapse text-left">
                                 <thead>
-                                    <tr className="border-b border-[#e2e8f0] bg-[#f8f9ff]">
-                                        <th className="px-6 py-4 text-[14px] font-bold text-[#515d81]">Chủ trọ</th>
-                                        <th className="px-6 py-4 text-[14px] font-bold text-[#515d81]">Tin đăng</th>
-                                        <th className="px-6 py-4 text-[14px] font-bold text-[#515d81]">Loại banner</th>
-                                        <th className="px-6 py-4 text-[14px] font-bold text-[#515d81]">Thanh toán</th>
-                                        <th className="px-6 py-4 text-[14px] font-bold text-[#515d81]">Thời hạn</th>
-                                        <th className="px-6 py-4 text-[14px] font-bold text-[#515d81]">Trạng thái</th>
-                                        <th className="px-6 py-4 text-[14px] font-bold text-[#515d81] text-right">Hành động</th>
+                                    <tr className="border-b border-[#c3c6d7] bg-[#faf8ff]">
+                                        <th className="px-6 py-4 text-[14px] font-bold text-[#434655]">Chủ trọ</th>
+                                        <th className="px-6 py-4 text-[14px] font-bold text-[#434655]">Tin đăng</th>
+                                        <th className="px-6 py-4 text-[14px] font-bold text-[#434655]">Loại banner</th>
+                                        <th className="px-6 py-4 text-[14px] font-bold text-[#434655]">Thanh toán</th>
+                                        <th className="px-6 py-4 text-[14px] font-bold text-[#434655]">Thời hạn</th>
+                                        <th className="px-6 py-4 text-[14px] font-bold text-[#434655]">Trạng thái</th>
+                                        <th className="px-6 py-4 text-[14px] font-bold text-[#434655] text-right">Hành động</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-[#e2e8f0]">
                                     {loading ? (
-                                        <tr><td colSpan={7} className="px-6 py-16 text-center text-[#515d81]">Đang tải...</td></tr>
+                                        <tr><td colSpan={7} className="px-6 py-16 text-center text-[#434655]">Đang tải...</td></tr>
                                     ) : filteredRequests.length === 0 ? (
-                                        <tr><td colSpan={7} className="px-6 py-16 text-center text-[#515d81]">Chưa có yêu cầu quảng cáo nào</td></tr>
+                                        <tr><td colSpan={7} className="px-6 py-16 text-center text-[#434655]">Chưa có yêu cầu quảng cáo nào</td></tr>
                                     ) : filteredRequests.map((req) => {
                                         const meta = getStatusMeta(req.status);
                                         const daysRemaining = getDaysRemaining(req.end_date);
@@ -294,21 +280,21 @@ const BannerManagement = () => {
                                                             {req.landlord_name?.charAt(0)?.toUpperCase() || '?'}
                                                         </div>
                                                         <div>
-                                                            <p className="text-[14px] font-bold text-[#0b1c30]">{req.landlord_name || 'N/A'}</p>
-                                                            <p className="text-[12px] text-[#515d81] flex items-center gap-1"><Mail className="h-3 w-3" /> {req.landlord_email || 'N/A'}</p>
-                                                            {req.landlord_phone && <p className="text-[12px] text-[#515d81] flex items-center gap-1"><Phone className="h-3 w-3" /> {req.landlord_phone}</p>}
+                                                            <p className="text-[14px] font-bold text-[#191b23]">{req.landlord_name || 'N/A'}</p>
+                                                            <p className="text-[12px] text-[#434655] flex items-center gap-1"><Mail className="h-3 w-3" /> {req.landlord_email || 'N/A'}</p>
+                                                            {req.landlord_phone && <p className="text-[12px] text-[#434655] flex items-center gap-1"><Phone className="h-3 w-3" /> {req.landlord_phone}</p>}
                                                         </div>
                                                     </div>
                                                 </td>
                                                 <td className="px-6 py-4">
                                                     <div className="flex items-center gap-3">
-                                                        <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#eff4ff] border border-[#e2e8f0]">
-                                                            {imageSrc ? <img src={imageSrc} alt="banner" className="h-full w-full object-cover" /> : <Image className="h-4 w-4 text-[#515d81]" />}
+                                                        <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#eff4ff] border border-[#c3c6d7]">
+                                                            {imageSrc ? <img src={imageSrc} alt="banner" className="h-full w-full object-cover" /> : <Image className="h-4 w-4 text-[#434655]" />}
                                                         </div>
                                                         <div className="min-w-0">
-                                                            <p className="max-w-[220px] truncate text-[14px] font-bold text-[#0b1c30]">{req.listing_title || 'N/A'}</p>
-                                                            <p className="text-[12px] text-[#515d81] flex items-center gap-1"><Building2 className="h-3 w-3" /> {req.building_name || 'N/A'}</p>
-                                                            <p className="text-[12px] text-[#515d81] flex items-center gap-1"><House className="h-3 w-3" /> Phòng {req.room_number || 'N/A'}</p>
+                                                            <p className="max-w-[220px] truncate text-[14px] font-bold text-[#191b23]">{req.listing_title || 'N/A'}</p>
+                                                            <p className="text-[12px] text-[#434655] flex items-center gap-1"><Building2 className="h-3 w-3" /> {req.building_name || 'N/A'}</p>
+                                                            <p className="text-[12px] text-[#434655] flex items-center gap-1"><House className="h-3 w-3" /> Phòng {req.room_number || 'N/A'}</p>
                                                         </div>
                                                     </div>
                                                 </td>
@@ -317,16 +303,16 @@ const BannerManagement = () => {
                                                         <span className={`inline-flex items-center rounded-full border px-3 py-1 text-[11px] font-bold uppercase tracking-tighter ${req.type === 'home_banner' ? 'bg-purple-50 text-purple-700 border-purple-200' : 'bg-blue-50 text-blue-700 border-blue-200'}`}>
                                                             {getTypeLabel(req.type)}
                                                         </span>
-                                                        <p className="flex items-center gap-1 text-[12px] text-[#515d81]"><LayoutTemplate className="h-3 w-3" /> {getDisplayStyleLabel(req.display_style)}</p>
-                                                        <p className="flex items-center gap-1 text-[12px] text-[#515d81]"><Star className={`h-3 w-3 ${req.priority > 0 ? 'text-amber-400 fill-current' : 'text-gray-200'}`} /> Ưu tiên: {req.priority || 0}</p>
+                                                        <p className="flex items-center gap-1 text-[12px] text-[#434655]"><LayoutTemplate className="h-3 w-3" /> {getDisplayStyleLabel(req.display_style)}</p>
+                                                        <p className="flex items-center gap-1 text-[12px] text-[#434655]"><Star className={`h-3 w-3 ${req.priority > 0 ? 'text-amber-400 fill-current' : 'text-gray-200'}`} /> Ưu tiên: {req.priority || 0}</p>
                                                     </div>
                                                 </td>
                                                 <td className="px-6 py-4">
-                                                    <p className="text-[14px] font-bold text-[#0b1c30]">{formatVND(req.fee_paid || 0)}</p>
-                                                    <p className="text-[12px] text-[#515d81] capitalize">{req.payment_method === 'wallet' ? 'Ví' : req.payment_method || '—'}</p>
+                                                    <p className="text-[14px] font-bold text-[#191b23]">{formatVND(req.fee_paid || 0)}</p>
+                                                    <p className="text-[12px] text-[#434655] capitalize">{req.payment_method === 'wallet' ? 'Ví' : req.payment_method || '—'}</p>
                                                 </td>
                                                 <td className="px-6 py-4">
-                                                    <div className="space-y-1 text-[12px] text-[#515d81]">
+                                                    <div className="space-y-1 text-[12px] text-[#434655]">
                                                         <p>Tạo: {formatDateTime(req.created_at)}</p>
                                                         <p className={`${isExpired ? 'text-red-600 font-semibold' : isExpiringSoon ? 'text-amber-600 font-semibold' : ''}`}>
                                                             Hết: {req.end_date ? formatDateTime(req.end_date) : `Còn ${req.duration_days || 0} ngày`}
@@ -342,21 +328,21 @@ const BannerManagement = () => {
                                                     <span className={`inline-flex items-center rounded-full border px-3 py-1 text-[11px] font-bold uppercase tracking-widest ${meta.tone}`}>
                                                         {meta.label}
                                                     </span>
-                                                    {req.status === 'pending' && <p className="mt-1 text-[12px] text-[#515d81] flex items-center gap-1"><Clock className="h-3 w-3 text-amber-500" /> Cần duyệt</p>}
-                                                    {req.status === 'active' && !isExpired && <p className="mt-1 text-[12px] text-[#515d81] flex items-center gap-1"><CircleCheck className="h-3 w-3 text-emerald-500" /> Đang hiển thị</p>}
+                                                    {req.status === 'pending' && <p className="mt-1 text-[12px] text-[#434655] flex items-center gap-1"><Clock className="h-3 w-3 text-amber-500" /> Cần duyệt</p>}
+                                                    {req.status === 'active' && !isExpired && <p className="mt-1 text-[12px] text-[#434655] flex items-center gap-1"><CircleCheck className="h-3 w-3 text-emerald-500" /> Đang hiển thị</p>}
                                                     {isExpired && <p className="mt-1 text-[12px] text-red-600 flex items-center gap-1"><TriangleAlert className="h-3 w-3" /> Hết hạn</p>}
                                                 </td>
                                                 <td className="px-6 py-4 text-right">
                                                     <div className="flex justify-end gap-1 opacity-0 transition-opacity group-hover:opacity-100">
-                                                        <button onClick={() => openDetailModal(req)} className="rounded-lg border border-[#e2e8f0] p-2 text-[#515d81] hover:border-[#004ac6] hover:text-[#004ac6]" title="Xem chi tiết"><Eye className="h-4 w-4" /></button>
+                                                        <button onClick={() => openDetailModal(req)} className="rounded-lg border border-[#c3c6d7] p-2 text-[#434655] hover:border-[#004ac6] hover:text-[#004ac6]" title="Xem chi tiết"><Eye className="h-4 w-4" /></button>
                                                         {req.status === 'pending' && (
                                                             <>
-                                                                <button onClick={() => handleUpdateStatus(req.request_id, 'active', { priority: req.priority || 0, display_style: req.display_style || 'default' })} className="rounded-lg border border-[#e2e8f0] p-2 text-emerald-600 hover:border-emerald-300 hover:bg-emerald-50" title="Duyệt"><CircleCheck className="h-4 w-4" /></button>
-                                                                <button onClick={() => handleUpdateStatus(req.request_id, 'rejected')} className="rounded-lg border border-[#e2e8f0] p-2 text-red-500 hover:border-red-300 hover:bg-red-50" title="Từ chối"><CircleX className="h-4 w-4" /></button>
+                                                                <button onClick={() => handleUpdateStatus(req.request_id, 'active', { priority: req.priority || 0, display_style: req.display_style || 'default' })} className="rounded-lg border border-[#c3c6d7] p-2 text-emerald-600 hover:border-emerald-300 hover:bg-emerald-50" title="Duyệt"><CircleCheck className="h-4 w-4" /></button>
+                                                                <button onClick={() => handleUpdateStatus(req.request_id, 'rejected')} className="rounded-lg border border-[#c3c6d7] p-2 text-red-500 hover:border-red-300 hover:bg-red-50" title="Từ chối"><CircleX className="h-4 w-4" /></button>
                                                             </>
                                                         )}
-                                                        {req.status === 'active' && <button onClick={() => handleUpdateStatus(req.request_id, 'pending')} className="rounded-lg border border-[#e2e8f0] p-2 text-amber-500 hover:border-amber-300 hover:bg-amber-50" title="Tạm dừng"><Clock className="h-4 w-4" /></button>}
-                                                        <button onClick={() => handleDelete(req.request_id)} className="rounded-lg border border-[#e2e8f0] p-2 text-[#515d81] hover:border-[#dc2626] hover:text-[#dc2626]" title="Xóa"><Trash2 className="h-4 w-4" /></button>
+                                                        {req.status === 'active' && <button onClick={() => handleUpdateStatus(req.request_id, 'pending')} className="rounded-lg border border-[#c3c6d7] p-2 text-amber-500 hover:border-amber-300 hover:bg-amber-50" title="Tạm dừng"><Clock className="h-4 w-4" /></button>}
+                                                        <button onClick={() => handleDelete(req.request_id)} className="rounded-lg border border-[#c3c6d7] p-2 text-[#434655] hover:border-[#dc2626] hover:text-[#dc2626]" title="Xóa"><Trash2 className="h-4 w-4" /></button>
                                                     </div>
                                                 </td>
                                             </tr>
@@ -368,23 +354,23 @@ const BannerManagement = () => {
                     </section>
 
                     <aside className="col-span-12 space-y-5 xl:col-span-4">
-                        <div className="rounded-[14px] bg-[#004ac6] p-6 text-white shadow-xl">
+                        <div className="rounded-2xl bg-[#2563eb] p-6 text-white">
                             <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-white/40">Truy cập nhanh</p>
                             <h3 className="mt-2 text-[24px] font-bold">Quản lý banner</h3>
                             <p className="mt-2 text-[14px] text-white/70">Duyệt quảng cáo theo checklist: ảnh, thanh toán, thời hạn và trạng thái.</p>
                         </div>
 
-                        <div className="rounded-[14px] border border-[#e2e8f0] bg-white p-6 shadow-sm">
+                        <div className="rounded-2xl border border-[#c3c6d7] bg-white p-6">
                             <div className="flex items-center justify-between mb-4">
-                                <p className="text-[14px] font-semibold text-[#0b1c30]">Bộ lọc nhanh</p>
-                                <BadgeInfo className="h-4 w-4 text-[#515d81]" />
+                                <p className="text-[14px] font-semibold text-[#191b23]">Bộ lọc nhanh</p>
+                                <BadgeInfo className="h-4 w-4 text-[#434655]" />
                             </div>
                             <div className="flex flex-wrap gap-2">
                                 {['pending', 'active', 'rejected', 'expired'].map((item) => (
                                     <button
                                         key={item}
                                         onClick={() => setStatusFilter((current) => current === item ? '' : item)}
-                                        className={`rounded-full border px-3 py-1 text-[11px] font-bold uppercase tracking-widest ${statusFilter === item ? 'border-[#004ac6] bg-[#eff4ff] text-[#004ac6]' : 'border-[#e2e8f0] bg-white text-[#515d81]'}`}
+                                        className={`rounded-full border px-3 py-1 text-[11px] font-bold uppercase tracking-widest ${statusFilter === item ? 'border-[#004ac6] bg-[#eff4ff] text-[#004ac6]' : 'border-[#c3c6d7] bg-white text-[#434655]'}`}
                                     >
                                         {getStatusMeta(item).label}
                                     </button>
@@ -392,12 +378,12 @@ const BannerManagement = () => {
                             </div>
                         </div>
 
-                        <div className="rounded-[14px] border border-[#e2e8f0] bg-white p-6 shadow-sm">
+                        <div className="rounded-2xl border border-[#c3c6d7] bg-white p-6">
                             <div className="flex items-center justify-between">
-                                <p className="text-[14px] font-semibold text-[#0b1c30]">Hướng dẫn xử lý</p>
-                                <ArrowUpRight className="h-4 w-4 text-[#515d81]" />
+                                <p className="text-[14px] font-semibold text-[#191b23]">Hướng dẫn xử lý</p>
+                                <ArrowUpRight className="h-4 w-4 text-[#434655]" />
                             </div>
-                            <div className="mt-4 space-y-3 text-[14px] text-[#515d81]">
+                            <div className="mt-4 space-y-3 text-[14px] text-[#434655]">
                                 <p>• Xem chi tiết để kiểm tra chủ trọ, tin đăng và ảnh banner.</p>
                                 <p>• Duyệt banner khi đã xác nhận thanh toán và nội dung hợp lệ.</p>
                                 <p>• Tạm dừng hoặc gỡ nếu chiến dịch vi phạm hoặc hết hạn.</p>
@@ -410,17 +396,17 @@ const BannerManagement = () => {
             {isDetailModalOpen && selectedBanner && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
                     <div className="flex max-h-[95vh] w-full max-w-6xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
-                        <div className="flex items-center justify-between border-b border-[#e2e8f0] bg-[#f8f9ff] px-6 py-4">
+                        <div className="flex items-center justify-between border-b border-[#c3c6d7] bg-[#faf8ff] px-6 py-4">
                             <div>
-                                <h2 className="text-[20px] font-semibold text-[#0b1c30]">Chi tiết chiến dịch quảng cáo</h2>
-                                <p className="text-[14px] text-[#515d81]">Mã ID: #{selectedBanner.request_id} • Ngày tạo: {formatDateTime(selectedBanner.created_at)}</p>
+                                <h2 className="text-[20px] font-semibold text-[#191b23]">Chi tiết chiến dịch quảng cáo</h2>
+                                <p className="text-[14px] text-[#434655]">Mã ID: #{selectedBanner.request_id} • Ngày tạo: {formatDateTime(selectedBanner.created_at)}</p>
                             </div>
-                            <button onClick={() => setIsDetailModalOpen(false)} className="rounded-lg p-2 text-[#515d81] hover:bg-[#eff4ff]"><X className="h-5 w-5" /></button>
+                            <button onClick={() => setIsDetailModalOpen(false)} className="rounded-lg p-2 text-[#434655] hover:bg-[#eff4ff]"><X className="h-5 w-5" /></button>
                         </div>
 
                         <div className="grid flex-1 grid-cols-12 gap-6 overflow-y-auto p-6">
                             <div className="col-span-12 space-y-4 md:col-span-7">
-                                <div className="aspect-video overflow-hidden rounded-2xl border border-[#e2e8f0] bg-[#eff4ff]">
+                                <div className="aspect-video overflow-hidden rounded-2xl border border-[#c3c6d7] bg-[#eff4ff]">
                                     {images.length > 0 ? (
                                         <img
                                             src={assetUrl(images[currentImageIndex])}
@@ -428,7 +414,7 @@ const BannerManagement = () => {
                                             alt="Banner"
                                         />
                                     ) : (
-                                        <div className="flex h-full items-center justify-center text-[#515d81]"><Image className="h-10 w-10" /></div>
+                                        <div className="flex h-full items-center justify-center text-[#434655]"><Image className="h-10 w-10" /></div>
                                     )}
                                 </div>
 
@@ -438,7 +424,7 @@ const BannerManagement = () => {
                                             <button
                                                 key={idx}
                                                 onClick={() => setCurrentImageIndex(idx)}
-                                                className={`h-16 w-24 overflow-hidden rounded-xl border-2 ${idx === currentImageIndex ? 'border-[#004ac6]' : 'border-[#e2e8f0] opacity-70 hover:opacity-100'}`}
+                                                className={`h-16 w-24 overflow-hidden rounded-xl border-2 ${idx === currentImageIndex ? 'border-[#004ac6]' : 'border-[#c3c6d7] opacity-70 hover:opacity-100'}`}
                                             >
                                                 <img src={assetUrl(img)} alt={`thumb-${idx}`} className="h-full w-full object-cover" />
                                             </button>
@@ -465,53 +451,53 @@ const BannerManagement = () => {
                                     </div>
                                 </div>
 
-                                <div className="rounded-2xl border border-[#e2e8f0] bg-[#f8f9ff] p-4">
-                                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#515d81]">Thông tin tin đăng</p>
+                                <div className="rounded-2xl border border-[#c3c6d7] bg-[#faf8ff] p-4">
+                                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#434655]">Thông tin tin đăng</p>
                                     <div className="mt-3 space-y-2">
                                         <div className="flex items-start justify-between gap-3">
                                             <div>
-                                                <p className="text-[12px] text-[#515d81]">Tiêu đề</p>
-                                                <p className="font-bold text-[#0b1c30]">{selectedBanner.listing_title || 'N/A'}</p>
+                                                <p className="text-[12px] text-[#434655]">Tiêu đề</p>
+                                                <p className="font-bold text-[#191b23]">{selectedBanner.listing_title || 'N/A'}</p>
                                             </div>
                                             {selectedBanner.listing_id && (
-                                                <button onClick={() => fetchListingDetails(selectedBanner.listing_id)} className="inline-flex items-center gap-1 rounded-lg border border-[#e2e8f0] bg-white px-3 py-2 text-[12px] font-semibold text-[#004ac6] hover:bg-[#eff4ff]">
+                                                <button onClick={() => fetchListingDetails(selectedBanner.listing_id)} className="inline-flex items-center gap-1 rounded-lg border border-[#c3c6d7] bg-white px-3 py-2 text-[12px] font-semibold text-[#004ac6] hover:bg-[#eff4ff]">
                                                     <Globe className="h-3 w-3" /> Xem chi tiết
                                                 </button>
                                             )}
                                         </div>
-                                        <div className="grid grid-cols-2 gap-3 text-[14px] text-[#515d81]">
-                                            <div><p className="text-[12px]">Tòa nhà</p><p className="font-semibold text-[#0b1c30]">{selectedBanner.building_name || 'N/A'}</p></div>
-                                            <div><p className="text-[12px]">Phòng</p><p className="font-semibold text-[#0b1c30]">{selectedBanner.room_number || 'N/A'}</p></div>
+                                        <div className="grid grid-cols-2 gap-3 text-[14px] text-[#434655]">
+                                            <div><p className="text-[12px]">Tòa nhà</p><p className="font-semibold text-[#191b23]">{selectedBanner.building_name || 'N/A'}</p></div>
+                                            <div><p className="text-[12px]">Phòng</p><p className="font-semibold text-[#191b23]">{selectedBanner.room_number || 'N/A'}</p></div>
                                         </div>
-                                        {selectedBanner.building_address && <p className="text-[14px] text-[#515d81] flex items-center gap-1"><MapPin className="h-4 w-4" /> {selectedBanner.building_address}</p>}
+                                        {selectedBanner.building_address && <p className="text-[14px] text-[#434655] flex items-center gap-1"><MapPin className="h-4 w-4" /> {selectedBanner.building_address}</p>}
                                         {selectedBanner.rent_price && <p className="text-[20px] font-bold text-[#004ac6]">{formatVND(selectedBanner.rent_price)}/tháng</p>}
                                     </div>
                                 </div>
 
-                                <div className="rounded-2xl border border-[#e2e8f0] bg-[#f8f9ff] p-4">
-                                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#515d81]">Thông tin chủ trọ</p>
+                                <div className="rounded-2xl border border-[#c3c6d7] bg-[#faf8ff] p-4">
+                                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#434655]">Thông tin chủ trọ</p>
                                     <div className="mt-3 flex items-center gap-3">
                                         <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#e5eeff] text-[#004ac6] font-bold">{selectedBanner.landlord_name?.charAt(0)?.toUpperCase() || '?'}</div>
                                         <div>
-                                            <p className="font-bold text-[#0b1c30]">{selectedBanner.landlord_name || 'N/A'}</p>
-                                            <p className="text-[14px] text-[#515d81] flex items-center gap-1"><Mail className="h-3 w-3" /> {selectedBanner.landlord_email || 'N/A'}</p>
-                                            {selectedBanner.landlord_phone && <p className="text-[14px] text-[#515d81] flex items-center gap-1"><Phone className="h-3 w-3" /> {selectedBanner.landlord_phone}</p>}
+                                            <p className="font-bold text-[#191b23]">{selectedBanner.landlord_name || 'N/A'}</p>
+                                            <p className="text-[14px] text-[#434655] flex items-center gap-1"><Mail className="h-3 w-3" /> {selectedBanner.landlord_email || 'N/A'}</p>
+                                            {selectedBanner.landlord_phone && <p className="text-[14px] text-[#434655] flex items-center gap-1"><Phone className="h-3 w-3" /> {selectedBanner.landlord_phone}</p>}
                                         </div>
                                     </div>
                                 </div>
 
-                                <div className="rounded-2xl border border-[#e2e8f0] bg-[#f8f9ff] p-4">
-                                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#515d81]">Thanh toán & lịch trình</p>
+                                <div className="rounded-2xl border border-[#c3c6d7] bg-[#faf8ff] p-4">
+                                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#434655]">Thanh toán & lịch trình</p>
                                     <div className="mt-3 space-y-3">
                                         <div className="flex items-center justify-between">
-                                            <span className="text-[14px] text-[#515d81]">Phí</span>
-                                            <span className="font-bold text-[#0b1c30]">{formatVND(selectedBanner.fee_paid || 0)}</span>
+                                            <span className="text-[14px] text-[#434655]">Phí</span>
+                                            <span className="font-bold text-[#191b23]">{formatVND(selectedBanner.fee_paid || 0)}</span>
                                         </div>
                                         <div className="flex items-center justify-between">
-                                            <span className="text-[14px] text-[#515d81]">Thanh toán qua</span>
-                                            <span className="font-semibold text-[#0b1c30] capitalize">{selectedBanner.payment_method === 'wallet' ? 'Ví tài khoản' : selectedBanner.payment_method || 'N/A'}</span>
+                                            <span className="text-[14px] text-[#434655]">Thanh toán qua</span>
+                                            <span className="font-semibold text-[#191b23] capitalize">{selectedBanner.payment_method === 'wallet' ? 'Ví tài khoản' : selectedBanner.payment_method || 'N/A'}</span>
                                         </div>
-                                        <div className="border-t border-[#e2e8f0] pt-3 text-[14px] text-[#515d81] space-y-1">
+                                        <div className="border-t border-[#c3c6d7] pt-3 text-[14px] text-[#434655] space-y-1">
                                             <p>• Tạo: {formatDateTime(selectedBanner.created_at)}</p>
                                             <p>• Hết hạn: {selectedBanner.end_date ? formatDateTime(selectedBanner.end_date) : `Còn ${selectedBanner.duration_days || 0} ngày`}</p>
                                         </div>
@@ -534,7 +520,7 @@ const BannerManagement = () => {
                                             Tạm dừng
                                         </button>
                                     )}
-                                    <button onClick={() => handleDelete(selectedBanner.request_id)} className="rounded-lg border border-[#e2e8f0] px-4 py-3 text-[#dc2626] hover:bg-[#fef2f2]">
+                                    <button onClick={() => handleDelete(selectedBanner.request_id)} className="rounded-lg border border-[#c3c6d7] px-4 py-3 text-[#dc2626] hover:bg-[#fef2f2]">
                                         <Trash2 className="h-4 w-4" />
                                     </button>
                                 </div>
@@ -547,26 +533,26 @@ const BannerManagement = () => {
             {isListingModalOpen && listingDetails && (
                 <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
                     <div className="w-full max-w-3xl rounded-3xl bg-white shadow-2xl overflow-hidden">
-                        <div className="flex items-center justify-between border-b border-[#e2e8f0] bg-[#f8f9ff] px-6 py-4">
-                            <h3 className="text-[20px] font-semibold text-[#0b1c30]">Chi tiết tin đăng</h3>
-                            <button onClick={() => setIsListingModalOpen(false)} className="rounded-lg p-2 text-[#515d81] hover:bg-[#eff4ff]"><X className="h-5 w-5" /></button>
+                        <div className="flex items-center justify-between border-b border-[#c3c6d7] bg-[#faf8ff] px-6 py-4">
+                            <h3 className="text-[20px] font-semibold text-[#191b23]">Chi tiết tin đăng</h3>
+                            <button onClick={() => setIsListingModalOpen(false)} className="rounded-lg p-2 text-[#434655] hover:bg-[#eff4ff]"><X className="h-5 w-5" /></button>
                         </div>
                         <div className="grid gap-5 p-6 md:grid-cols-2">
-                            <div className="rounded-2xl overflow-hidden border border-[#e2e8f0] bg-[#eff4ff] aspect-[4/3] flex items-center justify-center">
-                                {loadingListing ? <Loader className="h-6 w-6 animate-spin text-[#515d81]" /> : listingDetails.images?.[0] ? <img src={Array.isArray(listingDetails.images) ? listingDetails.images[0] : listingDetails.images} alt="listing" className="h-full w-full object-cover" /> : <Image className="h-10 w-10 text-[#515d81]" />}
+                            <div className="rounded-2xl overflow-hidden border border-[#c3c6d7] bg-[#eff4ff] aspect-[4/3] flex items-center justify-center">
+                                {loadingListing ? <Loader className="h-6 w-6 animate-spin text-[#434655]" /> : listingDetails.images?.[0] ? <img src={Array.isArray(listingDetails.images) ? listingDetails.images[0] : listingDetails.images} alt="listing" className="h-full w-full object-cover" /> : <Image className="h-10 w-10 text-[#434655]" />}
                             </div>
                             <div className="space-y-4">
                                 <div>
-                                    <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-[#515d81]">Tiêu đề</p>
-                                    <p className="mt-1 text-[20px] font-bold text-[#0b1c30]">{listingDetails.title || listingDetails.listing_title || 'N/A'}</p>
+                                    <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-[#434655]">Tiêu đề</p>
+                                    <p className="mt-1 text-[20px] font-bold text-[#191b23]">{listingDetails.title || listingDetails.listing_title || 'N/A'}</p>
                                 </div>
                                 <div className="grid grid-cols-2 gap-3 text-[14px]">
-                                    <div className="rounded-2xl bg-[#f8f9ff] p-4"><p className="text-[#515d81]">Tòa nhà</p><p className="font-semibold text-[#0b1c30]">{listingDetails.building_name || 'N/A'}</p></div>
-                                    <div className="rounded-2xl bg-[#f8f9ff] p-4"><p className="text-[#515d81]">Phòng</p><p className="font-semibold text-[#0b1c30]">{listingDetails.room_number || 'N/A'}</p></div>
+                                    <div className="rounded-2xl bg-[#faf8ff] p-4"><p className="text-[#434655]">Tòa nhà</p><p className="font-semibold text-[#191b23]">{listingDetails.building_name || 'N/A'}</p></div>
+                                    <div className="rounded-2xl bg-[#faf8ff] p-4"><p className="text-[#434655]">Phòng</p><p className="font-semibold text-[#191b23]">{listingDetails.room_number || 'N/A'}</p></div>
                                 </div>
-                                <div className="rounded-2xl bg-[#f8f9ff] p-4">
-                                    <p className="text-[#515d81]">Địa chỉ</p>
-                                    <p className="font-semibold text-[#0b1c30]">{listingDetails.building_address || 'N/A'}</p>
+                                <div className="rounded-2xl bg-[#faf8ff] p-4">
+                                    <p className="text-[#434655]">Địa chỉ</p>
+                                    <p className="font-semibold text-[#191b23]">{listingDetails.building_address || 'N/A'}</p>
                                 </div>
                             </div>
                         </div>

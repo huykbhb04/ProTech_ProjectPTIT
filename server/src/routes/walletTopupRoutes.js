@@ -4,6 +4,7 @@ const { protect, landlordOnly } = require('../middleware/authMiddleware');
 const controller = require('../controllers/walletTopupController');
 
 // Named sub-routes MUST come before /:id to avoid being captured as an id param
+router.get('/payment-methods', protect, landlordOnly, require('../controllers/platformPaymentMethodController').landlordList);
 router.post('/topup', protect, landlordOnly, controller.createWalletTopup);
 router.post('/topup/webhook', controller.receiveTopupWebhook);
 router.post('/topup/poll', protect, landlordOnly, controller.pollWalletTopups);

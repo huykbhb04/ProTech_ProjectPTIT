@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import api from '../../services/api';
 import { Palette, Save, MonitorPlay, Columns3, LayoutTemplate, CreditCard, Play, Loader } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import AdminPageHeader from '../../components/admin/AdminPageHeader';
 
 const ThemeManager = () => {
     const [theme, setTheme] = useState({
@@ -35,7 +36,7 @@ const ThemeManager = () => {
         try {
             await api.post('/admin/system/theme', theme);
             toast.success('Cập nhật giao diện thành công!');
-        } catch (err) {
+        } catch {
             toast.error('Lưu cấu hình thất bại');
         }
     };
@@ -48,22 +49,17 @@ const ThemeManager = () => {
 
     return (
         <div className="max-w-6xl mx-auto space-y-6 pb-20 animate-fade-in-up">
-            {/* ── Header ── */}
-            <div className="section-divider flex items-end justify-between">
-                <div>
-                    <p className="section-label mb-1">Hệ thống</p>
-                    <h1 className="page-title">Thiết kế &amp; Giao diện</h1>
-                </div>
+            <AdminPageHeader eyebrow="Hệ thống" title="Quản lý giao diện" action={
                 <button onClick={handleSave} className="btn-primary">
-                    <Save size={14} /> Xuất bản thay đổi
-                </button>
-            </div>
+                  <Save size={14} /> Xuất bản thay đổi
+              </button>
+            } />
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
                 {/* SETTINGS PANEL */}
                 <div className="lg:col-span-7 space-y-6">
                     {/* Layout Section */}
-                    <section className="bg-white p-8 rounded-[2rem] shadow-sm border border-gray-100">
+                    <section className="bg-white p-8 rounded-2xl border border-[#c3c6d7]">
                         <h2 className="text-xs font-black text-gray-400 uppercase tracking-[0.2em] mb-8 flex items-center gap-2">
                             <LayoutTemplate size={14} /> Bố cục tổng thể (Layout)
                         </h2>
@@ -81,7 +77,7 @@ const ThemeManager = () => {
                                         <button 
                                             key={item.id}
                                             onClick={() => setTheme({...theme, sidebar_layout: item.id})}
-                                            className={`p-4 border-2 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all ${theme.sidebar_layout === item.id ? 'border-blue-700 bg-blue-700 text-white' : 'border-gray-100 text-gray-400 hover:border-gray-200'}`}
+                                            className={`p-4 border-2 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all ${theme.sidebar_layout === item.id ? 'border-blue-700 bg-blue-700 text-white' : 'border-[#c3c6d7] text-gray-400 hover:border-gray-200'}`}
                                         >
                                             {item.label}
                                         </button>
@@ -96,7 +92,7 @@ const ThemeManager = () => {
                                         <button 
                                             key={num}
                                             onClick={() => setTheme({...theme, grid_columns: num})}
-                                            className={`w-14 h-14 flex items-center justify-center border-2 rounded-2xl font-bold text-lg transition-all ${theme.grid_columns === num ? 'border-blue-700 bg-blue-700 text-white' : 'border-gray-100 text-gray-400'}`}
+                                            className={`w-14 h-14 flex items-center justify-center border-2 rounded-2xl font-bold text-lg transition-all ${theme.grid_columns === num ? 'border-blue-700 bg-blue-700 text-white' : 'border-[#c3c6d7] text-gray-400'}`}
                                         >
                                             {num}
                                         </button>
@@ -108,7 +104,7 @@ const ThemeManager = () => {
                     </section>
 
                     {/* Aesthetics Section */}
-                    <section className="bg-white p-8 rounded-[2rem] shadow-sm border border-gray-100">
+                    <section className="bg-white p-8 rounded-2xl border border-[#c3c6d7]">
                         <h2 className="text-xs font-black text-gray-400 uppercase tracking-[0.2em] mb-8 flex items-center gap-2">
                             <CreditCard size={14} /> Thẩm mỹ & Thành phần (Aesthetics)
                         </h2>
@@ -140,7 +136,7 @@ const ThemeManager = () => {
                                             type="color" 
                                             value={theme.primary_color} 
                                             onChange={(e) => setTheme({...theme, primary_color: e.target.value})} 
-                                            className="h-20 w-20 cursor-pointer rounded-full border-4 border-white shadow-xl" 
+                                            className="h-20 w-20 cursor-pointer rounded-full border-4 border-white" 
                                         />
                                         <div>
                                             <div className="text-[10px] font-black text-gray-300 uppercase mb-1">Mã màu hex</div>
@@ -180,7 +176,7 @@ const ThemeManager = () => {
                             </h3>
 
                             {/* Browser Frame Mockup */}
-                            <div className="w-full bg-white rounded-[2.5rem] shadow-[0_40px_100px_-20px_rgba(0,0,0,0.15)] overflow-hidden border border-gray-100 transition-all duration-700">
+                            <div className="w-full bg-white rounded-[2.5rem] shadow-[0_40px_100px_-20px_rgba(0,0,0,0.15)] overflow-hidden border border-[#c3c6d7] transition-all duration-700">
                                 {/* Navbar Mock */}
                                 <div className="h-10 flex items-center px-6" style={{ backgroundColor: theme.primary_color }}>
                                     <div className="h-2 w-20 bg-white/30 rounded-full"></div>
@@ -201,7 +197,7 @@ const ThemeManager = () => {
                                         <div className={`bg-gray-50/50 rounded-xl p-3 ${(theme.sidebar_layout === 'none') ? 'col-span-12' : (theme.sidebar_layout === 'both') ? 'col-span-8' : 'col-span-10'}`}>
                                             <div className={`grid gap-2 h-full`} style={{ gridTemplateColumns: `repeat(${theme.grid_columns}, 1fr)` }}>
                                                 {[...Array(theme.grid_columns * 2)].map((_, i) => (
-                                                    <div key={i} className={`rounded-lg ${theme.card_style === 'glass' ? 'bg-white/80 border' : theme.card_style === 'classic' ? 'bg-white shadow-sm' : 'bg-gray-200/50'} h-12`}></div>
+                                                    <div key={i} className={`rounded-lg ${theme.card_style === 'glass' ? 'bg-white/80 border' : theme.card_style === 'classic' ? 'bg-white' : 'bg-gray-200/50'} h-12`}></div>
                                                 ))}
                                             </div>
                                         </div>

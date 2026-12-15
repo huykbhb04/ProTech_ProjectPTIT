@@ -1,63 +1,108 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
-import {
-    Package,
-    Star,
-    Plus,
-    Pencil,
-    Trash2,
-    Power,
-    Save,
-    X,
-    DollarSign,
-    Loader,
-    Settings,
-    Clock3,
-    CircleCheck,
-    CircleAlert,
-} from 'lucide-react';
+import { Package, Star, Plus, Pencil, Trash2, Power, Save, X, Loader, Settings, CreditCard, TriangleAlert } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import adminService from '../../services/adminService';
+import AdminPageHeader from '../../components/admin/AdminPageHeader';
+import Modal from '../../components/ui/Modal';
 
 const formatCurrency = (amount) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(Number(amount || 0));
 
-const Card = ({ title, subtitle, children, action }) => (
-    <div className="rounded-[14px] border border-[#e2e8f0] bg-white shadow-sm">
-        <div className="flex items-center justify-between border-b border-[#e2e8f0] px-6 py-4">
-            <div>
-                <h3 className="text-[20px] font-semibold text-[#0b1c30]">{title}</h3>
-                {subtitle && <p className="mt-1 text-[14px] text-[#515d81]">{subtitle}</p>}
-            </div>
-            {action}
+const FIELD = 'w-full rounded-lg border border-[#c3c6d7] bg-white px-3.5 py-2.5 text-sm text-[#191b23] placeholder:text-[#9aa0b4] focus:border-[#2563eb] focus:outline-none focus:ring-2 focus:ring-[#2563eb]/20';
+const CELL_FIELD = 'rounded-lg border border-[#c3c6d7] px-3 py-2 text-sm focus:border-[#2563eb] focus:outline-none';
+const LABEL = 'mb-1 block text-xs font-semibold text-[#434655]';
+const TH = 'px-6 py-3 text-xs font-semibold text-[#434655]';
+const ICON_BTN = 'rounded-lg border border-[#c3c6d7] p-2 text-[#434655] hover:bg-[#eff4ff] hover:text-[#2563eb]';
+const PRIMARY_BTN = 'flex items-center gap-2 rounded-lg bg-[#2563eb] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#004ac6]';
+const GHOST_BTN = 'rounded-lg border border-[#c3c6d7] px-5 py-2.5 text-sm font-semibold text-[#434655] hover:bg-white';
+
+const PROVIDERS = [
+    { value: 'vietqr', label: 'Chuyển khoản QR (SePay)' },
+    { value: 'vnpay', label: 'VNPay' },
+    { value: 'momo', label: 'Ví MoMo' },
+];
+const providerLabel = (value) => PROVIDERS.find((p) => p.value === value)?.label || value;
+
+const Card = ({ title, subtitle, children }) => (
+    <section className="rounded-2xl border border-[#c3c6d7] bg-white">
+        <div className="border-b border-[#c3c6d7] px-6 py-4">
+            <h3 className="text-lg font-bold text-[#191b23]">{title}</h3>
+            {subtitle && <p className="mt-0.5 text-sm text-[#434655]">{subtitle}</p>}
         </div>
         {children}
+    </section>
+);
+
+const StatusPill = ({ active, onClick }) => (
+    <button
+        type="button"
+        onClick={onClick}
+        aria-pressed={active}
+        className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-semibold ${active ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-[#c3c6d7] bg-[#f3f3fe] text-[#737686]'}`}
+    >
+        <Power size={12} />{active ? 'Đang bật' : 'Đã tắt'}
+    </button>
+);
+
+const RowActions = ({ editing, onSave, onCancel, onEdit, onDelete }) => (
+    <div className="flex justify-end gap-2">
+        {editing ? (
+            <>
+                <button onClick={onSave} aria-label="Lưu" className="rounded-lg bg-[#2563eb] p-2 text-white hover:bg-[#004ac6]"><Save size={18} /></button>
+                <button onClick={onCancel} aria-label="Hủy" className={ICON_BTN}><X size={18} /></button>
+            </>
+        ) : (
+            <>
+                <button onClick={onEdit} aria-label="Sửa" className={ICON_BTN}><Pencil size={18} /></button>
+                <button onClick={onDelete} aria-label="Xóa" className={ICON_BTN}><Trash2 size={18} /></button>
+            </>
+        )}
     </div>
 );
+
+const ConfigCard = ({ id, title, subtitle, label, unit, type = 'text', value, onChange, onSave, saveLabel }) => (
+    <Card title={title} subtitle={subtitle}>
+        <div className="space-y-4 p-6">
+            <div>
+                <label htmlFor={id} className={LABEL}>{label}</label>
+                <div className="flex">
+                    <input id={id} value={value} onChange={onChange} type={type} className={`${FIELD} rounded-r-none`} />
+                    <span className="flex items-center rounded-r-lg border border-l-0 border-[#c3c6d7] bg-[#eff4ff] px-4 font-semibold text-[#434655]">{unit}</span>
+                </div>
+            </div>
+            <button onClick={onSave} className={PRIMARY_BTN}><Save className="h-4 w-4" /> {saveLabel}</button>
+        </div>
+    </Card>
+);
+
+const EMPTY_METHOD = { provider: 'vietqr', name: '', description: '', sort_order: 0, is_active: true };
 
 const MonetizationSettings = () => {
     const { token } = useSelector((state) => state.auth);
     const [activeTab, setActiveTab] = useState('packages');
     const [packages, setPackages] = useState([]);
     const [services, setServices] = useState([]);
+    const [methods, setMethods] = useState([]);
     const [systemConfigs, setSystemConfigs] = useState({});
     const [loading, setLoading] = useState(true);
     const [editingId, setEditingId] = useState(null);
     const [editForm, setEditForm] = useState({});
     const [showCreateModal, setShowCreateModal] = useState(false);
     const [createForm, setCreateForm] = useState({});
-
-    useEffect(() => { fetchData(); }, []);
+    const [methodForm, setMethodForm] = useState(null); // null = đóng; có method_id = đang sửa
+    const [methodSaving, setMethodSaving] = useState(false);
 
     const fetchData = async () => {
-        setLoading(true);
         try {
-            const [pkgs, svcs, configs] = await Promise.all([
+            const [pkgs, svcs, configs, pms] = await Promise.all([
                 adminService.getAllPackages(token),
                 adminService.getAllPremiumServices(token),
                 adminService.getSystemConfigs(token),
+                adminService.getPaymentMethods(token),
             ]);
             setPackages(Array.isArray(pkgs) ? pkgs : []);
             setServices(Array.isArray(svcs) ? svcs : []);
+            setMethods(Array.isArray(pms) ? pms : []);
             setSystemConfigs(configs || {});
         } catch (error) {
             console.error(error);
@@ -67,184 +112,269 @@ const MonetizationSettings = () => {
         }
     };
 
-    const stats = useMemo(() => ({
-        packageCount: packages.length,
-        serviceCount: services.length,
-        activePackages: packages.filter((p) => p.is_active).length,
-    }), [packages, services]);
+    useEffect(() => { fetchData(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const handleCreatePackage = async () => { try { await adminService.createPackage(createForm, token); toast.success('Đã tạo gói tin'); setShowCreateModal(false); setCreateForm({}); await fetchData(); } catch { toast.error('Lỗi tạo gói tin'); } };
-    const handleCreateService = async () => { try { await adminService.createPremiumService(createForm, token); toast.success('Đã tạo dịch vụ'); setShowCreateModal(false); setCreateForm({}); await fetchData(); } catch { toast.error('Lỗi tạo dịch vụ'); } };
-    const handleSavePackage = async () => { try { await adminService.updatePackage(editingId, editForm, token); toast.success('Đã cập nhật gói tin'); setEditingId(null); setEditForm({}); await fetchData(); } catch { toast.error('Lỗi cập nhật gói tin'); } };
-    const handleSaveService = async () => { try { await adminService.updatePremiumService(editingId, editForm, token); toast.success('Đã cập nhật dịch vụ'); setEditingId(null); setEditForm({}); await fetchData(); } catch { toast.error('Lỗi cập nhật dịch vụ'); } };
+    const stats = useMemo(() => ({ packageCount: packages.length, serviceCount: services.length, methodCount: methods.length }), [packages, services, methods]);
 
-    const handleTogglePackage = async (id) => { try { await adminService.togglePackageStatus(id, token); await fetchData(); } catch { toast.error('Lỗi cập nhật trạng thái gói'); } };
-    const handleToggleService = async (id) => { try { await adminService.toggleServiceStatus(id, token); await fetchData(); } catch { toast.error('Lỗi cập nhật trạng thái dịch vụ'); } };
-    const handleDeletePackage = async (id) => { if (!confirm('Bạn có chắc muốn xóa gói tin này?')) return; try { await adminService.deletePackage(id, token); await fetchData(); } catch { toast.error('Lỗi xóa gói tin'); } };
-    const handleDeleteService = async (id) => { if (!confirm('Bạn có chắc muốn xóa dịch vụ này?')) return; try { await adminService.deleteService(id, token); await fetchData(); } catch { toast.error('Lỗi xóa dịch vụ'); } };
+    // Chạy một thao tác, báo kết quả, rồi tải lại dữ liệu.
+    const run = async (action, okMessage, errorMessage, after) => {
+        try {
+            await action();
+            if (okMessage) toast.success(okMessage);
+            after?.();
+            await fetchData();
+            return true;
+        } catch (e) {
+            toast.error(e.response?.data?.message || errorMessage);
+            return false;
+        }
+    };
 
+    const closeCreate = () => { setShowCreateModal(false); setCreateForm({}); };
+    const stopEditing = () => { setEditingId(null); setEditForm({}); };
 
-    const handleUpdateConfig = async (key, value) => { try { await adminService.updateSystemConfig({ key, value }, token); toast.success('Cập nhật cấu hình thành công!'); await fetchData(); } catch { toast.error('Lỗi cập nhật cấu hình!'); } };
+    const handleCreate = () => (activeTab === 'packages'
+        ? run(() => adminService.createPackage(createForm, token), 'Đã tạo gói tin', 'Lỗi tạo gói tin', closeCreate)
+        : run(() => adminService.createPremiumService(createForm, token), 'Đã tạo dịch vụ', 'Lỗi tạo dịch vụ', closeCreate));
+    const handleSavePackage = () => run(() => adminService.updatePackage(editingId, editForm, token), 'Đã cập nhật gói tin', 'Lỗi cập nhật gói tin', stopEditing);
+    const handleSaveService = () => run(() => adminService.updatePremiumService(editingId, editForm, token), 'Đã cập nhật dịch vụ', 'Lỗi cập nhật dịch vụ', stopEditing);
+    const handleTogglePackage = (id) => run(() => adminService.togglePackageStatus(id, token), null, 'Lỗi cập nhật trạng thái gói');
+    const handleToggleService = (id) => run(() => adminService.toggleServiceStatus(id, token), null, 'Lỗi cập nhật trạng thái dịch vụ');
+    const handleDeletePackage = (id) => window.confirm('Bạn có chắc muốn xóa gói tin này?') && run(() => adminService.deletePackage(id, token), null, 'Lỗi xóa gói tin');
+    const handleDeleteService = (id) => window.confirm('Bạn có chắc muốn xóa dịch vụ này?') && run(() => adminService.deleteService(id, token), null, 'Lỗi xóa dịch vụ');
+    const handleUpdateConfig = (key, value) => run(() => adminService.updateSystemConfig({ key, value }, token), 'Cập nhật cấu hình thành công!', 'Lỗi cập nhật cấu hình!');
 
-    if (loading) return <div className="flex min-h-[400px] items-center justify-center"><Loader size={24} className="animate-spin text-gray-300" /></div>;
+    const handleToggleMethod = (id) => run(() => adminService.togglePaymentMethod(id, token), null, 'Không đổi được trạng thái');
+    const handleDeleteMethod = (method) => window.confirm(`Xóa phương thức "${method.name}"? Chủ trọ sẽ không còn thấy phương thức này khi nạp tiền.`)
+        && run(() => adminService.deletePaymentMethod(method.method_id, token), 'Đã xóa phương thức thanh toán', 'Không xóa được phương thức thanh toán');
+
+    const handleSubmitMethod = async (e) => {
+        e.preventDefault();
+        setMethodSaving(true);
+        const isEdit = Boolean(methodForm.method_id);
+        await run(
+            () => (isEdit ? adminService.updatePaymentMethod(methodForm.method_id, methodForm, token) : adminService.createPaymentMethod(methodForm, token)),
+            isEdit ? 'Đã cập nhật phương thức thanh toán' : 'Đã thêm phương thức thanh toán',
+            'Không lưu được phương thức thanh toán',
+            () => setMethodForm(null),
+        );
+        setMethodSaving(false);
+    };
+
+    const setConfig = (key) => (e) => setSystemConfigs((prev) => ({ ...prev, [key]: e.target.value }));
+    const editField = (key, parse = (v) => v) => (e) => setEditForm({ ...editForm, [key]: parse(e.target.value) });
+
+    if (loading) return <div className="flex min-h-[400px] items-center justify-center"><Loader size={24} className="animate-spin text-[#2563eb]" /></div>;
+
+    const tabs = [
+        { id: 'packages', label: `Gói tin (${stats.packageCount})`, icon: Package },
+        { id: 'services', label: `Dịch vụ VIP (${stats.serviceCount})`, icon: Star },
+        { id: 'methods', label: `Phương thức thanh toán (${stats.methodCount})`, icon: CreditCard },
+        { id: 'system', label: 'Cài đặt chung', icon: Settings },
+    ];
+
+    const openAdd = () => {
+        if (activeTab === 'methods') setMethodForm({ ...EMPTY_METHOD, sort_order: methods.length + 1 });
+        else { setShowCreateModal(true); setCreateForm({}); }
+    };
+    const addButton = activeTab === 'system' ? null : (
+        <button onClick={openAdd} className={PRIMARY_BTN}><Plus size={16} /> Thêm mới</button>
+    );
 
     return (
-        <div className="min-h-screen bg-[#f8f9ff] pb-20" style={{ fontFamily: 'Be Vietnam Pro, sans-serif' }}>
-            <div className="space-y-5">
-                <div className="rounded-[14px] border border-[#e2e8f0] bg-white p-8 shadow-sm">
-                    <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-                        <div>
-                            <h1 className="text-[30px] font-bold leading-[38px] tracking-[-0.02em] text-[#0b1c30]">Cài đặt tiền tệ</h1>
-                            <p className="mt-1 text-[16px] text-[#515d81]">Quản lý gói tin, dịch vụ VIP, tiền cọc và cấu hình hệ thống.</p>
-                        </div>
-                        {activeTab !== 'system' && activeTab !== 'deposits' && (
-                            <button onClick={() => { setShowCreateModal(true); setCreateForm({}); }} className="flex items-center gap-2 rounded-lg bg-[#004ac6] px-4 py-3 text-[14px] font-semibold text-white shadow-sm hover:bg-[#003b9e]">
-                                <Plus size={14} /> Thêm mới
-                            </button>
-                        )}
-                    </div>
-                </div>
+        <div>
+            <AdminPageHeader eyebrow="Tài chính" title="Cài đặt tiền tệ" description="Quản lý gói tin, dịch vụ VIP, phương thức thanh toán của chủ trọ và cấu hình hệ thống." action={addButton} />
 
-                <div className="flex flex-wrap gap-3">
-                    {[
-                        { id: 'packages', label: `Gói tin (${stats.packageCount})`, icon: Package },
-                        { id: 'services', label: `Dịch vụ VIP (${stats.serviceCount})`, icon: Star },
-                        { id: 'system', label: 'Cài đặt chung', icon: Settings },
-                    ].map(({ id, label, icon: Icon }) => (
-                        <button key={id} onClick={() => setActiveTab(id)} className={`flex items-center gap-2 rounded-xl px-4 py-3 text-[14px] font-semibold transition-all ${activeTab === id ? 'bg-[#004ac6] text-white shadow-md' : 'bg-[#eff4ff] text-[#515d81] hover:bg-[#e5eeff]'}`}>
-                            <Icon size={16} /> {label}
+            <div className="mb-5 flex flex-wrap gap-2" role="tablist">
+                {tabs.map((tab) => {
+                    const Icon = tab.icon;
+                    return (
+                        <button
+                            key={tab.id}
+                            role="tab"
+                            aria-selected={activeTab === tab.id}
+                            onClick={() => { setActiveTab(tab.id); stopEditing(); }}
+                            className={`flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-semibold transition-colors ${activeTab === tab.id ? 'border-[#2563eb] bg-[#2563eb] text-white' : 'border-[#c3c6d7] bg-white text-[#434655] hover:bg-[#eff4ff]'}`}
+                        >
+                            <Icon size={16} /> {tab.label}
                         </button>
-                    ))}
-                </div>
-
-                {activeTab === 'packages' && (
-                    <Card title="Danh sách gói tin" subtitle="Thiết lập giá, thời hạn và trạng thái hoạt động">
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-left">
-                                <thead className="bg-[#f8f9ff] text-[10px] font-black uppercase tracking-[0.16em] text-[#515d81]"><tr><th className="px-6 py-4">Tên gói</th><th className="px-6 py-4">Thời hạn</th><th className="px-6 py-4">Giá</th><th className="px-6 py-4">Mô tả</th><th className="px-6 py-4 text-center">Trạng thái</th><th className="px-6 py-4 text-right">Thao tác</th></tr></thead>
-                                <tbody className="divide-y divide-[#e2e8f0]">
-                                    {packages.map((pkg) => (
-                                        <tr key={pkg.package_id} className="hover:bg-[#eff4ff]">
-                                            <td className="px-6 py-4">{editingId === pkg.package_id ? <input value={editForm.name || ''} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} className="w-full rounded-lg border border-[#e2e8f0] px-3 py-2 text-sm" /> : <span className="font-bold text-[#0b1c30]">{pkg.name}</span>}</td>
-                                            <td className="px-6 py-4">{editingId === pkg.package_id ? <input type="number" value={editForm.duration_days || 0} onChange={(e) => setEditForm({ ...editForm, duration_days: Number(e.target.value) })} className="w-24 rounded-lg border border-[#e2e8f0] px-3 py-2 text-sm" /> : <span className="text-[#515d81]">{pkg.duration_days} ngày</span>}</td>
-                                            <td className="px-6 py-4">{editingId === pkg.package_id ? <input type="number" value={editForm.price || 0} onChange={(e) => setEditForm({ ...editForm, price: Number(e.target.value) })} className="w-32 rounded-lg border border-[#e2e8f0] px-3 py-2 text-sm" /> : <span className="font-bold text-[#004ac6]">{formatCurrency(pkg.price)}</span>}</td>
-                                            <td className="px-6 py-4">{editingId === pkg.package_id ? <input value={editForm.description || ''} onChange={(e) => setEditForm({ ...editForm, description: e.target.value })} className="w-full rounded-lg border border-[#e2e8f0] px-3 py-2 text-sm" /> : <span className="text-sm text-[#515d81]">{pkg.description}</span>}</td>
-                                            <td className="px-6 py-4 text-center"><button onClick={() => handleTogglePackage(pkg.package_id)} className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-widest ${pkg.is_active ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-gray-200 bg-gray-100 text-gray-500'}`}><Power size={12} />{pkg.is_active ? 'Active' : 'Inactive'}</button></td>
-                                            <td className="px-6 py-4"><div className="flex justify-end gap-2">{editingId === pkg.package_id ? <><button onClick={handleSavePackage} className="rounded-lg bg-[#004ac6] p-2 text-white"><Save size={18} /></button><button onClick={() => { setEditingId(null); setEditForm({}); }} className="rounded-lg border border-[#e2e8f0] p-2 text-[#515d81]"><X size={18} /></button></> : <><button onClick={() => { setEditingId(pkg.package_id); setEditForm(pkg); }} className="rounded-lg border border-[#e2e8f0] p-2 text-[#515d81]"><Pencil size={18} /></button><button onClick={() => handleDeletePackage(pkg.package_id)} className="rounded-lg border border-[#e2e8f0] p-2 text-[#515d81]"><Trash2 size={18} /></button></>}</div></td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    </Card>
-                )}
-
-                {activeTab === 'services' && (
-                    <Card title="Dịch vụ VIP" subtitle="Giá mỗi ngày tính cho banner và đẩy tin — đây là giá landlord thực sự phải trả">
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-left">
-                                <thead className="bg-[#f8f9ff] text-[10px] font-black uppercase tracking-[0.16em] text-[#515d81]"><tr><th className="px-6 py-4">Tên dịch vụ</th><th className="px-6 py-4">Loại badge</th><th className="px-6 py-4">Giá / ngày</th><th className="px-6 py-4">Mô tả</th><th className="px-6 py-4 text-center">Trạng thái</th><th className="px-6 py-4 text-right">Thao tác</th></tr></thead>
-                                <tbody className="divide-y divide-[#e2e8f0]">
-                                    {services.map((svc) => (
-                                        <tr key={svc.service_id} className="hover:bg-[#eff4ff]">
-                                            <td className="px-6 py-4">{editingId === svc.service_id ? <input value={editForm.name || ''} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} className="w-full rounded-lg border border-[#e2e8f0] px-3 py-2 text-sm" /> : <span className="font-bold text-[#0b1c30]">{svc.name}</span>}</td>
-                                            <td className="px-6 py-4">{editingId === svc.service_id ? <input value={editForm.badge_type || ''} onChange={(e) => setEditForm({ ...editForm, badge_type: e.target.value })} className="w-32 rounded-lg border border-[#e2e8f0] px-3 py-2 text-sm" /> : <span className="text-[#515d81]">{svc.badge_type}</span>}</td>
-                                            <td className="px-6 py-4">{editingId === svc.service_id ? <input type="number" value={editForm.price_per_day || 0} onChange={(e) => setEditForm({ ...editForm, price_per_day: Number(e.target.value) })} className="w-32 rounded-lg border border-[#e2e8f0] px-3 py-2 text-sm" /> : <span className="font-bold text-[#004ac6]">{formatCurrency(svc.price_per_day)}</span>}</td>
-                                            <td className="px-6 py-4">{editingId === svc.service_id ? <input value={editForm.description || ''} onChange={(e) => setEditForm({ ...editForm, description: e.target.value })} className="w-full rounded-lg border border-[#e2e8f0] px-3 py-2 text-sm" /> : <span className="text-sm text-[#515d81]">{svc.description}</span>}</td>
-                                            <td className="px-6 py-4 text-center"><button onClick={() => handleToggleService(svc.service_id)} className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-widest ${svc.is_active ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-gray-200 bg-gray-100 text-gray-500'}`}><Power size={12} />{svc.is_active ? 'Active' : 'Inactive'}</button></td>
-                                            <td className="px-6 py-4"><div className="flex justify-end gap-2">{editingId === svc.service_id ? <><button onClick={handleSaveService} className="rounded-lg bg-[#004ac6] p-2 text-white"><Save size={18} /></button><button onClick={() => { setEditingId(null); setEditForm({}); }} className="rounded-lg border border-[#e2e8f0] p-2 text-[#515d81]"><X size={18} /></button></> : <><button onClick={() => { setEditingId(svc.service_id); setEditForm(svc); }} className="rounded-lg border border-[#e2e8f0] p-2 text-[#515d81]"><Pencil size={18} /></button><button onClick={() => handleDeleteService(svc.service_id)} className="rounded-lg border border-[#e2e8f0] p-2 text-[#515d81]"><Trash2 size={18} /></button></>}</div></td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    </Card>
-                )}
-
-
-
-                {activeTab === 'system' && (
-                    <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-                        <Card title="Tiền tệ mặc định" subtitle="Thiết lập đơn vị tiền tệ và ký hiệu hiển thị">
-                            <div className="p-6 space-y-4">
-                                <div>
-                                    <label className="mb-2 block text-[12px] font-semibold uppercase tracking-[0.16em] text-[#515d81]">Mã tiền tệ</label>
-                                    <div className="flex">
-                                        <input value={systemConfigs.currency_code || 'VND'} onChange={(e) => setSystemConfigs((prev) => ({ ...prev, currency_code: e.target.value }))} className="flex-1 rounded-l-lg border border-[#e2e8f0] bg-white px-4 py-3 outline-none focus:border-[#004ac6]" type="text" />
-                                        <span className="flex items-center rounded-r-lg border border-l-0 border-[#e2e8f0] bg-[#eff4ff] px-4 font-semibold text-[#515d81]">₫</span>
-                                    </div>
-                                </div>
-                                <button onClick={() => handleUpdateConfig('currency_code', systemConfigs.currency_code || 'VND')} className="flex items-center gap-2 rounded-lg bg-[#004ac6] px-4 py-3 text-[14px] font-semibold text-white hover:bg-[#003b9e]">
-                                    <Save className="h-4 w-4" /> Lưu thay đổi
-                                </button>
-                            </div>
-                        </Card>
-
-                        <Card title="Tự động gia hạn" subtitle="Thông báo trước khi gói tin hết hạn">
-                            <div className="p-6 space-y-4">
-                                <div>
-                                    <label className="mb-2 block text-[12px] font-semibold uppercase tracking-[0.16em] text-[#515d81]">Ngày thông báo</label>
-                                    <div className="flex">
-                                        <input value={systemConfigs.renewal_notice_days || 3} onChange={(e) => setSystemConfigs((prev) => ({ ...prev, renewal_notice_days: e.target.value }))} className="flex-1 rounded-l-lg border border-[#e2e8f0] bg-white px-4 py-3 outline-none focus:border-[#004ac6]" type="number" />
-                                        <span className="flex items-center rounded-r-lg border border-l-0 border-[#e2e8f0] bg-[#eff4ff] px-4 font-semibold text-[#515d81]">Ngày</span>
-                                    </div>
-                                </div>
-                                <button onClick={() => handleUpdateConfig('renewal_notice_days', Number(systemConfigs.renewal_notice_days || 3))} className="flex items-center gap-2 rounded-lg bg-[#004ac6] px-4 py-3 text-[14px] font-semibold text-white hover:bg-[#003b9e]">
-                                    <Save className="h-4 w-4" /> Cập nhật
-                                </button>
-                            </div>
-                        </Card>
-
-                        <Card title="Giá gia hạn tin thường" subtitle="Áp dụng khi landlord gia hạn tin mà không mua gói hay dịch vụ VIP">
-                            <div className="p-6 space-y-4">
-                                <div>
-                                    <label className="mb-2 block text-[12px] font-semibold uppercase tracking-[0.16em] text-[#515d81]">Giá mỗi ngày</label>
-                                    <div className="flex">
-                                        <input value={systemConfigs.standard_renewal_price_per_day || 10000} onChange={(e) => setSystemConfigs((prev) => ({ ...prev, standard_renewal_price_per_day: e.target.value }))} className="flex-1 rounded-l-lg border border-[#e2e8f0] bg-white px-4 py-3 outline-none focus:border-[#004ac6]" type="number" />
-                                        <span className="flex items-center rounded-r-lg border border-l-0 border-[#e2e8f0] bg-[#eff4ff] px-4 font-semibold text-[#515d81]">₫/ngày</span>
-                                    </div>
-                                </div>
-                                <button onClick={() => handleUpdateConfig('standard_renewal_price_per_day', Number(systemConfigs.standard_renewal_price_per_day || 10000))} className="flex items-center gap-2 rounded-lg bg-[#004ac6] px-4 py-3 text-[14px] font-semibold text-white hover:bg-[#003b9e]">
-                                    <Save className="h-4 w-4" /> Cập nhật
-                                </button>
-                            </div>
-                        </Card>
-                    </div>
-                )}
+                    );
+                })}
             </div>
 
-            {showCreateModal && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-                    <div className="absolute inset-0 bg-black/50" onClick={() => setShowCreateModal(false)} />
-                    <div className="relative w-full max-w-lg overflow-hidden rounded-[16px] bg-white shadow-2xl">
-                        <div className="flex items-center justify-between border-b border-[#e2e8f0] bg-[#f8f9ff] px-6 py-4">
-                            <div>
-                                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#515d81]">Tạo mới</p>
-                                <h3 className="text-[20px] font-bold text-[#0b1c30]">Thêm cấu hình monetization</h3>
-                            </div>
-                            <button onClick={() => setShowCreateModal(false)} className="rounded-lg p-2 hover:bg-[#eff4ff]"><X className="h-5 w-5 text-[#515d81]" /></button>
-                        </div>
-                        <div className="space-y-4 p-6">
-                            <input value={createForm.name || ''} onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })} placeholder="Tên" className="w-full rounded-lg border border-[#e2e8f0] px-4 py-3 outline-none focus:border-[#004ac6]" />
-                            <input value={createForm.description || ''} onChange={(e) => setCreateForm({ ...createForm, description: e.target.value })} placeholder="Mô tả" className="w-full rounded-lg border border-[#e2e8f0] px-4 py-3 outline-none focus:border-[#004ac6]" />
-                            {activeTab === 'packages' ? (
-                                <>
-                                    <input type="number" value={createForm.duration_days || ''} onChange={(e) => setCreateForm({ ...createForm, duration_days: Number(e.target.value) })} placeholder="Thời hạn (ngày)" className="w-full rounded-lg border border-[#e2e8f0] px-4 py-3 outline-none focus:border-[#004ac6]" />
-                                    <input type="number" value={createForm.price || ''} onChange={(e) => setCreateForm({ ...createForm, price: Number(e.target.value) })} placeholder="Giá (đ)" className="w-full rounded-lg border border-[#e2e8f0] px-4 py-3 outline-none focus:border-[#004ac6]" />
-                                </>
-                            ) : (
-                                <>
-                                    <input value={createForm.badge_type || ''} onChange={(e) => setCreateForm({ ...createForm, badge_type: e.target.value })} placeholder="Mã loại badge (vd: featured, top_rank)" className="w-full rounded-lg border border-[#e2e8f0] px-4 py-3 outline-none focus:border-[#004ac6]" />
-                                    <input type="number" value={createForm.price_per_day || ''} onChange={(e) => setCreateForm({ ...createForm, price_per_day: Number(e.target.value) })} placeholder="Giá / ngày (đ)" className="w-full rounded-lg border border-[#e2e8f0] px-4 py-3 outline-none focus:border-[#004ac6]" />
-                                </>
-                            )}
-                            <div className="flex justify-end gap-3 pt-2">
-                                <button onClick={() => setShowCreateModal(false)} className="rounded-lg border border-[#e2e8f0] px-4 py-3 text-[14px] font-semibold text-[#515d81]">Hủy</button>
-                                <button onClick={activeTab === 'packages' ? handleCreatePackage : handleCreateService} className="rounded-lg bg-[#004ac6] px-4 py-3 text-[14px] font-semibold text-white">Lưu</button>
-                            </div>
-                        </div>
+            {activeTab === 'packages' && (
+                <Card title="Danh sách gói tin" subtitle="Thiết lập giá, thời hạn và trạng thái hoạt động">
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left">
+                            <thead className="bg-[#faf8ff]"><tr><th className={TH}>Tên gói</th><th className={TH}>Thời hạn</th><th className={TH}>Giá</th><th className={TH}>Mô tả</th><th className={`${TH} text-center`}>Trạng thái</th><th className={`${TH} text-right`}>Thao tác</th></tr></thead>
+                            <tbody className="divide-y divide-[#e7e7f3]">
+                                {packages.map((pkg) => {
+                                    const editing = editingId === pkg.package_id;
+                                    return (
+                                        <tr key={pkg.package_id} className="hover:bg-[#faf8ff]">
+                                            <td className="px-6 py-4">{editing ? <input value={editForm.name || ''} onChange={editField('name')} className={`${CELL_FIELD} w-full`} /> : <span className="font-semibold text-[#191b23]">{pkg.name}</span>}</td>
+                                            <td className="px-6 py-4">{editing ? <input type="number" value={editForm.duration_days || 0} onChange={editField('duration_days', Number)} className={`${CELL_FIELD} w-24`} /> : <span className="text-[#434655]">{pkg.duration_days} ngày</span>}</td>
+                                            <td className="px-6 py-4">{editing ? <input type="number" value={editForm.price || 0} onChange={editField('price', Number)} className={`${CELL_FIELD} w-32`} /> : <span className="font-semibold text-[#2563eb]">{formatCurrency(pkg.price)}</span>}</td>
+                                            <td className="px-6 py-4">{editing ? <input value={editForm.description || ''} onChange={editField('description')} className={`${CELL_FIELD} w-full`} /> : <span className="text-sm text-[#434655]">{pkg.description}</span>}</td>
+                                            <td className="px-6 py-4 text-center"><StatusPill active={Boolean(pkg.is_active)} onClick={() => handleTogglePackage(pkg.package_id)} /></td>
+                                            <td className="px-6 py-4">
+                                                <RowActions editing={editing} onSave={handleSavePackage} onCancel={stopEditing} onEdit={() => { setEditingId(pkg.package_id); setEditForm(pkg); }} onDelete={() => handleDeletePackage(pkg.package_id)} />
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                                {packages.length === 0 && <tr><td colSpan={6} className="px-6 py-10 text-center text-sm text-[#737686]">Chưa có gói tin nào.</td></tr>}
+                            </tbody>
+                        </table>
                     </div>
+                </Card>
+            )}
+
+            {activeTab === 'services' && (
+                <Card title="Dịch vụ VIP" subtitle="Giá mỗi ngày tính cho banner và đẩy tin — đây là giá chủ trọ thực sự phải trả">
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left">
+                            <thead className="bg-[#faf8ff]"><tr><th className={TH}>Tên dịch vụ</th><th className={TH}>Loại badge</th><th className={TH}>Giá / ngày</th><th className={TH}>Mô tả</th><th className={`${TH} text-center`}>Trạng thái</th><th className={`${TH} text-right`}>Thao tác</th></tr></thead>
+                            <tbody className="divide-y divide-[#e7e7f3]">
+                                {services.map((svc) => {
+                                    const editing = editingId === svc.service_id;
+                                    return (
+                                        <tr key={svc.service_id} className="hover:bg-[#faf8ff]">
+                                            <td className="px-6 py-4">{editing ? <input value={editForm.name || ''} onChange={editField('name')} className={`${CELL_FIELD} w-full`} /> : <span className="font-semibold text-[#191b23]">{svc.name}</span>}</td>
+                                            <td className="px-6 py-4">{editing ? <input value={editForm.badge_type || ''} onChange={editField('badge_type')} className={`${CELL_FIELD} w-32`} /> : <span className="text-[#434655]">{svc.badge_type}</span>}</td>
+                                            <td className="px-6 py-4">{editing ? <input type="number" value={editForm.price_per_day || 0} onChange={editField('price_per_day', Number)} className={`${CELL_FIELD} w-32`} /> : <span className="font-semibold text-[#2563eb]">{formatCurrency(svc.price_per_day)}</span>}</td>
+                                            <td className="px-6 py-4">{editing ? <input value={editForm.description || ''} onChange={editField('description')} className={`${CELL_FIELD} w-full`} /> : <span className="text-sm text-[#434655]">{svc.description}</span>}</td>
+                                            <td className="px-6 py-4 text-center"><StatusPill active={Boolean(svc.is_active)} onClick={() => handleToggleService(svc.service_id)} /></td>
+                                            <td className="px-6 py-4">
+                                                <RowActions editing={editing} onSave={handleSaveService} onCancel={stopEditing} onEdit={() => { setEditingId(svc.service_id); setEditForm(svc); }} onDelete={() => handleDeleteService(svc.service_id)} />
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                                {services.length === 0 && <tr><td colSpan={6} className="px-6 py-10 text-center text-sm text-[#737686]">Chưa có dịch vụ nào.</td></tr>}
+                            </tbody>
+                        </table>
+                    </div>
+                </Card>
+            )}
+
+            {activeTab === 'methods' && (
+                <Card title="Phương thức thanh toán của chủ trọ" subtitle="Chủ trọ trả tiền cho hệ thống (nạp ví) bằng các phương thức đang bật dưới đây">
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left">
+                            <thead className="bg-[#faf8ff]"><tr><th className={`${TH} whitespace-nowrap`}>Tên hiển thị</th><th className={TH}>Cổng thanh toán</th><th className={TH}>Mô tả</th><th className={`${TH} text-center`}>Thứ tự</th><th className={`${TH} text-center`}>Trạng thái</th><th className={`${TH} text-right`}>Thao tác</th></tr></thead>
+                            <tbody className="divide-y divide-[#e7e7f3]">
+                                {methods.map((method) => (
+                                    <tr key={method.method_id} className="hover:bg-[#faf8ff]">
+                                        <td className="px-6 py-4 font-semibold text-[#191b23]">{method.name}</td>
+                                        <td className="px-6 py-4">
+                                            <p className="text-sm text-[#434655]">{providerLabel(method.provider)}</p>
+                                            {!method.configured && (
+                                                <p className="mt-1 inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700" title="Thiếu khóa cấu hình trên máy chủ nên chủ trọ chưa thấy phương thức này.">
+                                                    <TriangleAlert size={12} /> Chưa cấu hình cổng
+                                                </p>
+                                            )}
+                                        </td>
+                                        <td className="px-6 py-4 text-sm text-[#434655]">{method.description || '—'}</td>
+                                        <td className="px-6 py-4 text-center text-sm text-[#434655]">{method.sort_order}</td>
+                                        <td className="px-6 py-4 text-center"><StatusPill active={method.is_active} onClick={() => handleToggleMethod(method.method_id)} /></td>
+                                        <td className="px-6 py-4">
+                                            <div className="flex justify-end gap-2">
+                                                <button onClick={() => setMethodForm({ ...method })} aria-label={`Sửa ${method.name}`} className={ICON_BTN}><Pencil size={18} /></button>
+                                                <button onClick={() => handleDeleteMethod(method)} aria-label={`Xóa ${method.name}`} className={ICON_BTN}><Trash2 size={18} /></button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ))}
+                                {methods.length === 0 && <tr><td colSpan={6} className="px-6 py-10 text-center text-sm text-[#737686]">Chưa có phương thức nào. Chủ trọ sẽ không nạp được tiền cho đến khi bạn thêm và bật ít nhất một phương thức.</td></tr>}
+                            </tbody>
+                        </table>
+                    </div>
+                </Card>
+            )}
+
+            {activeTab === 'system' && (
+                <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+                    <ConfigCard
+                        id="cfg-currency" title="Tiền tệ mặc định" subtitle="Thiết lập đơn vị tiền tệ và ký hiệu hiển thị"
+                        label="Mã tiền tệ" unit="₫" value={systemConfigs.currency_code || 'VND'} onChange={setConfig('currency_code')}
+                        onSave={() => handleUpdateConfig('currency_code', systemConfigs.currency_code || 'VND')} saveLabel="Lưu thay đổi"
+                    />
+                    <ConfigCard
+                        id="cfg-notice" title="Tự động gia hạn" subtitle="Thông báo trước khi gói tin hết hạn"
+                        label="Ngày thông báo" unit="Ngày" type="number" value={systemConfigs.renewal_notice_days || 3} onChange={setConfig('renewal_notice_days')}
+                        onSave={() => handleUpdateConfig('renewal_notice_days', Number(systemConfigs.renewal_notice_days || 3))} saveLabel="Cập nhật"
+                    />
+                    <ConfigCard
+                        id="cfg-renewal" title="Giá gia hạn tin thường" subtitle="Áp dụng khi chủ trọ gia hạn tin mà không mua gói hay dịch vụ VIP"
+                        label="Giá mỗi ngày" unit="₫/ngày" type="number" value={systemConfigs.standard_renewal_price_per_day || 10000} onChange={setConfig('standard_renewal_price_per_day')}
+                        onSave={() => handleUpdateConfig('standard_renewal_price_per_day', Number(systemConfigs.standard_renewal_price_per_day || 10000))} saveLabel="Cập nhật"
+                    />
                 </div>
+            )}
+
+            {showCreateModal && (
+                <Modal
+                    title={activeTab === 'packages' ? 'Thêm gói tin' : 'Thêm dịch vụ VIP'}
+                    onClose={closeCreate}
+                    footer={(
+                        <>
+                            <button type="button" onClick={closeCreate} className={GHOST_BTN}>Hủy</button>
+                            <button type="button" onClick={handleCreate} className="rounded-lg bg-[#2563eb] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#004ac6]">Lưu</button>
+                        </>
+                    )}
+                >
+                    <div className="space-y-4">
+                        <div><label htmlFor="new-name" className={LABEL}>Tên</label><input id="new-name" value={createForm.name || ''} onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })} className={FIELD} /></div>
+                        <div><label htmlFor="new-desc" className={LABEL}>Mô tả</label><input id="new-desc" value={createForm.description || ''} onChange={(e) => setCreateForm({ ...createForm, description: e.target.value })} className={FIELD} /></div>
+                        {activeTab === 'packages' ? (
+                            <>
+                                <div><label htmlFor="new-days" className={LABEL}>Thời hạn (ngày)</label><input id="new-days" type="number" value={createForm.duration_days || ''} onChange={(e) => setCreateForm({ ...createForm, duration_days: Number(e.target.value) })} className={FIELD} /></div>
+                                <div><label htmlFor="new-price" className={LABEL}>Giá (₫)</label><input id="new-price" type="number" value={createForm.price || ''} onChange={(e) => setCreateForm({ ...createForm, price: Number(e.target.value) })} className={FIELD} /></div>
+                            </>
+                        ) : (
+                            <>
+                                <div><label htmlFor="new-badge" className={LABEL}>Mã loại badge</label><input id="new-badge" value={createForm.badge_type || ''} onChange={(e) => setCreateForm({ ...createForm, badge_type: e.target.value })} placeholder="vd: featured, top_rank" className={FIELD} /></div>
+                                <div><label htmlFor="new-ppd" className={LABEL}>Giá / ngày (₫)</label><input id="new-ppd" type="number" value={createForm.price_per_day || ''} onChange={(e) => setCreateForm({ ...createForm, price_per_day: Number(e.target.value) })} className={FIELD} /></div>
+                            </>
+                        )}
+                    </div>
+                </Modal>
+            )}
+
+            {methodForm && (
+                <Modal
+                    title={methodForm.method_id ? 'Sửa phương thức thanh toán' : 'Thêm phương thức thanh toán'}
+                    subtitle="Hiển thị cho chủ trọ khi nạp tiền vào ví"
+                    onClose={() => setMethodForm(null)}
+                    busy={methodSaving}
+                    footer={(
+                        <>
+                            <button type="button" onClick={() => setMethodForm(null)} disabled={methodSaving} className={GHOST_BTN}>Hủy</button>
+                            <button type="submit" form="method-form" disabled={methodSaving} className="flex items-center justify-center gap-2 rounded-lg bg-[#2563eb] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#004ac6] disabled:opacity-60">
+                                {methodSaving && <Loader className="animate-spin" size={16} />} Lưu
+                            </button>
+                        </>
+                    )}
+                >
+                    <form id="method-form" onSubmit={handleSubmitMethod} className="space-y-4">
+                        <div>
+                            <label htmlFor="pm-provider" className={LABEL}>Cổng thanh toán</label>
+                            <select id="pm-provider" className={FIELD} value={methodForm.provider} onChange={(e) => setMethodForm({ ...methodForm, provider: e.target.value })}>
+                                {PROVIDERS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+                            </select>
+                            <p className="mt-1 text-xs text-[#737686]">Hệ thống chỉ xử lý được các cổng đã tích hợp sẵn.</p>
+                        </div>
+                        <div><label htmlFor="pm-name" className={LABEL}>Tên hiển thị</label><input id="pm-name" required maxLength={100} className={FIELD} value={methodForm.name} onChange={(e) => setMethodForm({ ...methodForm, name: e.target.value })} /></div>
+                        <div><label htmlFor="pm-desc" className={LABEL}>Mô tả ngắn</label><input id="pm-desc" maxLength={255} className={FIELD} value={methodForm.description || ''} onChange={(e) => setMethodForm({ ...methodForm, description: e.target.value })} /></div>
+                        <div className="grid grid-cols-2 gap-4">
+                            <div><label htmlFor="pm-order" className={LABEL}>Thứ tự hiển thị</label><input id="pm-order" type="number" className={FIELD} value={methodForm.sort_order} onChange={(e) => setMethodForm({ ...methodForm, sort_order: e.target.value })} /></div>
+                            <label className="mt-6 flex items-center gap-2 text-sm font-semibold text-[#191b23]">
+                                <input type="checkbox" checked={Boolean(methodForm.is_active)} onChange={(e) => setMethodForm({ ...methodForm, is_active: e.target.checked })} className="h-4 w-4 accent-[#2563eb]" /> Đang bật
+                            </label>
+                        </div>
+                    </form>
+                </Modal>
             )}
         </div>
     );

@@ -16,6 +16,7 @@ import {
     Check,
     UserRound,
 } from 'lucide-react';
+import { toast } from 'react-hot-toast';
 import notificationService from '../../services/notificationService';
 import monetizationService from '../../services/monetizationService';
 import listingService from '../../services/listingService';
@@ -144,253 +145,129 @@ const TransactionRow = ({ item, onClick }) => {
     );
 };
 
-const TopUpModal = ({ isOpen, onClose, onSubmit, amount, setAmount }) => {
-    const [method, setMethod] = useState('vietqr'); // 'vietqr' | 'vnpay' | 'momo'
-    const [vietqrLoading, setVietqrLoading] = useState(false);
-    const [vnpayLoading, setVnpayLoading] = useState(false);
-    const [momoLoading, setMomoLoading] = useState(false);
+// Màu và icon theo cổng thanh toán; tên và mô tả do admin đặt trong Cài đặt tiền tệ.
+const PROVIDER_STYLE = {
+    vietqr: { color: '#004ac6', soft: '#eef1ff', border: '#c3c6d7', Icon: QrCode, cta: 'Tạo mã VietQR' },
+    vnpay: { color: '#0066b2', soft: '#f0f8ff', border: '#bbd6f5', Icon: Banknote, cta: 'Thanh toán qua VNPAY' },
+    momo: { color: '#d82d8b', soft: '#fdf0f8', border: '#f5bbdf', Icon: Banknote, cta: 'Thanh toán qua MoMo' },
+};
+
+const TopUpModal = ({ isOpen, onClose, onSubmit, amount, setAmount, token }) => {
+    const [methods, setMethods] = useState(null); // null = đang tải
+    const [methodId, setMethodId] = useState(null);
+    const [paying, setPaying] = useState(false);
+
+    useEffect(() => {
+        if (!isOpen) return undefined;
+        let cancelled = false;
+        monetizationService.getTopUpMethods(token)
+            .then((rows) => {
+                if (cancelled) return;
+                setMethods(rows);
+                setMethodId((current) => (rows.some((row) => row.method_id === current) ? current : rows[0]?.method_id ?? null));
+            })
+            .catch(() => { if (!cancelled) { setMethods([]); toast.error('Không tải được phương thức thanh toán'); } });
+        return () => { cancelled = true; };
+    }, [isOpen, token]);
 
     if (!isOpen) return null;
 
     const presets = [100000, 200000, 500000, 1000000];
+    const method = methods?.find((row) => row.method_id === methodId) || null;
+    const style = PROVIDER_STYLE[method?.provider] || PROVIDER_STYLE.vietqr;
+    const amountNum = Number(amount);
+    const canPay = Boolean(method) && Number.isFinite(amountNum) && amountNum >= 10000;
 
-    const handleVietQrPay = async () => {
+    const handlePay = async () => {
+        if (!canPay) return;
         try {
-            setVietqrLoading(true);
-            const amountNum = Number(amount);
-            if (!Number.isFinite(amountNum) || amountNum <= 0) return;
-            const res = await onSubmit('vietqr');
-            if (res?.checkoutUrl && res?.formFields) {
-                submitCheckoutForm(res.checkoutUrl, res.formFields);
-            }
-        } catch (e) {
-            console.error(e);
+            setPaying(true);
+            const res = await onSubmit(method.provider);
+            if (res?.checkoutUrl && res?.formFields) submitCheckoutForm(res.checkoutUrl, res.formFields);
+            else if (res?.payUrl) window.location.href = res.payUrl;
         } finally {
-            setVietqrLoading(false);
-        }
-    };
-
-    const handleVnpayPay = async () => {
-        try {
-            setVnpayLoading(true);
-            const amountNum = Number(amount);
-            if (!Number.isFinite(amountNum) || amountNum <= 0) return;
-            const res = await onSubmit('vnpay');
-            if (res?.payUrl) {
-                window.location.href = res.payUrl;
-            }
-        } catch (e) {
-            console.error(e);
-        } finally {
-            setVnpayLoading(false);
-        }
-    };
-
-    const handleMomoPay = async () => {
-        try {
-            setMomoLoading(true);
-            const amountNum = Number(amount);
-            if (!Number.isFinite(amountNum) || amountNum <= 0) return;
-            const res = await onSubmit('momo');
-            if (res?.payUrl) {
-                window.location.href = res.payUrl;
-            }
-        } catch (e) {
-            console.error(e);
-        } finally {
-            setMomoLoading(false);
+            setPaying(false);
         }
     };
 
     return (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-            <div className="absolute inset-0 bg-black/50" onClick={onClose} />
-            <div className="relative w-full max-w-4xl overflow-hidden rounded-[24px] bg-white shadow-2xl">
-                {/* Header */}
-                <div className="flex items-center justify-between border-b border-[#c3c6d7] bg-[#f8f9ff] px-6 py-4">
+            <div className="absolute inset-0 bg-[#0c1a3a]/60" onClick={onClose} />
+            <div role="dialog" aria-modal="true" aria-label="Nạp tiền vào ví" className="relative w-full max-w-4xl overflow-hidden rounded-2xl bg-white shadow-2xl">
+                <div className="flex items-center justify-between border-b border-[#c3c6d7] bg-[#faf8ff] px-6 py-4">
                     <div>
-                        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#515d81]">Nạp tiền vào ví</p>
-                        <h3 className="text-[20px] font-bold text-[#0b1c30]">Chọn phương thức thanh toán</h3>
+                        <p className="text-[11.5px] font-semibold uppercase tracking-wider text-[#737686]">Nạp tiền vào ví</p>
+                        <h3 className="text-[20px] font-bold text-[#191b23]">Chọn phương thức thanh toán</h3>
                     </div>
-                    <button onClick={onClose} className="rounded-lg p-2 hover:bg-[#eff4ff]"><X className="h-5 w-5 text-[#515d81]" /></button>
+                    <button onClick={onClose} aria-label="Đóng" className="rounded-lg p-2 hover:bg-[#eff4ff]"><X className="h-5 w-5 text-[#515d81]" /></button>
                 </div>
 
-                {/* Method tabs */}
-                <div className="flex gap-2 border-b border-[#c3c6d7] bg-[#f8f9ff] px-6 pb-0">
-                    <button
-                        onClick={() => setMethod('vietqr')}
-                        className={`flex items-center gap-2 border-b-2 px-4 py-3 text-[13px] font-semibold transition-all ${method === 'vietqr' ? 'border-[#004ac6] text-[#004ac6]' : 'border-transparent text-[#737686] hover:text-[#0b1c30]'}`}
-                    >
-                        <QrCode className="h-4 w-4" /> VietQR
-                    </button>
-                    <button
-                        onClick={() => setMethod('vnpay')}
-                        className={`flex items-center gap-2 border-b-2 px-4 py-3 text-[13px] font-semibold transition-all ${method === 'vnpay' ? 'border-[#0066b2] text-[#0066b2]' : 'border-transparent text-[#737686] hover:text-[#0b1c30]'}`}
-                    >
-                        <Banknote className="h-4 w-4" /> VNPAY
-                    </button>
-                    <button
-                        onClick={() => setMethod('momo')}
-                        className={`flex items-center gap-2 border-b-2 px-4 py-3 text-[13px] font-semibold transition-all ${method === 'momo' ? 'border-[#d82d8b] text-[#d82d8b]' : 'border-transparent text-[#737686] hover:text-[#0b1c30]'}`}
-                    >
-                        <Banknote className="h-4 w-4" /> MoMo
-                    </button>
-                </div>
-
-                <div className="grid gap-6 p-6 lg:grid-cols-2">
-                    {/* Left: Amount selector */}
-                    <div className="space-y-5">
-                        <div>
-                            <label className="mb-2 block text-[12px] font-semibold uppercase tracking-[0.16em] text-[#515d81]">Số tiền</label>
-                            <input type="number" min="10000" step="1000" value={amount} onChange={(e) => setAmount(e.target.value)} className="w-full rounded-2xl border border-[#c3c6d7] px-4 py-3 text-sm outline-none focus:border-[#dc2626]" placeholder="Nhập số tiền" />
-                        </div>
-                        <div className="grid grid-cols-2 gap-2">
-                            {presets.map((item) => (
-                                <button key={item} type="button" onClick={() => setAmount(String(item))} className="rounded-2xl border border-[#c3c6d7] px-4 py-3 text-sm font-semibold text-[#0b1c30] hover:border-[#dc2626] hover:bg-[#fef2f2]">{fmt(item)}</button>
-                            ))}
-                        </div>
-
-                        {/* VNPAY info panel */}
-                        {method === 'vnpay' && (
-                            <div className="rounded-2xl border border-[#bbd6f5] bg-[#f0f8ff] p-4 space-y-3">
-                                <p className="text-[12px] font-bold text-[#0066b2] uppercase tracking-widest">Thanh toán qua VNPAY</p>
-                                <ul className="text-[13px] text-[#1e3a5f] space-y-1.5 list-disc list-inside">
-                                    <li>Hỗ trợ thẻ ATM, VISA, MasterCard, JCB</li>
-                                    <li>Thanh toán ngay, số dư được cộng tức thì</li>
-                                    <li>Bảo mật theo tiêu chuẩn PCI DSS</li>
-                                    <li>Hỗ trợ hơn 40 ngân hàng Việt Nam</li>
-                                </ul>
-                                <div className="flex items-center gap-2 rounded-xl border border-[#bbd6f5] bg-white px-3 py-2">
-                                    <span className="rounded bg-[#0066b2] px-2 py-0.5 text-[10px] font-black tracking-widest text-white">VNPAY</span>
-                                    <span className="text-[11px] text-[#515d81]">Sandbox · Môi trường kiểm thử</span>
-                                </div>
-                            </div>
-                        )}
+                {methods === null ? (
+                    <div className="flex items-center justify-center py-16"><Loader className="h-6 w-6 animate-spin text-[#2563eb]" /></div>
+                ) : methods.length === 0 ? (
+                    <div className="px-6 py-16 text-center">
+                        <p className="text-[15px] font-semibold text-[#191b23]">Hiện chưa có phương thức thanh toán nào</p>
+                        <p className="mt-1 text-[13px] text-[#737686]">Quản trị viên chưa bật phương thức nào. Vui lòng quay lại sau.</p>
                     </div>
-
-                    {/* Right: Payment method panel */}
-                    {method === 'vietqr' ? (
-                        /* VietQR panel — backed by SePay's hosted BANK_TRANSFER checkout */
-                        <div className="rounded-[20px] border border-[#c3c6d7] bg-gradient-to-br from-[#f8f9ff] to-[#eef1ff] p-5 flex flex-col items-center justify-center gap-5">
-                            <div className="flex flex-col items-center gap-3">
-                                <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-[#004ac6] shadow-lg">
-                                    <QrCode className="h-9 w-9 text-white" />
-                                </div>
-                                <div className="text-center">
-                                    <p className="text-[20px] font-bold text-[#0b1c30]">VietQR qua SePay</p>
-                                    <p className="text-[13px] text-[#5c7080]">Bạn sẽ được chuyển sang trang SePay để quét mã và chuyển khoản</p>
-                                </div>
-                            </div>
-
-                            <div className="w-full space-y-2">
-                                <div className="flex items-center justify-between rounded-xl border border-[#c3c6d7] bg-white px-4 py-2.5">
-                                    <span className="text-[12px] text-[#5c7080]">Số tiền nạp</span>
-                                    <span className="text-[15px] font-bold text-[#004ac6]">{fmt(Number(amount) || 0)}</span>
-                                </div>
-                                <div className="flex items-center justify-between rounded-xl border border-[#c3c6d7] bg-white px-4 py-2.5">
-                                    <span className="text-[12px] text-[#5c7080]">Phương thức</span>
-                                    <span className="text-[12px] font-semibold text-[#1e3a5f]">Quét mã chuyển khoản ngân hàng</span>
-                                </div>
-                            </div>
-
-                            <button
-                                id="btn-pay-vietqr"
-                                onClick={handleVietQrPay}
-                                disabled={vietqrLoading || !Number(amount) || Number(amount) < 10000}
-                                className="w-full rounded-2xl py-4 text-[15px] font-bold text-white shadow-lg transition-all hover:opacity-90 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-                                style={{ background: 'linear-gradient(135deg, #004ac6, #0b3a8a)' }}
-                            >
-                                {vietqrLoading ? (
-                                    <><Loader className="h-5 w-5 animate-spin" /> Đang chuyển hướng...</>
-                                ) : (
-                                    <><QrCode className="h-5 w-5" /> Tạo mã VietQR</>
-                                )}
-                            </button>
+                ) : (
+                    <>
+                        <div className="flex gap-2 overflow-x-auto border-b border-[#c3c6d7] bg-[#faf8ff] px-6">
+                            {methods.map((row) => {
+                                const active = row.method_id === methodId;
+                                const rowStyle = PROVIDER_STYLE[row.provider] || PROVIDER_STYLE.vietqr;
+                                return (
+                                    <button
+                                        key={row.method_id}
+                                        onClick={() => setMethodId(row.method_id)}
+                                        className={`flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-[13px] font-semibold transition-all ${active ? '' : 'border-transparent text-[#737686] hover:text-[#191b23]'}`}
+                                        style={active ? { borderColor: rowStyle.color, color: rowStyle.color } : undefined}
+                                    >
+                                        <rowStyle.Icon className="h-4 w-4" /> {row.name}
+                                    </button>
+                                );
+                            })}
                         </div>
-                    ) : method === 'vnpay' ? (
-                        /* VNPAY panel */
-                        <div className="rounded-[20px] border border-[#bbd6f5] bg-gradient-to-br from-[#f0f8ff] to-[#e8f4fd] p-5 flex flex-col items-center justify-center gap-5">
-                            {/* VNPAY Logo */}
-                            <div className="flex flex-col items-center gap-3">
-                                <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-[#0066b2] shadow-lg">
-                                    <span className="text-[18px] font-black tracking-tight text-white">VNP</span>
+
+                        <div className="grid gap-6 p-6 lg:grid-cols-2">
+                            <div className="space-y-5">
+                                <div>
+                                    <label htmlFor="topup-amount" className="mb-2 block text-xs font-semibold text-[#434655]">Số tiền (tối thiểu 10.000đ)</label>
+                                    <input id="topup-amount" type="number" min="10000" step="1000" value={amount} onChange={(e) => setAmount(e.target.value)} className="w-full rounded-lg border border-[#c3c6d7] px-4 py-3 text-sm outline-none focus:border-[#2563eb] focus:ring-2 focus:ring-[#2563eb]/20" placeholder="Nhập số tiền" />
                                 </div>
-                                <div className="text-center">
-                                    <p className="text-[20px] font-bold text-[#0b1c30]">Cổng thanh toán VNPAY</p>
-                                    <p className="text-[13px] text-[#5c7080]">Bạn sẽ được chuyển sang trang VNPAY để hoàn tất thanh toán</p>
+                                <div className="grid grid-cols-2 gap-2">
+                                    {presets.map((item) => (
+                                        <button key={item} type="button" onClick={() => setAmount(String(item))} className="rounded-lg border border-[#c3c6d7] px-4 py-3 text-sm font-semibold text-[#191b23] hover:border-[#2563eb] hover:bg-[#eff4ff]">{fmt(item)}</button>
+                                    ))}
                                 </div>
                             </div>
 
-                            <div className="w-full space-y-2">
-                                <div className="flex items-center justify-between rounded-xl border border-[#bbd6f5] bg-white px-4 py-2.5">
-                                    <span className="text-[12px] text-[#5c7080]">Số tiền thanh toán</span>
-                                    <span className="text-[15px] font-bold text-[#0066b2]">{fmt(Number(amount) || 0)}</span>
+                            <div className="flex flex-col items-center justify-center gap-5 rounded-2xl border p-5" style={{ borderColor: style.border, backgroundColor: style.soft }}>
+                                <div className="flex flex-col items-center gap-3 text-center">
+                                    <div className="flex h-20 w-20 items-center justify-center rounded-2xl shadow-lg" style={{ backgroundColor: style.color }}>
+                                        <style.Icon className="h-9 w-9 text-white" />
+                                    </div>
+                                    <p className="text-[20px] font-bold text-[#191b23]">{method.name}</p>
+                                    {method.description && <p className="text-[13px] text-[#434655]">{method.description}</p>}
                                 </div>
-                                <div className="flex items-center justify-between rounded-xl border border-[#bbd6f5] bg-white px-4 py-2.5">
-                                    <span className="text-[12px] text-[#5c7080]">Phương thức</span>
-                                    <span className="text-[12px] font-semibold text-[#1e3a5f]">ATM / Thẻ QH / Ví điện tử</span>
+                                <div className="flex w-full items-center justify-between rounded-xl border bg-white px-4 py-2.5" style={{ borderColor: style.border }}>
+                                    <span className="text-[12px] text-[#434655]">Số tiền nạp</span>
+                                    <span className="text-[15px] font-bold" style={{ color: style.color }}>{fmt(amountNum || 0)}</span>
                                 </div>
+                                <button
+                                    onClick={handlePay}
+                                    disabled={paying || !canPay}
+                                    className="flex w-full items-center justify-center gap-2 rounded-lg py-3.5 text-[15px] font-bold text-white transition-all hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                                    style={{ backgroundColor: style.color }}
+                                >
+                                    {paying ? <><Loader className="h-5 w-5 animate-spin" /> Đang chuyển hướng...</> : <><style.Icon className="h-5 w-5" /> {style.cta}</>}
+                                </button>
                             </div>
-
-                            <button
-                                id="btn-pay-vnpay"
-                                onClick={handleVnpayPay}
-                                disabled={vnpayLoading || !Number(amount) || Number(amount) < 10000}
-                                className="w-full rounded-2xl py-4 text-[15px] font-bold text-white shadow-lg transition-all hover:opacity-90 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-                                style={{ background: 'linear-gradient(135deg, #0066b2, #005a9e)' }}
-                            >
-                                {vnpayLoading ? (
-                                    <><Loader className="h-5 w-5 animate-spin" /> Đang chuyển hướng...</>
-                                ) : (
-                                    <><Banknote className="h-5 w-5" /> Thanh toán qua VNPAY</>
-                                )}
-                            </button>
-
-                            <p className="text-center text-[11px] text-[#9ba8b0]">
-                                Thẻ test NCB: <span className="font-mono font-semibold">9704198526191432198</span><br />
-                                Tên: NGUYEN VAN A · Phát hành: 07/15 · OTP: 123456
-                            </p>
                         </div>
-                    ) : (
-                        /* MoMo panel */
-                        <div className="rounded-[20px] border border-[#f5bbdf] bg-gradient-to-br from-[#fdf0f8] to-[#fde8f4] p-5 flex flex-col items-center justify-center gap-5">
-                            <div className="flex flex-col items-center gap-3">
-                                <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-[#d82d8b] shadow-lg">
-                                    <span className="text-[18px] font-black tracking-tight text-white">MoMo</span>
-                                </div>
-                                <div className="text-center">
-                                    <p className="text-[20px] font-bold text-[#0b1c30]">Ví điện tử MoMo</p>
-                                    <p className="text-[13px] text-[#5c7080]">Bạn sẽ được chuyển sang ứng dụng/trang MoMo để hoàn tất thanh toán</p>
-                                </div>
-                            </div>
+                    </>
+                )}
 
-                            <div className="w-full space-y-2">
-                                <div className="flex items-center justify-between rounded-xl border border-[#f5bbdf] bg-white px-4 py-2.5">
-                                    <span className="text-[12px] text-[#5c7080]">Số tiền thanh toán</span>
-                                    <span className="text-[15px] font-bold text-[#d82d8b]">{fmt(Number(amount) || 0)}</span>
-                                </div>
-                            </div>
-
-                            <button
-                                id="btn-pay-momo"
-                                onClick={handleMomoPay}
-                                disabled={momoLoading || !Number(amount) || Number(amount) < 10000}
-                                className="w-full rounded-2xl py-4 text-[15px] font-bold text-white shadow-lg transition-all hover:opacity-90 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-                                style={{ background: 'linear-gradient(135deg, #d82d8b, #a3206a)' }}
-                            >
-                                {momoLoading ? (
-                                    <><Loader className="h-5 w-5 animate-spin" /> Đang chuyển hướng...</>
-                                ) : (
-                                    <><Banknote className="h-5 w-5" /> Thanh toán qua MoMo</>
-                                )}
-                            </button>
-                        </div>
-                    )}
-                </div>
-
-                {/* Footer actions — all 3 methods now redirect to a hosted checkout */}
                 <div className="flex gap-3 border-t border-[#c3c6d7] px-6 py-4">
-                    <button onClick={onClose} className="flex-1 rounded-2xl border border-[#c3c6d7] px-5 py-3 font-semibold text-[#515d81] hover:bg-[#f8f9ff]">Hủy</button>
+                    <button onClick={onClose} className="flex-1 rounded-lg border border-[#c3c6d7] px-5 py-3 font-semibold text-[#434655] hover:bg-[#faf8ff]">Hủy</button>
                 </div>
             </div>
         </div>
@@ -418,7 +295,6 @@ const Wallet = () => {
     const [selectedTx, setSelectedTx] = useState(null);
     const [showTopUp, setShowTopUp] = useState(false);
     const [topUpAmount, setTopUpAmount] = useState('500000');
-    const [topUpLoading, setTopUpLoading] = useState(false);
 
     const loadWallet = async () => {
         const w = await monetizationService.getWalletInfo(token);
@@ -480,16 +356,14 @@ const Wallet = () => {
 
     const handleTopUp = async (method = 'vietqr') => {
         try {
-            setTopUpLoading(true);
             const amount = Number(topUpAmount);
             if (!Number.isFinite(amount) || amount <= 0) return null;
 
             return await monetizationService.topUpWallet(token, { amount, method });
         } catch (e) {
             console.error(e);
+            toast.error(e.response?.data?.message || 'Không tạo được yêu cầu nạp tiền');
             return null;
-        } finally {
-            setTopUpLoading(false);
         }
     };
 
@@ -677,7 +551,7 @@ const Wallet = () => {
                 <Plus className="h-7 w-7" />
             </button>
 
-            <TopUpModal isOpen={showTopUp} onClose={() => setShowTopUp(false)} onSubmit={handleTopUp} amount={topUpAmount} setAmount={setTopUpAmount} loading={topUpLoading} />
+            <TopUpModal isOpen={showTopUp} onClose={() => setShowTopUp(false)} onSubmit={handleTopUp} amount={topUpAmount} setAmount={setTopUpAmount} token={token} />
 
             {selectedTx && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
