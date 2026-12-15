@@ -30,10 +30,10 @@ import listingService from '../../services/listingService';
 import propertyService from '../../services/propertyService';
 import monetizationService from '../../services/monetizationService';
 import reportService from '../../services/reportService';
-import notificationService from '../../services/notificationService';
 import PromoteModal from '../../components/landlord/PromoteModal';
 import CreateListingModal from '../../components/landlord/CreateListingModal';
 import { Spinner } from '../../components/ui/Loading';
+import LandlordTopBar from '../../components/landlord/LandlordTopBar';
 
 const Avatar = ({ src, size }) => (
   src ? (
@@ -43,29 +43,6 @@ const Avatar = ({ src, size }) => (
       <UserRound size={Math.round(size * 0.55)} />
     </span>
   )
-);
-
-const TopAppBar = ({ unreadCount, user }) => (
-  <header
-    className="fixed top-16 md:top-0 left-0 md:left-[260px] right-0 h-20 flex items-center justify-between px-4 md:px-6 z-30 border-b"
-    style={{ backgroundColor: '#faf8ff', borderColor: '#c3c6d7' }}
-  >
-    <h1 className="text-[24px] leading-8 font-semibold tracking-tight" style={{ color: '#191b23' }}>Quản lý Tin đăng</h1>
-    <div className="flex items-center gap-3">
-      <Link to="/landlord/notifications" className="flex h-10 w-10 items-center justify-center rounded-lg transition-all hover:bg-[#f3f3fe] relative" title="Thông báo">
-        <Bell style={{ color: '#434655', width: 22, height: 22 }} />
-        {unreadCount > 0 && <span className="absolute top-2 right-2 h-2 w-2 rounded-full" style={{ backgroundColor: '#ba1a1a' }} />}
-      </Link>
-      <div className="h-6 w-px mx-1" style={{ backgroundColor: '#c3c6d7' }} />
-      <div className="flex items-center gap-2.5 rounded-lg py-1 pl-1 pr-2">
-        <Avatar src={user?.avatar_url} size={36} />
-        <div className="hidden text-left sm:block">
-          <p className="text-[14px] font-medium leading-tight" style={{ color: '#191b23' }}>{user?.full_name || user?.fullName || 'Chủ nhà'}</p>
-          <p className="text-[12px] font-normal" style={{ color: '#434655' }}>Chủ nhà</p>
-        </div>
-      </div>
-    </div>
-  </header>
 );
 
 const MultiColorProgress = ({ values }) => {
@@ -367,9 +344,8 @@ const DisputeModal = ({ isOpen, onClose, listing, onConfirm }) => {
 
 const Listings = () => {
   const navigate = useNavigate();
-  const { token, user } = useSelector((state) => state.auth);
+  const { token } = useSelector((state) => state.auth);
   const [listings, setListings] = useState([]);
-  const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -460,11 +436,6 @@ const Listings = () => {
   };
 
   useEffect(() => { fetchListings(); }, []);
-  useEffect(() => {
-    notificationService.getNotifications()
-      .then((list) => setUnreadCount((list || []).filter((n) => !n.is_read).length))
-      .catch(() => {});
-  }, []);
   useEffect(() => { if (isSelectRoomOpen) fetchAvailableRooms(); }, [isSelectRoomOpen]);
   useEffect(() => {
     const loadRenewalData = async () => {
@@ -617,7 +588,7 @@ const Listings = () => {
 
   return (
     <div className="min-h-screen bg-[#faf8ff] pb-20 font-['Be_Vietnam_Pro',sans-serif]">
-      <TopAppBar unreadCount={unreadCount} user={user} />
+      <LandlordTopBar />
       <div className="mx-auto max-w-[1400px] px-4 pt-[104px] md:px-6 md:pt-20">
         <div className="mb-6 flex items-end justify-between">
           <div>

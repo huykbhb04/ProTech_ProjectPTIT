@@ -35,6 +35,8 @@ import bookingService from '../../services/bookingService';
 import chatService from '../../services/chatService';
 import BookingModal from '../../components/tenant/BookingModal';
 import LandlordCard from '../../components/tenant/LandlordCard';
+import FeaturedListings from '../../components/tenant/FeaturedListings';
+import { pickFeaturedListings } from '../../utils/listingDisplay';
 import NearbyPlacesModal from '../../components/tenant/NearbyPlacesModal';
 import { getRoleBasePath, canSaveListings } from '../../utils/rolePaths';
 import SearchHeader from '../../components/tenant/SearchHeader';
@@ -74,21 +76,6 @@ const splitImages = (value) => {
 };
 
 const formatCurrency = (value) => new Intl.NumberFormat('vi-VN').format(Number(value || 0));
-
-const timeAgo = (dateString) => {
-    if (!dateString) return 'Vừa xong';
-    const now = new Date();
-    const posted = new Date(dateString);
-    const diffMs = now - posted;
-    if (diffMs < 0) return 'Vừa xong';
-    const diffMins = Math.floor(diffMs / 60000);
-    if (diffMins < 1) return 'Vừa xong';
-    if (diffMins < 60) return `${diffMins} phút trước`;
-    const diffHours = Math.floor(diffMins / 60);
-    if (diffHours < 24) return `${diffHours} giờ trước`;
-    const diffDays = Math.floor(diffHours / 24);
-    return `${diffDays} ngày trước`;
-};
 
 // Above this a water price is a flat charge per person, not a price per cubic metre.
 const isFlatWaterPrice = price => Number(price) > 30000;
@@ -176,7 +163,7 @@ const RoomDetail = () => {
     const [showNearby, setShowNearby] = useState(false);
     const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
     const [hasBooking, setHasBooking] = useState(false);
-    const [vipListings, setVipListings] = useState([]);
+    const [featuredListings, setFeaturedListings] = useState([]);
     const [allActiveListings, setAllActiveListings] = useState([]);
     const [categories, setCategories] = useState([]);
 
@@ -341,12 +328,7 @@ const RoomDetail = () => {
                 if (data?.listing_id) listingService.incrementView(data.listing_id).catch(() => {});
                 if (Array.isArray(allListings)) {
                     setAllActiveListings(allListings);
-                    let vips = allListings.filter(item => item.room_id !== Number(id) && item.premium_until && new Date(item.premium_until) > new Date());
-                    if (vips.length < 3) {
-                        const nonVips = allListings.filter(item => item.room_id !== Number(id) && !(item.premium_until && new Date(item.premium_until) > new Date()));
-                        vips = [...vips, ...nonVips];
-                    }
-                    setVipListings(vips.slice(0, 6));
+                    setFeaturedListings(pickFeaturedListings(allListings, id));
                 }
             } catch (error) {
                 console.error('Error fetching listing details:', error);
@@ -599,30 +581,7 @@ const RoomDetail = () => {
                     </div>
 
                     <div className="col-span-12 lg:col-span-4 xl:col-span-3 space-y-6 lg:sticky lg:top-36">
-                        <aside className="space-y-6 mb-8">
-                            <h3 className="text-[18px] font-semibold text-[#191b23]">Tin nổi bật</h3>
-                            <div className="space-y-4">
-                                {vipListings.slice(0, 3).map(vip => {
-                                    const vipImages = splitImages(vip.images);
-                                    const cover = vipImages[0] || images[0];
-                                    return (
-                                        <Link key={vip.listing_id} to={`/guest/room/${vip.room_id}`} className="flex gap-3 rounded-[14px] border border-[#c3c6d7] bg-white p-2 hover:shadow-[0_10px_15px_-3px_rgba(0,0,0,0.05)] hover:border-[#004ac6] transition-all block">
-                                            <img alt="Featured property" className="h-16 w-16 rounded-[8px] object-cover shrink-0" src={cover} />
-                                            <div className="min-w-0 flex-1">
-                                                <div className="flex items-start justify-between gap-2">
-                                                    <h4 className="truncate text-[14px] font-semibold text-[#191b23] hover:text-[#004ac6]">{vip.title}</h4>
-                                                    <span className="rounded-full bg-[#004ac6] px-1.5 py-0.5 text-[8px] font-bold uppercase text-white shrink-0">Mới</span>
-                                                </div>
-                                                <div className="flex items-center justify-between mt-1 text-[12px]">
-                                                    <span className="font-bold text-[#004ac6]">{formatCurrency(vip.rent_price)} đ</span>
-                                                    <span className="text-gray-400 font-medium text-[11px]">{timeAgo(vip.created_at)}</span>
-                                                </div>
-                                            </div>
-                                        </Link>
-                                    );
-                                })}
-                            </div>
-                        </aside>
+                        <FeaturedListings items={featuredListings} onViewAll={() => navigate('/guest/discover')} />
 
                         <CostEstimator
                             rentPrice={listing.rent_price}

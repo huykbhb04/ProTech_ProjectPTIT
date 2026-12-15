@@ -6,42 +6,10 @@ import {
 } from 'lucide-react';
 import bookingService from '../../services/bookingService';
 import chatService from '../../services/chatService';
-import notificationService from '../../services/notificationService';
 import { toast } from 'react-hot-toast';
+import LandlordTopBar from '../../components/landlord/LandlordTopBar';
 
 const PAGE_SIZE = 6;
-
-const TopAppBar = ({ unreadCount, searchTerm, onSearch }) => (
-    <header
-        className="fixed top-16 md:top-0 left-0 md:left-[260px] right-0 h-20 flex items-center justify-between px-4 md:px-6 z-30 border-b gap-6"
-        style={{ backgroundColor: '#faf8ff', borderColor: '#e2e8f0' }}
-    >
-        <div className="flex items-center gap-6 flex-1 min-w-0">
-            <h2 className="text-[20px] font-semibold text-[#0c1a3a] whitespace-nowrap">Lịch hẹn xem phòng</h2>
-            <div className="relative w-full max-w-sm hidden md:block">
-                <Search style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', width: 18, height: 18, color: '#737686' }} />
-                <input
-                    type="text"
-                    value={searchTerm}
-                    onChange={(e) => onSearch(e.target.value)}
-                    placeholder="Tìm kiếm theo tên hoặc căn hộ..."
-                    className="w-full pl-10 pr-4 py-2 rounded-lg border text-sm focus:outline-none focus:border-[#2563eb]"
-                    style={{ borderColor: '#e2e8f0', backgroundColor: 'white' }}
-                />
-            </div>
-        </div>
-        <div className="flex items-center gap-3 shrink-0">
-            <Link to="/landlord/properties" className="text-white px-4 py-1.5 rounded-lg text-sm font-semibold hover:opacity-90 transition-all" style={{ backgroundColor: '#2563eb' }}>
-                + Thêm tòa nhà
-            </Link>
-            <div className="h-6 w-px" style={{ backgroundColor: '#e2e8f0' }} />
-            <Link to="/landlord/notifications" className="p-1.5 rounded-full hover:bg-[#f1f4fb] transition-all relative">
-                <Bell style={{ color: '#434655', width: 20, height: 20 }} />
-                {unreadCount > 0 && <span className="absolute top-1 right-1 w-2 h-2 rounded-full border-2" style={{ backgroundColor: '#ba1a1a', borderColor: '#faf8ff' }} />}
-            </Link>
-        </div>
-    </header>
-);
 
 const StatCard = ({ label, value, color, trend }) => (
     <div className="bg-white rounded-xl border p-4" style={{ borderColor: '#e2e8f0' }}>
@@ -190,14 +158,10 @@ const BookingManagement = () => {
     const [confirmModal, setConfirmModal] = useState(null);
     const [logModal, setLogModal] = useState(null);
     const [confirming, setConfirming] = useState(false);
-    const [unreadCount, setUnreadCount] = useState(0);
     const [page, setPage] = useState(1);
 
     useEffect(() => {
         fetchBookings();
-        notificationService.getNotifications()
-            .then((list) => setUnreadCount((list || []).filter((n) => !n.is_read).length))
-            .catch(() => {});
     }, []);
 
     const fetchBookings = async () => {
@@ -285,7 +249,19 @@ const BookingManagement = () => {
 
     return (
         <div className="min-h-screen pb-20 pt-20" style={{ backgroundColor: '#faf8ff', fontFamily: "'Be Vietnam Pro', sans-serif", paddingLeft: '24px', paddingRight: '24px', maxWidth: '1280px', margin: '0 auto' }}>
-            <TopAppBar unreadCount={unreadCount} searchTerm={searchTerm} onSearch={setSearchTerm} />
+            <LandlordTopBar>
+                <div className="relative hidden w-full max-w-sm md:block">
+                    <Search style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', width: 18, height: 18, color: '#737686' }} />
+                    <input
+                        type="text"
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        placeholder="Tìm kiếm theo tên hoặc căn hộ..."
+                        className="w-full rounded-lg border bg-white py-2 pl-10 pr-4 text-sm focus:border-[#2563eb] focus:outline-none"
+                        style={{ borderColor: '#c3c6d7' }}
+                    />
+                </div>
+            </LandlordTopBar>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6 mt-6">
                 <StatCard label="Tổng số lịch hẹn" value={stats.total} color="#0c1a3a" />
                 <StatCard label="Đang chờ duyệt" value={stats.pending} color="#b45309" trend={stats.pending ? 'Cần xử lý' : 'Đã xử lý hết'} />

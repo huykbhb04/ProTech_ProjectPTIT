@@ -43,8 +43,9 @@ import { useWardArea } from '../../components/tenant/useWardArea';
 import { byCloseness, listingsAround } from '../../utils/wardArea';
 import provincesData from '../../data/vietnam_provinces.json';
 import { categoryIdsUnder, resolveQuickCategoryTabs } from '../../utils/quickCategories';
+import FeaturedListings from '../../components/tenant/FeaturedListings';
+import { formatPriceCompact, getPremiumBadge, pickFeaturedListings, splitImages } from '../../utils/listingDisplay';
 import { getRoleBasePath, canSaveListings } from '../../utils/rolePaths';
-import ReputationBadge from '../../components/common/ReputationBadge';
 
 const removeAccents = (str) => {
   if (!str) return '';
@@ -249,18 +250,6 @@ const COMMITMENTS = [
 
 const defaultHeroImage = 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?q=80&w=2670&auto=format&fit=crop';
 
-const formatCurrency = (value) => new Intl.NumberFormat('vi-VN').format(Number(value || 0));
-
-// "12.5tr" kiểu viết tắt dùng xuyên suốt card và sidebar, khớp mockup.
-const formatPriceCompact = (price) => {
-  const p = Number(price || 0);
-  if (p >= 1000000) {
-    const millions = p / 1000000;
-    return `${millions.toFixed(1).replace(/\.0$/, '')}tr`;
-  }
-  return `${formatCurrency(p)}đ`;
-};
-
 const timeAgo = (dateString, currentNow) => {
   if (!dateString) return 'Vừa xong';
   const now = currentNow || new Date();
@@ -280,23 +269,6 @@ const timeAgo = (dateString, currentNow) => {
   return `${diffDays} ngày trước`;
 };
 
-// Chủ trọ mua gói quảng bá (premium_services: featured / top_rank / super_vip) qua
-// "Đẩy Tin Quảng Cáo" ở trang Quản lý tin đăng; listingModel join ra premium_badge
-// = badge_type thật đang còn hiệu lực (premium_until > now). Badge hiển thị đúng
-// theo gói đã mua, không gắn cứng "VIP" cho mọi tin được quảng bá.
-const getPremiumBadge = (item) => {
-  if (!item.premium_until || new Date(item.premium_until) <= new Date()) return null;
-  switch (item.premium_badge) {
-    case 'super_vip':
-      return { label: 'VIP', className: 'bg-[#943700]', Icon: Star, filled: true };
-    case 'top_rank':
-      return { label: 'Tin Top', className: 'bg-[#515d81]', Icon: TrendingUp, filled: false };
-    case 'featured':
-    default:
-      return { label: 'Nổi bật', className: 'bg-[var(--primary)]', Icon: null, filled: false };
-  }
-};
-
 const amenityText = (item) => {
   let raw = item.amenities;
   try {
@@ -313,20 +285,6 @@ const matchesAmenityChip = (item, chip) => {
   if (chip.boolKeys.some(key => Number(item[key]) === 1)) return true;
   const text = amenityText(item);
   return chip.keywords.some(k => text.includes(k));
-};
-
-const splitImages = (value) => {
-  if (!value) return [];
-  if (Array.isArray(value)) return value;
-  if (typeof value === 'string') {
-    try {
-      const parsed = JSON.parse(value);
-      if (Array.isArray(parsed)) return parsed;
-    } catch {
-      return value.split(',').map(s => s.trim()).filter(Boolean);
-    }
-  }
-  return [];
 };
 
 const distanceText = meters => (meters < 1000
@@ -366,7 +324,6 @@ const ListingCard = ({ item, ward, saved, onToggleSave }) => {
           <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent p-4">
             <p className="text-[13px] font-medium text-white line-clamp-1">{item.building_name || item.address || 'Đang cập nhật địa chỉ'}</p>
           </div>
-          <ReputationBadge score={item.reputation_score} className="absolute bottom-12 left-4 shadow-sm" />
         </div>
       </Link>
       <div className="p-4">
@@ -693,12 +650,7 @@ const DiscoverRooms = () => {
       .slice(0, 5);
   }, [around]);
 
-  const featuredListings = useMemo(() => {
-    return around
-      .filter(item => item.premium_until && new Date(item.premium_until) > new Date())
-      .sort((a, b) => Number(b.reputation_score || 0) - Number(a.reputation_score || 0))
-      .slice(0, 3);
-  }, [around]);
+  const featuredListings = useMemo(() => pickFeaturedListings(around), [around]);
 
   const primary = themeConfig.primary_color || '#004ac6';
 
@@ -927,51 +879,7 @@ const DiscoverRooms = () => {
             </main>
 
             <aside className="w-full shrink-0 space-y-6 lg:w-[300px] xl:w-[320px]">
-              {featuredListings.length > 0 && (
-                <div className="rounded-card border border-[#e2e8f0] bg-white p-5">
-                  <div className="mb-4 flex items-center justify-between">
-                    <h3 className="flex items-center gap-2 text-[18px] font-bold text-[#191b23]">
-                      <Flame size={20} className="text-[var(--primary)]" /> Tin nổi bật
-                    </h3>
-                    <button type="button" onClick={() => document.getElementById('discover')?.scrollIntoView({ behavior: 'smooth' })} className="text-[13px] font-medium text-[var(--primary)] hover:underline">
-                      Xem tất cả
-                    </button>
-                  </div>
-                  <div className="space-y-0">
-                    {featuredListings.map((item, index) => {
-                      const images = splitImages(item.images);
-                      const cover = images[0] || defaultHeroImage;
-                      const badge = getPremiumBadge(item);
-                      return (
-                        <Link
-                          key={item.listing_id}
-                          to={`/guest/room/${item.room_id}`}
-                          className={`group flex gap-3 ${index > 0 ? 'border-t border-[#e2e8f0]/60 pt-3 mt-3' : ''}`}
-                        >
-                          <div className="relative w-20 h-20 rounded-lg overflow-hidden shrink-0 bg-slate-100">
-                            <img src={cover} alt={item.title} className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />
-                            {badge && (
-                              <span className={`absolute top-1 left-1 inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-bold text-white ${badge.className}`}>
-                                {badge.Icon && <badge.Icon size={10} fill={badge.filled ? 'currentColor' : 'none'} />} {badge.label}
-                              </span>
-                            )}
-                          </div>
-                          <div className="flex-1 min-w-0 flex flex-col justify-between">
-                            <div>
-                              <h4 className="text-[14px] font-semibold text-[#191b23] truncate group-hover:text-[var(--primary)] transition-colors">{item.title}</h4>
-                              <p className="text-[#737686] text-[12px] truncate">{item.building_name || item.address || 'Đang cập nhật'}</p>
-                            </div>
-                            <p className="text-[#191b23] font-bold text-[15px]">
-                              {formatPriceCompact(item.rent_price)}<span className="text-[12px] font-normal text-[#737686]">/tháng</span>
-                            </p>
-                          </div>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
+              <FeaturedListings items={featuredListings} onViewAll={() => document.getElementById('discover')?.scrollIntoView({ behavior: 'smooth' })} />
               <div className="rounded-card border border-[#e2e8f0] bg-white p-5">
                 <div className="mb-4 flex items-center justify-between">
                   <h3 className="flex items-center gap-2 text-[18px] font-bold text-[#191b23]">
