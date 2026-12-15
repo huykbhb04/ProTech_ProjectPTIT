@@ -1,4 +1,5 @@
 const Booking = require('../models/bookingModel');
+const { atVietnamTime } = require('../utils/vietnamTime');
 const Notification = require('../models/notificationModel');
 const Property = require('../models/propertyModel');
 const db = require('../config/database');
@@ -30,7 +31,7 @@ exports.createBooking = async (req, res) => {
             return res.status(400).json({ message: 'Vui lòng chọn đầy đủ ngày và giờ đặt lịch.' });
         }
 
-        const selectedAt = new Date(`${bookingDate}T${bookingTime}:00`);
+        const selectedAt = atVietnamTime(bookingDate, bookingTime);
         const minAllowedAt = new Date(Date.now() + 60 * 60 * 1000);
 
         if (Number.isNaN(selectedAt.getTime())) {
@@ -238,7 +239,7 @@ exports.completeBooking = async (req, res) => {
         if (booking.status !== 'confirmed') {
             return res.status(400).json({ message: 'Chỉ lịch hẹn đã xác nhận mới có thể hoàn thành.' });
         }
-        const scheduledAt = new Date(`${booking.booking_date}T${String(booking.booking_time).slice(0, 8)}`);
+        const scheduledAt = atVietnamTime(booking.booking_date, booking.booking_time);
         if (!Number.isNaN(scheduledAt.getTime()) && scheduledAt > new Date()) {
             return res.status(400).json({ message: 'Chưa đến thời gian xem phòng.' });
         }
