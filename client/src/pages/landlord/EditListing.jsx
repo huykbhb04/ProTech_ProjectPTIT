@@ -6,6 +6,7 @@ import { ArrowLeft, Loader, Sparkles, CalendarClock, ShieldCheck, BadgePlus, Rot
 import listingService from '../../services/listingService';
 import propertyService from '../../services/propertyService';
 import monetizationService from '../../services/monetizationService';
+import VehicleRuleFields from '../../components/landlord/VehicleRuleFields';
 import { getBuilding, getRooms } from '../../features/properties/propertySlice';
 
 const RENEWAL_OPTIONS = [
@@ -28,6 +29,7 @@ const EditListing = () => {
   const [room, setRoom] = useState(null);
   const [listing, setListing] = useState(null);
   const [renewDays, setRenewDays] = useState(30);
+  const [vehicleRules, setVehicleRules] = useState({ max_vehicles: '', allow_electric_vehicle: '' });
   const [form, setForm] = useState({ title: '', description: '', rent_price: 0, deposit_amount: 0, electricity_price: 0, water_price: 0, service_price: 0 });
 
   useEffect(() => {
@@ -40,6 +42,7 @@ const EditListing = () => {
         ]);
         setRoom(roomDetails);
         setListing(listingData);
+        setVehicleRules({ max_vehicles: roomDetails?.max_vehicles ?? '', allow_electric_vehicle: roomDetails?.allow_electric_vehicle ?? '' });
         const basePrice = roomDetails?.base_price || 0;
         setForm({
           title: listingData?.title || `Phòng ${roomDetails?.room_number || roomId} tại ${roomDetails?.building_name || 'Tòa nhà'}`,
@@ -80,6 +83,8 @@ const EditListing = () => {
     e.preventDefault();
     try {
       setSaving(true);
+      // Quy định để xe lưu ở phòng, tin đăng và hợp đồng đọc lại từ đó.
+      await propertyService.updateRoom(roomId, vehicleRules);
       if (listing?.listing_id) {
         await listingService.updateListing(listing.listing_id, {
           ...form,
@@ -246,6 +251,8 @@ const EditListing = () => {
                   />
                 </div>
               </div>
+
+              <VehicleRuleFields value={vehicleRules} onChange={setVehicleRules} />
 
               <div className="rounded-2xl bg-[#f8fafc] p-4 text-sm text-[#475569] space-y-1">
                 <p><strong>Tòa:</strong> {currentBuilding?.name || room?.building_name}</p>

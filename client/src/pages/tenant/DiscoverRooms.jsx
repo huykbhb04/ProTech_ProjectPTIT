@@ -43,7 +43,7 @@ import { useWardArea } from '../../components/tenant/useWardArea';
 import { byCloseness, listingsAround } from '../../utils/wardArea';
 import provincesData from '../../data/vietnam_provinces.json';
 import { categoryIdsUnder, resolveQuickCategoryTabs } from '../../utils/quickCategories';
-import { getRoleBasePath, isRoomSeeker } from '../../utils/rolePaths';
+import { getRoleBasePath, canSaveListings } from '../../utils/rolePaths';
 
 const removeAccents = (str) => {
   if (!str) return '';
@@ -865,7 +865,7 @@ const DiscoverRooms = () => {
                         item={item}
                         ward={wardArea?.ward}
                         saved={savedIds.map(Number).includes(Number(item.listing_id))}
-                        onToggleSave={!isRoomSeeker(user) ? undefined : async (listingId) => {
+                        onToggleSave={!canSaveListings(user) ? undefined : async (listingId) => {
                           if (!user) {
                             toast.error('Vui lòng đăng nhập để lưu tin');
                             navigate('/login', { state: { from: location } });
@@ -915,7 +915,7 @@ const DiscoverRooms = () => {
                   <p className="text-[14px] text-[#737686]">{wardArea && !around.length ? `Chưa có tin nào quanh ${wardArea.ward}. Hãy chọn phường khác hoặc xóa bộ lọc.` : 'Thử xóa bộ lọc hoặc thay đổi từ khóa tìm kiếm.'}</p>
                   <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
                     <button onClick={resetFilters} className="rounded-[8px] bg-[var(--primary)] px-5 py-3 text-[14px] font-semibold text-white">Xóa bộ lọc</button>
-                    {(!user || user.role === 'guest') && (
+                    {canSaveListings(user) && (
                       <Link to={`${getRoleBasePath(user?.role)}/saved`} className="rounded-[8px] border border-[#e2e8f0] px-5 py-3 text-[14px] font-semibold text-[#191b23] transition-colors hover:border-[var(--primary)] hover:text-[var(--primary)]">Tin đã lưu</Link>
                     )}
                     <Link to={`${getRoleBasePath(user?.role)}/bookings`} className="rounded-[8px] border border-[#e2e8f0] px-5 py-3 text-[14px] font-semibold text-[#191b23] transition-colors hover:border-[var(--primary)] hover:text-[var(--primary)]">Lịch hẹn</Link>

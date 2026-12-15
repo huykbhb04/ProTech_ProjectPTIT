@@ -8,4 +8,7 @@ const atVietnamTime = (date, time) => {
     return new Date(`${day}T${clock}:00+07:00`);
 };
 
-module.exports = { atVietnamTime };
+// Today's calendar date in Vietnam as yyyy-mm-dd, however the server clock is set.
+const vietnamToday = (now = new Date()) => now.toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
+
+module.exports = { atVietnamTime, vietnamToday };

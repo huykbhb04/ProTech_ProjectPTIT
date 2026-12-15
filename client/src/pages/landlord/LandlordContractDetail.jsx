@@ -1,3 +1,4 @@
+import { maxVehiclesText, electricVehicleText } from '../../utils/vehicleRules';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
@@ -334,6 +335,8 @@ const LandlordContractDetail = () => {
                                 <InfoRow label="Tiền cọc" value={vnd(contract.deposit_amount)} />
                                 {months && <InfoRow label="Thời hạn" value={`${months} tháng`} accent />}
                                 <InfoRow label="Số người ở" value={`${contract.occupants || 1} người`} />
+                                {maxVehiclesText(contract.max_vehicles) && <InfoRow label="Phương tiện tối đa" value={maxVehiclesText(contract.max_vehicles)} />}
+                                {electricVehicleText(contract.allow_electric_vehicle) && <InfoRow label="Xe điện" value={electricVehicleText(contract.allow_electric_vehicle)} />}
                                 {contract.end_date && <InfoRow label="Ngày kết thúc" value={longDate(contract.end_date)} />}
                             </div>
 

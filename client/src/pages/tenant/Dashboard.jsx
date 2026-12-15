@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import tenantService from '../../services/tenantService';
 import billService from '../../services/billService';
+import ContractEndingNotice from '../../components/tenant/ContractEndingNotice';
 import {
     Building2, Zap, Droplets, Wrench, ArrowRight,
     Wallet, MapPin, FileText, Search, Calendar,
@@ -171,6 +172,8 @@ const TenantDashboard = () => {
                 <h1 className="text-[30px] font-semibold" style={{ color: '#191b23' }}>Xin chào, {firstName} 👋</h1>
                 <p className="text-[16px]" style={{ color: '#434655' }}>Chào mừng bạn trở lại với không gian sống của mình.</p>
             </div>
+
+            <ContractEndingNotice endDate={data.contract?.end_date} />
 
             {/* Rental Hero Card */}
             <div className="relative overflow-hidden rounded-xl p-8 text-white shadow-sm" style={{ background: 'linear-gradient(to bottom right, #2563eb, #004ac6)' }}>

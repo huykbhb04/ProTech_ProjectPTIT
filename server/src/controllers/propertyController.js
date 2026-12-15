@@ -112,12 +112,19 @@ exports.getBuilding = async (req, res) => {
     }
 };
 
+// Số phương tiện tối đa: để trống = chưa quy định, nếu nhập thì là số nguyên 0-20.
+const validateMaxVehicles = value => {
+    if (value === undefined || value === null || value === '') return null;
+    const n = Number(value);
+    return Number.isInteger(n) && n >= 0 && n <= 20 ? null : 'Số phương tiện tối đa phải là số nguyên từ 0 đến 20';
+};
+
 // --- Room Controllers ---
 exports.createRoom = async (req, res) => {
     try {
         const {
             buildingId, roomNumber, floor, area, basePrice, electricityPrice, waterPrice, servicePrice, description, amenities, images, status,
-            bedrooms, bathrooms, max_occupants, has_ac, has_wifi, has_balcony, has_elevator, has_parking, has_private_bathroom, has_water_heater, has_window
+            bedrooms, bathrooms, max_occupants, max_vehicles, allow_electric_vehicle, has_ac, has_wifi, has_balcony, has_elevator, has_parking, has_private_bathroom, has_water_heater, has_window
         } = req.body;
         const landlordId = getUserId(req.user);
         const hasNumericBuildingId = Number.isInteger(Number(buildingId)) && Number(buildingId) > 0;
@@ -136,6 +143,8 @@ exports.createRoom = async (req, res) => {
         if (numberError) return res.status(400).json({ message: numberError });
         if (!Number.isInteger(Number(floor ?? 1)) || Number(floor ?? 1) < 1) return res.status(400).json({ message: 'Tầng không hợp lệ' });
         if (status !== undefined && !ALLOWED_ROOM_STATUSES.has(status)) return res.status(400).json({ message: 'Trạng thái phòng không hợp lệ' });
+        const vehicleError = validateMaxVehicles(max_vehicles);
+        if (vehicleError) return res.status(400).json({ message: vehicleError });
 
         if (hasNumericBuildingId) {
             const building = await getBuildingForLandlord(buildingId, landlordId);
@@ -161,7 +170,7 @@ exports.createRoom = async (req, res) => {
             amenities,
             images,
             status,
-            bedrooms, bathrooms, max_occupants,
+            bedrooms, bathrooms, max_occupants, max_vehicles, allow_electric_vehicle,
             has_ac, has_wifi, has_balcony, has_elevator, has_parking, has_private_bathroom, has_water_heater, has_window
         });
 
@@ -195,7 +204,7 @@ exports.updateRoom = async (req, res) => {
         const requestedUpdates = req.body;
         const allowed = [
             'roomNumber', 'floor', 'area', 'basePrice', 'electricityPrice', 'waterPrice', 'servicePrice', 'description', 'amenities', 'images', 'status',
-            'bedrooms', 'bathrooms', 'max_occupants', 'has_ac', 'has_wifi', 'has_balcony', 'has_elevator', 'has_parking', 'has_private_bathroom', 'has_water_heater', 'has_window'
+            'bedrooms', 'bathrooms', 'max_occupants', 'max_vehicles', 'allow_electric_vehicle', 'has_ac', 'has_wifi', 'has_balcony', 'has_elevator', 'has_parking', 'has_private_bathroom', 'has_water_heater', 'has_window'
         ];
         const updates = Object.fromEntries(Object.entries(requestedUpdates).filter(([key]) => allowed.includes(key)));
         const protectedWhenOccupied = ['roomNumber', 'floor', 'area', 'basePrice', 'electricityPrice', 'waterPrice', 'servicePrice', 'status'];
@@ -223,6 +232,8 @@ exports.updateRoom = async (req, res) => {
         if (updates.floor !== undefined && (!Number.isInteger(Number(updates.floor)) || Number(updates.floor) < 1)) {
             return res.status(400).json({ message: 'Tầng không hợp lệ' });
         }
+        const vehicleError = validateMaxVehicles(updates.max_vehicles);
+        if (vehicleError) return res.status(400).json({ message: vehicleError });
         if (!Object.keys(updates).length) return res.status(400).json({ message: 'Không có dữ liệu hợp lệ để cập nhật' });
         await Property.updateRoom(roomId, updates);
         res.json({ message: 'Room updated successfully', roomId });

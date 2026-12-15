@@ -1,4 +1,5 @@
 const db = require('../config/database');
+const { vietnamToday } = require('../utils/vietnamTime');
 
 // Human-readable contract number, e.g. CT-2026-0042.
 const CONTRACT_CODE_SQL = "CONCAT('CT-', YEAR(COALESCE(c.start_date, CURDATE())), '-', LPAD(c.contract_id, 4, '0'))";
@@ -154,7 +155,7 @@ class Contract {
     static async getById(contractId) {
         const query = `
             SELECT c.contract_id, c.booking_id, c.tenant_id, c.room_id, c.building_id, c.start_date, c.end_date,
-                   c.occupants, r.max_occupants,
+                   c.occupants, r.max_occupants, r.max_vehicles, r.allow_electric_vehicle,
                    c.deposit_amount, c.monthly_price, c.contract_content, c.template_key,
                    c.tenant_signature_data, c.landlord_signature_data,
                    c.tenant_cccd_front_url, c.tenant_cccd_back_url,
@@ -194,9 +195,11 @@ class Contract {
             WHERE c.tenant_id = ?
               AND (c.status = 'active'
                    OR (c.status IN ('draft', 'signed_by_tenant') AND c.tenant_signed_at IS NOT NULL))
-            ORDER BY (c.status = 'active') DESC, c.contract_id DESC
+            ORDER BY (c.status = 'active') DESC,
+                     (c.status = 'active' AND c.start_date <= ? AND c.end_date >= ?) DESC,
+                     c.contract_id DESC
             LIMIT 1
-        `, [tenantId]);
+        `, [tenantId, vietnamToday(), vietnamToday()]);
         return rows[0]?.contract_id || null;
     }
 
@@ -205,7 +208,8 @@ class Contract {
     static async getTenantContracts(tenantId) {
         const [rows] = await db.execute(`
             SELECT c.contract_id, c.booking_id, c.tenant_id, c.room_id, c.building_id,
-                   c.start_date, c.end_date, c.occupants, c.deposit_amount, c.monthly_price,
+                   c.start_date, c.end_date, c.occupants, r.max_occupants, r.max_vehicles, r.allow_electric_vehicle,
+                   c.deposit_amount, c.monthly_price,
                    c.payment_day, c.management_fee, c.internet_fee, c.service_commitments,
                    c.tenant_full_name, c.tenant_signed_at, c.landlord_signed_at,
                    ${CONTRACT_CODE_SQL} AS contract_code,
@@ -440,10 +444,18 @@ class Contract {
             if (!updated.affectedRows) throw new Error('Hợp đồng không còn ở trạng thái chờ ký');
 
             // Contract fully active: the guest who signed it becomes a real tenant.
-            await connection.execute(
+            const [becameTenant] = await connection.execute(
                 "UPDATE users SET role = 'tenant' WHERE user_id = ? AND role = 'guest'",
                 [contract[0].tenant_id]
             );
+            // The search for a room to share ends once they have one. They can turn the
+            // search back on later to look for a roommate for this room.
+            if (becameTenant.affectedRows) {
+                await connection.execute(
+                    "UPDATE roommate_profiles SET status = 'hidden' WHERE user_id = ? AND status = 'active'",
+                    [contract[0].tenant_id]
+                );
+            }
 
             const [bookingInfo] = await connection.execute(
                 `SELECT b.booking_id, b.type, b.deposit_amount, b.status, bl.landlord_id 

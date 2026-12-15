@@ -1,5 +1,6 @@
 const db = require('../config/database');
 const { scoreProfiles } = require('../utils/roommateMatching');
+const RoommateVacancy = require('./roommateVacancyModel');
 
 const normalizePair = (a, b) => [Math.min(Number(a), Number(b)), Math.max(Number(a), Number(b))];
 
@@ -54,11 +55,16 @@ class Chat {
         return new Set(rows.map(row => Number(row.user_id))).size === 2;
     }
 
-    // Roommate matching pairs up guests who are still searching for a room.
-    static async areGuests(userIds) {
+    // Roommate matching pairs up two guests who are still searching, or a guest and a
+    // tenant whose room has a free place. Two tenants never match: both already have a room.
+    static async areRoommateCandidates(userIds) {
         if (!Array.isArray(userIds) || userIds.length !== 2 || userIds[0] === userIds[1]) return false;
-        const [rows] = await db.execute("SELECT user_id FROM users WHERE user_id IN (?, ?) AND role = 'guest'", userIds);
-        return new Set(rows.map(row => Number(row.user_id))).size === 2;
+        const [rows] = await db.execute("SELECT user_id, role FROM users WHERE user_id IN (?, ?) AND role IN ('guest', 'tenant')", userIds);
+        if (new Set(rows.map(row => Number(row.user_id))).size !== 2) return false;
+        const tenants = rows.filter(row => row.role === 'tenant');
+        if (tenants.length > 1) return false;
+        if (!tenants.length) return true;
+        return (await RoommateVacancy.getVacancies([tenants[0].user_id])).has(Number(tenants[0].user_id));
     }
 
     static async areVisibleMatches(userA, userB) {

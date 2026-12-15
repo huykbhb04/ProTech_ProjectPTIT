@@ -17,7 +17,7 @@ import {
 import api from '../../services/api';
 import { logout, reset } from '../../features/auth/authSlice';
 import { fetchSavedIds } from '../../features/savedListings/savedListingsSlice';
-import { getRoleBasePath, isRoomSeeker } from '../../utils/rolePaths';
+import { getRoleBasePath, isRoomSeeker, canSaveListings } from '../../utils/rolePaths';
 import { resolveQuickCategoryTabs } from '../../utils/quickCategories';
 import Footer from '../../components/layout/Footer';
 
@@ -157,7 +157,7 @@ const ServicesPrice = () => {
           </div>
 
           <div className="flex items-center gap-2 md:gap-3">
-            {(!user || user.role === 'guest') && (
+            {canSaveListings(user) && (
               <Link to={`${basePath}/saved`} className="hidden sm:flex items-center gap-2 rounded-[8px] border border-[#e2e8f0] px-4 py-2 text-[14px] font-medium text-[#191b23] transition-colors hover:border-indigo-600 hover:text-indigo-600">
                 <Heart size={16} className="text-[#ba1a1a]" />
                 Tin đã lưu

@@ -7,7 +7,7 @@ import { fetchSavedIds, resetSavedListings } from '../../features/savedListings/
 import api from '../../services/api';
 import chatService from '../../services/chatService';
 import chatSocket from '../../services/chatSocket';
-import { getRoleBasePath } from '../../utils/rolePaths';
+import { getRoleBasePath, canSaveListings } from '../../utils/rolePaths';
 
 export default function TenantSiteNavbar({ primaryColor, areaPicker, children }) {
   const navigate = useNavigate();
@@ -76,7 +76,7 @@ export default function TenantSiteNavbar({ primaryColor, areaPicker, children })
         </div>
 
         <div className="flex shrink-0 items-center gap-1 sm:gap-2 md:gap-3">
-          {(!user || user.role === 'guest') && (
+          {canSaveListings(user) && (
             <Link to={`${basePath}/saved`} aria-label="Tin đã lưu" className="hidden sm:flex items-center gap-2 rounded-[8px] border border-[#e2e8f0] px-4 py-2 text-[14px] font-medium text-[#191b23] transition-colors hover:border-[var(--tenant-navbar-primary)] hover:text-[var(--tenant-navbar-primary)]">
               <Heart size={16} className="text-[#ba1a1a]" />
               <span className={linkWords}>Tin đã lưu</span>

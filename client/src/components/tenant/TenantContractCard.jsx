@@ -1,7 +1,9 @@
+import { maxVehiclesText, electricVehicleText } from '../../utils/vehicleRules';
 import React, { useEffect, useState } from 'react';
-import { FileDown, Eye, Zap, Droplets, Building2, Wifi, X, Loader2, CalendarCheck, Package } from 'lucide-react';
+import { FileDown, Eye, Zap, Droplets, Building2, Wifi, X, Loader2, CalendarCheck, Package, Bike, Users } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import contractService from '../../services/contractService';
+import ResidentsModal from './ResidentsModal';
 
 const FONT = { fontFamily: "'Be Vietnam Pro', sans-serif" };
 
@@ -129,10 +131,11 @@ const parseJson = (value, fallback) => {
     try { return JSON.parse(value); } catch { return fallback; }
 };
 
-const TenantContractCard = ({ contract }) => {
+const TenantContractCard = ({ contract, onResidentsSaved }) => {
     const [busy, setBusy] = useState(null); // 'pdf' | 'view' | null
     const [doc, setDoc] = useState(null);
     const [assets, setAssets] = useState([]);
+    const [showResidents, setShowResidents] = useState(false);
 
     const contractId = contract.contract_id;
     useEffect(() => {
@@ -189,7 +192,8 @@ const TenantContractCard = ({ contract }) => {
 
     return (
         <div className="bg-white border border-[#c3c6d7] rounded-2xl overflow-hidden shadow-sm" style={FONT}>
-            <div className="p-6 md:p-8 border-b border-[#c3c6d7] flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            {showResidents && <ResidentsModal contractId={contractId} onClose={() => setShowResidents(false)} onSaved={(res) => onResidentsSaved?.(res)} />}
+            <div className="p-6 md:p-8 border-b border-[#c3c6d7] flex flex-col xl:flex-row xl:items-center justify-between gap-6">
                 <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-3 mb-3">
                         <span className={`px-3 py-1 rounded-full text-xs font-semibold ${meta.badge}`}>{meta.label}</span>
@@ -201,9 +205,9 @@ const TenantContractCard = ({ contract }) => {
                     <p className="text-sm text-[#434655]">{contract.building_address}</p>
                 </div>
 
-                <div className="lg:w-1/3 py-2"><Timeline step={meta.step} /></div>
+                <div className="xl:w-1/3 py-2"><Timeline step={meta.step} /></div>
 
-                <div className="flex flex-row lg:flex-col gap-2 shrink-0">
+                <div className="flex flex-row flex-wrap xl:flex-col gap-2 shrink-0">
                     <button onClick={handlePdf} disabled={!!busy}
                         className="flex items-center justify-center gap-2 px-6 py-2.5 bg-[#2563eb] text-white rounded-lg text-sm font-medium hover:bg-[#004ac6] transition-colors disabled:opacity-60">
                         {busy === 'pdf' ? <Loader2 size={18} className="animate-spin" /> : <FileDown size={18} />}Tải file PDF
@@ -212,6 +216,12 @@ const TenantContractCard = ({ contract }) => {
                         className="flex items-center justify-center gap-2 px-6 py-2.5 border border-[#c3c6d7] text-[#434655] rounded-lg text-sm font-medium hover:bg-[#f3f3fe] transition-colors disabled:opacity-60">
                         {busy === 'view' ? <Loader2 size={18} className="animate-spin" /> : <Eye size={18} />}Xem bản gốc
                     </button>
+                    {contract.status === 'active' && (
+                        <button onClick={() => setShowResidents(true)}
+                            className="flex items-center justify-center gap-2 px-6 py-2.5 border border-[#2563eb] text-[#2563eb] rounded-lg text-sm font-medium hover:bg-[#eff4ff] transition-colors">
+                            <Users size={18} />Chỉnh sửa thông tin khách thuê
+                        </button>
+                    )}
                 </div>
             </div>
 
@@ -237,6 +247,9 @@ const TenantContractCard = ({ contract }) => {
                     {Number(contract.service_price) > 0 && (
                         <FeeTile icon={Package} label={`Tổng phí dịch vụ (${contract.occupants || 1} người)`}
                             value={`${money(contract.service_price * (contract.occupants || 1))} VND / tháng`} />
+                    )}
+                    {maxVehiclesText(contract.max_vehicles) && (
+                        <FeeTile icon={Bike} label="Phương tiện tối đa" value={`${maxVehiclesText(contract.max_vehicles)}${electricVehicleText(contract.allow_electric_vehicle) ? ` · ${electricVehicleText(contract.allow_electric_vehicle)}` : ''}`} />
                     )}
                     <FeeTile icon={Building2} label="Phí quản lý"
                         value={Number(contract.management_fee) > 0 ? `${money(contract.management_fee)} VND / tháng` : 'Miễn phí'} />

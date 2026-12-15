@@ -93,6 +93,7 @@ test('direct-message eligibility delegates to the same scoreProfiles rule as roo
         ]],
     };
     const Chat = loadModule('models/chatModel.js', {
+        './roommateVacancyModel': {},
         '../config/database': db,
         '../utils/roommateMatching': {
             scoreProfiles: (mine, candidate) => { scoredProfiles = [mine, candidate]; return { score: 81 }; },
@@ -105,6 +106,7 @@ test('direct-message eligibility delegates to the same scoreProfiles rule as roo
     assert.equal(scoredProfiles[0].budget_min, 2000000);
 
     const RejectingChat = loadModule('models/chatModel.js', {
+        './roommateVacancyModel': {},
         '../config/database': db,
         '../utils/roommateMatching': { scoreProfiles: () => null },
     });
@@ -238,6 +240,7 @@ test('markRead scopes an explicit cursor to the conversation and updates monoton
         },
     };
     const Chat = loadModule('models/chatModel.js', {
+        './roommateVacancyModel': {},
         '../config/database': { getConnection: async () => connection },
         '../utils/roommateMatching': { scoreProfiles: () => null },
     });
@@ -265,6 +268,7 @@ test('markRead rejects a cursor belonging to no message in the requested convers
         },
     };
     const Chat = loadModule('models/chatModel.js', {
+        './roommateVacancyModel': {},
         '../config/database': { getConnection: async () => connection },
         '../utils/roommateMatching': { scoreProfiles: () => null },
     });
