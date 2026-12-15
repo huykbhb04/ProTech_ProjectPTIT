@@ -4,6 +4,7 @@
 const crypto = require('crypto');
 const axios = require('axios');
 const { SePayPgClient } = require('sepay-pg-node');
+const { vietnamStamp } = require('../utils/vietnamTime');
 
 const TECHCOMBANK_ACCOUNT = process.env.TECHCOMBANK_ACCOUNT || '1080938386';
 const TECHCOMBANK_ACCOUNT_NAME = process.env.TECHCOMBANK_ACCOUNT_NAME || 'BUI DUC HUY';
@@ -40,11 +41,10 @@ const bankInfo = () => ({
 
 const buildVnpayUrl = ({ amount, referenceCode, orderInfo, ipAddr, returnUrl }) => {
     if (!VNPAY_TMNCODE || !VNPAY_HASH_SECRET) throw new Error('VNPay chưa được cấu hình');
-    const pad = (n) => String(n).padStart(2, '0');
+    // VNPay đọc giờ theo giờ Việt Nam; server Railway chạy UTC nên không dùng getHours() ở đây.
     const now = new Date();
-    const createDate = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
-    const expire = new Date(now.getTime() + 30 * 60 * 1000);
-    const expireDate = `${expire.getFullYear()}${pad(expire.getMonth() + 1)}${pad(expire.getDate())}${pad(expire.getHours())}${pad(expire.getMinutes())}${pad(expire.getSeconds())}`;
+    const createDate = vietnamStamp(now);
+    const expireDate = vietnamStamp(new Date(now.getTime() + 30 * 60 * 1000));
 
     const params = {
         vnp_Version: '2.1.0',

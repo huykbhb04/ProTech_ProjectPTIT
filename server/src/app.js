@@ -76,6 +76,26 @@ app.get('/', (req, res) => {
     res.json({ message: 'Welcome to Smart PropTech API' });
 });
 
+// Chẩn đoán múi giờ: so giờ của Node với giờ của MySQL (không có dữ liệu nhạy cảm).
+// Trên Railway, db.session_time_zone phải là +07:00 và db.now phải bằng vietnam_now.
+app.get('/api/health/time', async (req, res) => {
+    try {
+        const db = require('./config/database');
+        const { vietnamStamp } = require('./utils/vietnamTime');
+        const [[row]] = await db.query('SELECT NOW() AS now_, UTC_TIMESTAMP() AS utc_now, @@session.time_zone AS session_tz');
+        const stamp = vietnamStamp();
+        const vietnamNow = `${stamp.slice(0, 4)}-${stamp.slice(4, 6)}-${stamp.slice(6, 8)} ${stamp.slice(8, 10)}:${stamp.slice(10, 12)}:${stamp.slice(12, 14)}`;
+        res.json({
+            node: { now_iso: new Date().toISOString(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, tz_env: process.env.TZ || null },
+            vietnam_now: vietnamNow,
+            db: { now: row.now_, utc_now: row.utc_now, session_time_zone: row.session_tz },
+            db_matches_vietnam: row.now_.slice(0, 16) === vietnamNow.slice(0, 16),
+        });
+    } catch (error) {
+        res.status(500).json({ message: 'Không đọc được giờ của database.' });
+    }
+});
+
 const httpServer = http.createServer(app);
 const io = new Server(httpServer, {
     cors: { origin: true, credentials: true },
