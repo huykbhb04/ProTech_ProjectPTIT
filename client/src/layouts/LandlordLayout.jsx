@@ -8,7 +8,7 @@ import chatService from '../services/chatService';
 import chatSocket from '../services/chatSocket';
 import {
     LayoutDashboard, Bell, Building2, Home, Calendar, FileText,
-    Receipt, CreditCard, Megaphone, Settings, LogOut, Menu, X, Sparkles, MessageSquare
+    Receipt, CreditCard, Megaphone, Settings, LogOut, Menu, X, MessageSquare
 } from 'lucide-react';
 
 const MENU_ITEMS = [
@@ -95,19 +95,6 @@ const LogoutBtn = ({ onLogout }) => (
     </div>
 );
 
-const PremiumBtn = ({ onClick }) => (
-    <div className="p-4">
-        <button
-            className="w-full text-white py-2.5 px-4 rounded-lg text-[14px] font-medium hover:bg-[#004ac6] active:scale-95 transition-all flex items-center justify-center gap-2"
-            style={{ backgroundColor: '#2563eb' }}
-            onClick={onClick}
-        >
-            <Sparkles style={{ width: 16, height: 16 }} />
-            Nâng cấp Premium
-        </button>
-    </div>
-);
-
 const LandlordLayout = () => {
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
     const [unreadMessages, setUnreadMessages] = useState(0);
@@ -117,7 +104,6 @@ const LandlordLayout = () => {
     const onLogout = () => {
         dispatch(logout()); dispatch(reset()); dispatch(resetSavedListings()); navigate('/');
     };
-    const goPremium = () => navigate('/landlord/wallet');
 
     useEffect(() => {
         const loadUnread = () => {
@@ -142,7 +128,6 @@ const LandlordLayout = () => {
             >
                 <SidebarHeader />
                 <NavList unreadMessages={unreadMessages} />
-                <PremiumBtn onClick={goPremium} />
                 <LogoutBtn onLogout={onLogout} />
             </aside>
 
@@ -181,7 +166,6 @@ const LandlordLayout = () => {
                         >
                             <SidebarHeader showClose onClose={() => setIsSidebarOpen(false)} />
                             <NavList unreadMessages={unreadMessages} onLinkClick={() => setIsSidebarOpen(false)} />
-                            <PremiumBtn onClick={goPremium} />
                             <LogoutBtn onLogout={onLogout} />
                         </aside>
                     </div>

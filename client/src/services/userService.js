@@ -11,6 +11,11 @@ const userService = {
         return response.data;
     },
 
+    changePassword: async (currentPassword, newPassword) => {
+        const response = await api.put('/users/password', { currentPassword, newPassword });
+        return response.data;
+    },
+
     requestEmailChange: async (newEmail) => {
         const response = await api.post('/users/email/request-change', { newEmail });
         return response.data;
@@ -28,20 +33,11 @@ const userService = {
         return response.data;
     },
 
-    getPaymentMethods: async () => {
-        const response = await api.get('/users/payment-methods');
-        return response.data;
-    },
+    getReceivingAccount: async () => (await api.get('/users/receiving-account')).data,
 
-    addPaymentMethod: async (data) => {
-        const response = await api.post('/users/payment-methods', data);
-        return response.data;
-    },
+    saveReceivingAccount: async (data) => (await api.put('/users/receiving-account', data)).data,
 
-    deletePaymentMethod: async (id) => {
-        const response = await api.delete(`/users/payment-methods/${id}`);
-        return response.data;
-    },
+    resetReceivingAccount: async () => (await api.delete('/users/receiving-account')).data,
 
     verifyIdentity: async (idCardFile) => {
         const formData = new FormData();
