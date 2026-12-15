@@ -260,7 +260,7 @@ exports.getListingDetails = async (req, res) => {
                 b.name as building_name,
                 b.address_full as building_address,
                 b.type as building_type,
-                b.total_rooms,
+                (SELECT COUNT(*) FROM rooms r2 WHERE r2.building_id = b.building_id) AS total_rooms,
                 u.user_id as landlord_id,
                 u.full_name as landlord_name,
                 u.email as landlord_email,
@@ -283,10 +283,10 @@ exports.getListingDetails = async (req, res) => {
         // Get listing statistics
         const [stats] = await db.query(`
             SELECT 
-                (SELECT COUNT(*) FROM bookings WHERE listing_id = ? AND status = 'confirmed') as total_bookings,
-                (SELECT COUNT(*) FROM bookings WHERE listing_id = ? AND status = 'completed') as completed_bookings,
+                (SELECT COUNT(*) FROM bookings WHERE room_id = ? AND status = 'confirmed') as total_bookings,
+                (SELECT COUNT(*) FROM bookings WHERE room_id = ? AND status = 'completed') as completed_bookings,
                 (SELECT COUNT(*) FROM saved_listings WHERE listing_id = ?) as saved_count
-        `, [id, id, id]);
+        `, [listing.room_id, listing.room_id, id]);
         
         // Get listing images
         let images = listing.room_images;

@@ -146,6 +146,10 @@ exports.deleteUser = async (req, res) => {
             res.status(404).json({ message: 'Không tìm thấy người dùng' });
         }
     } catch (error) {
+        // Khóa ngoại chặn xóa người còn tòa nhà hoặc giao dịch tiền để không mất lịch sử.
+        if (error.errno === 1451) {
+            return res.status(409).json({ message: 'Không thể xóa người dùng này vì còn tòa nhà hoặc giao dịch liên quan. Hãy khóa tài khoản thay vì xóa.' });
+        }
         console.error(error);
         res.status(500).json({ message: 'Lỗi khi xóa người dùng' });
     }

@@ -267,6 +267,10 @@ exports.deleteRoom = async (req, res) => {
         await Property.deleteRoom(roomId);
         res.json({ message: 'Room deleted successfully' });
     } catch (error) {
+        // Khóa ngoại chặn xóa khi phòng còn hợp đồng cũ (đã kết thúc) trong lịch sử.
+        if (error.errno === 1451) {
+            return res.status(409).json({ message: 'Không thể xóa phòng vì còn hợp đồng hoặc dữ liệu lịch sử liên quan.' });
+        }
         console.error(error);
         res.status(500).json({ message: 'Error deleting room' });
     }

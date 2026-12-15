@@ -32,7 +32,6 @@ const SHIFT_HOURS = 7;
 const PLAN = [
     { table: 'users', mode: 'row', by: 'created_at', cols: ['created_at'] },
     { table: 'bills', mode: 'row', by: 'created_at', cols: ['created_at', 'confirmed_at', 'paid_at'] },
-    { table: 'bill_notifications', mode: 'value', cols: ['sent_at'] },
     { table: 'bill_payment_intents', mode: 'row', by: 'created_at', cols: ['created_at', 'matched_at', 'credited_at', 'expires_at'] },
     { table: 'bookings', mode: 'row', by: 'created_at', cols: ['created_at', 'updated_at', 'payment_date', 'payout_date'] },
     { table: 'buildings', mode: 'value', cols: ['archived_at'] },
