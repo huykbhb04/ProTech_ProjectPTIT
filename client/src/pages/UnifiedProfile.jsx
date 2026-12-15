@@ -1,17 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import {
-    User, Camera, Calendar, MapPin, Mail, ShieldCheck,
-    CreditCard, Star, Save, Trash2, Plus,
-    CircleCheck, CircleAlert, Loader, IdCard
+    User, Camera, Mail, ShieldCheck, Lock,
+    CreditCard, Star, Save, Landmark,
+    CircleAlert, Loader, IdCard
 } from 'lucide-react';
-import { useSelector, useDispatch } from 'react-redux';
+import { useDispatch } from 'react-redux';
 import userService from '../services/userService';
 import { toast } from 'react-hot-toast';
 import { updateUser } from '../features/auth/authSlice';
+import Modal from '../components/ui/Modal';
+import ChangePasswordModal from '../components/ChangePasswordModal';
+import { BANKS } from '../utils/banks';
 
 const UnifiedProfile = () => {
     const dispatch = useDispatch();
-    const { user: authUser } = useSelector((state) => state.auth);
     const [profile, setProfile] = useState(null);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -19,6 +21,7 @@ const UnifiedProfile = () => {
     const [verifying, setVerifying] = useState(false);
 
     // Email change (OTP-gated) state
+    const [showPasswordModal, setShowPasswordModal] = useState(false);
     const [showEmailModal, setShowEmailModal] = useState(false);
     const [emailStep, setEmailStep] = useState('input');
     const [newEmailInput, setNewEmailInput] = useState('');
@@ -34,19 +37,15 @@ const UnifiedProfile = () => {
         address: ''
     });
 
-    // Payment methods state
-    const [paymentMethods, setPaymentMethods] = useState([]);
-    const [showPaymentModal, setShowPaymentModal] = useState(false);
-    const [newMethod, setNewMethod] = useState({
-        type: 'bank',
-        provider: '',
-        account_number: '',
-        account_name: ''
-    });
+    // Tài khoản nhận thanh toán (chỉ chủ trọ)
+    const [account, setAccount] = useState(null);
+    const [showAccountModal, setShowAccountModal] = useState(false);
+    const [accountForm, setAccountForm] = useState({ bank_name: '', account_number: '', account_name: '' });
+    const [accountSaving, setAccountSaving] = useState(false);
 
     useEffect(() => {
         fetchProfile();
-        fetchPaymentMethods();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     const fetchProfile = async () => {
@@ -55,6 +54,7 @@ const UnifiedProfile = () => {
             setError(false);
             const data = await userService.getProfile();
             setProfile(data);
+            if (data.role === 'landlord') fetchAccount();
             const formatDateForInput = (dateValue) => {
                 if (!dateValue) return '';
                 // Nếu server trả về "YYYY-MM-DD" (do đã đặt dateStrings: true)
@@ -84,12 +84,11 @@ const UnifiedProfile = () => {
         }
     };
 
-    const fetchPaymentMethods = async () => {
+    const fetchAccount = async () => {
         try {
-            const data = await userService.getPaymentMethods();
-            setPaymentMethods(data);
-        } catch (error) {
-            console.error('Lỗi khi tải phương thức thanh toán', error);
+            setAccount(await userService.getReceivingAccount());
+        } catch {
+            toast.error('Không tải được tài khoản nhận thanh toán');
         }
     };
 
@@ -112,7 +111,7 @@ const UnifiedProfile = () => {
             // Đồng bộ với Redux Navbar
             dispatch(updateUser({ avatar_url: res.avatarUrl, avatar: res.avatarUrl }));
             toast.success('Cập nhật ảnh đại diện thành công');
-        } catch (error) {
+        } catch {
             toast.error('Lỗi khi tải ảnh lên');
         } finally {
             setSaving(false);
@@ -133,7 +132,7 @@ const UnifiedProfile = () => {
                 phone_number: formData.phone_number
             }));
             fetchProfile();
-        } catch (error) {
+        } catch {
             toast.error('Lỗi khi cập nhật thông tin');
         } finally {
             setSaving(false);
@@ -192,340 +191,261 @@ const UnifiedProfile = () => {
         }
     };
 
-    const handleAddPaymentMethod = async () => {
+    const openAccountModal = () => {
+        setAccountForm({
+            bank_name: account?.is_default ? '' : account?.bank_name || '',
+            account_number: account?.is_default ? '' : account?.account_number || '',
+            account_name: account?.is_default ? '' : account?.account_name || '',
+        });
+        setShowAccountModal(true);
+    };
+
+    const handleSaveAccount = async (e) => {
+        e.preventDefault();
+        setAccountSaving(true);
         try {
-            await userService.addPaymentMethod(newMethod);
-            toast.success('Đã thêm phương thức thanh toán');
-            setShowPaymentModal(false);
-            fetchPaymentMethods();
-        } catch (error) {
-            toast.error('Lỗi khi thêm phương thức');
+            const res = await userService.saveReceivingAccount(accountForm);
+            setAccount(res.account);
+            setShowAccountModal(false);
+            toast.success(res.message);
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Không lưu được tài khoản nhận thanh toán');
+        } finally {
+            setAccountSaving(false);
         }
     };
 
-    const handleDeletePaymentMethod = async (id) => {
-        if (!window.confirm('Bạn có chắc chắn muốn xóa?')) return;
+    const handleResetAccount = async () => {
+        if (!window.confirm('Dùng lại tài khoản mặc định của hệ thống?')) return;
         try {
-            await userService.deletePaymentMethod(id);
-            toast.success('Đã xóa phương thức thanh toán');
-            fetchPaymentMethods();
-        } catch (error) {
-            toast.error('Lỗi khi xóa phương thức');
+            const res = await userService.resetReceivingAccount();
+            setAccount(res.account);
+            toast.success(res.message);
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Không đặt lại được tài khoản');
         }
     };
+
+    const FONT = { fontFamily: "'Be Vietnam Pro', sans-serif" };
+    const FIELD = 'w-full rounded-lg border border-[#c3c6d7] bg-white px-3.5 py-2.5 text-sm text-[#191b23] placeholder:text-[#9aa0b4] focus:border-[#2563eb] focus:outline-none focus:ring-2 focus:ring-[#2563eb]/20 disabled:cursor-not-allowed disabled:bg-[#f3f3fe] disabled:text-[#737686]';
+    const LABEL = 'mb-1 block text-xs font-semibold text-[#434655]';
+    const ROLE_LABEL = { tenant: 'Người thuê', landlord: 'Chủ nhà', admin: 'Quản trị viên' };
+    const isLandlord = profile?.role === 'landlord';
 
     if (loading) return (
-        <div className="min-h-screen flex items-center justify-center">
-            <Loader className="animate-spin text-indigo-600" size={48} />
+        <div className="flex min-h-[60vh] items-center justify-center bg-[#faf8ff]">
+            <Loader className="animate-spin text-[#2563eb]" size={36} />
         </div>
     );
 
     if (error || !profile) return (
-        <div className="min-h-screen flex items-center justify-center">
-            <div className="text-center space-y-6 p-8">
-                <div className="w-20 h-20 bg-red-50 rounded-full flex items-center justify-center mx-auto">
-                    <CircleAlert size={40} className="text-red-400" />
+        <div className="flex min-h-[60vh] items-center justify-center bg-[#faf8ff] p-8" style={FONT}>
+            <div className="max-w-sm space-y-5 text-center">
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-red-50">
+                    <CircleAlert size={32} className="text-[#ba1a1a]" />
                 </div>
                 <div>
-                    <h2 className="text-xl font-black text-gray-900 mb-2">Không thể tải thông tin</h2>
-                    <p className="text-gray-500 text-sm">Đã xảy ra lỗi khi tải thông tin cá nhân. Vui lòng thử lại.</p>
+                    <h2 className="mb-1 text-xl font-bold text-[#191b23]">Không thể tải thông tin</h2>
+                    <p className="text-sm text-[#434655]">Đã xảy ra lỗi khi tải thông tin cá nhân. Vui lòng thử lại.</p>
                 </div>
-                <button
-                    onClick={fetchProfile}
-                    className="px-8 py-3 bg-indigo-600 text-white rounded-2xl font-bold hover:bg-indigo-700 transition-all active:scale-95"
-                >
-                    Thử lại
-                </button>
+                <button onClick={fetchProfile} className="rounded-lg bg-[#2563eb] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#004ac6]">Thử lại</button>
             </div>
         </div>
     );
 
-    return (
-        <div className="max-w-6xl mx-auto p-4 md:p-8 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-            {/* Header Section */}
-            <div className="glass rounded-[2.5rem] p-8 md:p-12 relative overflow-hidden flex flex-col md:flex-row items-center gap-8 border-white/40 shadow-2xl">
-                <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-500/10 blur-[100px] rounded-full"></div>
+    const verifyBadge = profile.is_verified ? (
+        <span className="flex items-center gap-1.5 rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700"><ShieldCheck size={14} /> Đã xác thực</span>
+    ) : profile.verification_status === 'pending' ? (
+        <span className="flex items-center gap-1.5 rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-700"><IdCard size={14} /> Đang chờ admin duyệt</span>
+    ) : (
+        <label className={`flex cursor-pointer items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-700 transition-colors hover:bg-amber-200 ${verifying ? 'pointer-events-none opacity-60' : ''}`}>
+            {verifying ? <Loader className="animate-spin" size={14} /> : <IdCard size={14} />}
+            {verifying ? 'Đang gửi...' : profile.verification_status === 'rejected' ? 'Bị từ chối — tải lại ảnh CCCD' : 'Chưa xác thực — tải ảnh CCCD'}
+            <input type="file" className="hidden" accept="image/*" onChange={handleVerifyIdentity} disabled={verifying} />
+        </label>
+    );
 
-                <div className="relative">
-                    <div className="w-32 h-32 rounded-full border-4 border-white shadow-xl overflow-hidden group">
+    return (
+        <div className="min-h-screen bg-[#faf8ff]" style={FONT}>
+            <header className="flex h-16 items-center border-b border-[#c3c6d7] bg-[#faf8ff] px-6 md:px-8">
+                <h2 className="text-2xl font-bold text-[#191b23]">Hồ sơ cá nhân</h2>
+            </header>
+
+            <div className="mx-auto max-w-[1280px] space-y-6 p-6 md:p-8">
+                {/* Hero */}
+                <section className="flex flex-col gap-6 rounded-2xl border border-[#c3c6d7] bg-white p-6 md:flex-row md:items-center md:p-8">
+                    <div className="group relative h-24 w-24 shrink-0 overflow-hidden rounded-full border border-[#c3c6d7]">
                         <img
-                            src={profile?.avatar_url || `https://ui-avatars.com/api/?name=${profile?.full_name}&background=6366f1&color=fff`}
-                            alt="Avatar"
-                            className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                            src={profile.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(profile.full_name || 'U')}&background=2563eb&color=fff`}
+                            alt="Ảnh đại diện" className="h-full w-full object-cover"
                         />
-                        <label className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer">
-                            <Camera className="text-white" size={24} />
-                            <input type="file" className="hidden" accept="image/*" onChange={handleAvatarChange} disabled={saving} />
+                        <label className="absolute inset-0 flex cursor-pointer items-center justify-center bg-[#0c1a3a]/50 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100" title="Đổi ảnh đại diện">
+                            <Camera className="text-white" size={22} />
+                            <input type="file" className="sr-only" accept="image/*" aria-label="Đổi ảnh đại diện" onChange={handleAvatarChange} disabled={saving} />
                         </label>
                     </div>
-                </div>
 
-                <div className="flex-1 text-center md:text-left space-y-2">
-                    <h1 className="text-3xl font-black text-gray-900 tracking-tight">{profile?.full_name}</h1>
-                    <div className="flex flex-wrap items-center justify-center md:justify-start gap-4">
-                        <span className="px-4 py-1.5 bg-indigo-100 text-indigo-700 rounded-full text-[10px] font-black uppercase tracking-widest">
-                            {profile?.role === 'tenant' ? 'Người thuê' : profile?.role === 'landlord' ? 'Chủ nhà' : profile?.role === 'admin' ? 'Quản trị viên' : 'Khách'}
-                        </span>
-                        {profile?.is_verified ? (
-                            <span className="flex items-center gap-1.5 px-4 py-1.5 bg-green-100 text-green-700 rounded-full text-[10px] font-black uppercase tracking-widest">
-                                <ShieldCheck size={14} /> Đã xác thực
-                            </span>
-                        ) : profile?.verification_status === 'pending' ? (
-                            <span className="flex items-center gap-1.5 px-4 py-1.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-black uppercase tracking-widest">
-                                <IdCard size={14} /> Đang chờ admin duyệt
-                            </span>
-                        ) : (
-                            <label className={`flex items-center gap-1.5 px-4 py-1.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-black uppercase tracking-widest cursor-pointer hover:bg-amber-200 transition-colors ${verifying ? 'opacity-60 pointer-events-none' : ''}`}>
-                                {verifying ? <Loader className="animate-spin" size={14} /> : <IdCard size={14} />}
-                                {verifying
-                                    ? 'Đang gửi...'
-                                    : profile?.verification_status === 'rejected'
-                                        ? 'Bị từ chối — Tải lại ảnh CCCD'
-                                        : 'Chưa xác thực — Tải ảnh CCCD'}
-                                <input type="file" className="hidden" accept="image/*" onChange={handleVerifyIdentity} disabled={verifying} />
-                            </label>
+                    <div className="min-w-0 flex-1 space-y-2">
+                        <h1 className="truncate text-2xl font-bold text-[#191b23]">{profile.full_name}</h1>
+                        <p className="flex items-center gap-2 text-sm text-[#434655]"><Mail size={15} className="text-[#737686]" /> {profile.email}</p>
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                            <span className="rounded-full bg-[#eff4ff] px-3 py-1 text-xs font-semibold text-[#2563eb]">{ROLE_LABEL[profile.role] || 'Khách'}</span>
+                            {verifyBadge}
+                        </div>
+                    </div>
+
+                    <div className="flex flex-col gap-3 md:items-end">
+                        {profile.role === 'tenant' && (
+                            <div className="flex items-center gap-3 rounded-xl border border-[#e2e8f0] bg-[#faf8ff] px-4 py-3">
+                                <Star className="fill-yellow-500 text-yellow-500" size={20} />
+                                <div>
+                                    <p className="text-xs font-semibold text-[#434655]">Điểm uy tín</p>
+                                    <p className="text-xl font-bold leading-none text-[#191b23]">{profile.reputation_score ?? 100}</p>
+                                </div>
+                            </div>
                         )}
+                        <button type="button" onClick={() => setShowPasswordModal(true)}
+                            className="flex items-center justify-center gap-2 rounded-lg border border-[#2563eb] px-5 py-2.5 text-sm font-semibold text-[#2563eb] transition-colors hover:bg-[#eff4ff]">
+                            <Lock size={16} /> Đổi mật khẩu
+                        </button>
                     </div>
-                </div>
+                </section>
 
-                {/* Reputation Score Card */}
-                {profile?.role === 'tenant' && (
-                    <div className="bg-white/60 backdrop-blur-xl p-6 rounded-3xl border border-white/60 shadow-lg text-center min-w-[150px]">
-                        <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">Điểm uy tín</p>
-                        <div className="flex items-center justify-center gap-2">
-                            <Star className="text-yellow-500 fill-yellow-500" size={20} />
-                            <span className="text-3xl font-black text-gray-900">{profile?.reputation_score || 100}</span>
-                        </div>
-                        <p className="text-[10px] text-green-600 font-bold mt-2">Đáng tin cậy</p>
-                    </div>
-                )}
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                {/* Profile Editor */}
-                <div className="lg:col-span-2 space-y-8">
-                    <div className="glass rounded-[2rem] p-8 md:p-10 border-white/40 shadow-xl space-y-8">
-                        <div className="flex items-center gap-3">
-                            <div className="p-3 bg-indigo-50 text-indigo-600 rounded-2xl">
-                                <User size={24} />
+                <div className={`grid grid-cols-1 gap-6 ${isLandlord ? 'lg:grid-cols-3' : ''}`}>
+                    {/* Thông tin cá nhân */}
+                    <section className={`rounded-2xl border border-[#c3c6d7] bg-white p-6 md:p-8 ${isLandlord ? 'lg:col-span-2' : 'max-w-3xl'}`}>
+                        <h3 className="mb-6 flex items-center gap-2 text-lg font-bold text-[#191b23]"><User size={20} className="text-[#2563eb]" /> Thông tin cá nhân</h3>
+                        <form onSubmit={handleSubmitProfile} className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                            <div>
+                                <label htmlFor="full_name" className={LABEL}>Họ và tên</label>
+                                <input id="full_name" name="full_name" value={formData.full_name} onChange={handleInputChange} className={FIELD} />
                             </div>
-                            <h2 className="text-xl font-black text-gray-900">Thông tin cá nhân</h2>
-                        </div>
-
-                        <form onSubmit={handleSubmitProfile} className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <div className="space-y-2">
-                                <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Họ và tên</label>
-                                <input
-                                    name="full_name" value={formData.full_name} onChange={handleInputChange}
-                                    className="w-full bg-white/50 border border-gray-100 rounded-2xl px-6 py-4 focus:ring-2 focus:ring-indigo-500 outline-none transition-all font-bold text-gray-800"
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <div className="flex items-center justify-between ml-1">
-                                    <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Email</label>
-                                    <button type="button" onClick={() => setShowEmailModal(true)} className="text-[10px] font-black text-indigo-600 uppercase tracking-widest hover:underline">Đổi email</button>
+                            <div>
+                                <div className="mb-1 flex items-center justify-between">
+                                    <label htmlFor="email" className="text-xs font-semibold text-[#434655]">Email</label>
+                                    <button type="button" onClick={() => setShowEmailModal(true)} className="text-xs font-semibold text-[#2563eb] hover:underline">Đổi email</button>
                                 </div>
-                                <input
-                                    name="email" value={formData.email} readOnly disabled
-                                    className="w-full bg-gray-100/70 border border-gray-100 rounded-2xl px-6 py-4 outline-none font-bold text-gray-500 cursor-not-allowed"
-                                    type="email"
-                                />
+                                <input id="email" name="email" type="email" value={formData.email} readOnly disabled className={FIELD} />
                             </div>
-                            <div className="space-y-2">
-                                <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Số điện thoại</label>
-                                <input
-                                    name="phone_number" value={formData.phone_number} onChange={handleInputChange}
-                                    className="w-full bg-white/50 border border-gray-100 rounded-2xl px-6 py-4 focus:ring-2 focus:ring-indigo-500 outline-none transition-all font-bold text-gray-800"
-                                />
+                            <div>
+                                <label htmlFor="phone_number" className={LABEL}>Số điện thoại</label>
+                                <input id="phone_number" name="phone_number" value={formData.phone_number} onChange={handleInputChange} className={FIELD} inputMode="tel" />
                             </div>
-                            <div className="space-y-2">
-                                <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Ngày sinh</label>
-                                <div className="relative">
-                                    <input
-                                        name="date_of_birth" value={formData.date_of_birth} onChange={handleInputChange}
-                                        className="w-full bg-white/50 border border-gray-100 rounded-2xl px-6 py-4 focus:ring-2 focus:ring-indigo-500 outline-none transition-all font-bold text-gray-800"
-                                        type="date"
-                                    />
-                                    <Calendar className="absolute right-6 top-1/2 -translate-y-1/2 text-gray-300 pointer-events-none" size={20} />
-                                </div>
+                            <div>
+                                <label htmlFor="date_of_birth" className={LABEL}>Ngày sinh</label>
+                                <input id="date_of_birth" name="date_of_birth" type="date" value={formData.date_of_birth} onChange={handleInputChange} className={FIELD} />
                             </div>
-                            <div className="md:col-span-2 space-y-2">
-                                <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Địa chỉ thường trú</label>
-                                <div className="relative">
-                                    <input
-                                        name="address" value={formData.address} onChange={handleInputChange}
-                                        className="w-full bg-white/50 border border-gray-100 rounded-2xl px-6 py-4 pl-14 focus:ring-2 focus:ring-indigo-500 outline-none transition-all font-bold text-gray-800"
-                                        placeholder="Nhập địa chỉ hiện tại của bạn"
-                                    />
-                                    <MapPin className="absolute left-6 top-1/2 -translate-y-1/2 text-gray-300" size={20} />
-                                </div>
+                            <div className="md:col-span-2">
+                                <label htmlFor="address" className={LABEL}>Địa chỉ thường trú</label>
+                                <input id="address" name="address" value={formData.address} onChange={handleInputChange} className={FIELD} placeholder="Nhập địa chỉ hiện tại của bạn" />
                             </div>
-
-                            <div className="md:col-span-2 pt-4">
-                                <button
-                                    type="submit" disabled={saving}
-                                    className="w-full md:w-auto px-10 py-4 bg-gray-900 text-white rounded-2xl font-black uppercase tracking-widest hover:bg-black transition-all shadow-xl flex items-center justify-center gap-3 active:scale-95"
-                                >
-                                    {saving ? <Loader className="animate-spin" size={20} /> : <Save size={20} />}
-                                    Lưu thay đổi
+                            <div className="pt-2 md:col-span-2">
+                                <button type="submit" disabled={saving}
+                                    className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#2563eb] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#004ac6] disabled:opacity-60 md:w-auto">
+                                    {saving ? <Loader className="animate-spin" size={16} /> : <Save size={16} />} Lưu thay đổi
                                 </button>
                             </div>
                         </form>
-                    </div>
+                    </section>
 
-                </div>
-
-                {/* Sidebar Section: Payment Methods */}
-                <div className="space-y-8">
-                    <div className="glass rounded-[2rem] p-8 border-white/40 shadow-xl space-y-6 flex flex-col h-full">
-                        <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-3">
-                                <div className="p-3 bg-blue-50 text-blue-600 rounded-2xl">
-                                    <CreditCard size={24} />
-                                </div>
-                                <h2 className="text-xl font-black text-gray-900">Thanh toán</h2>
-                            </div>
-                            <button
-                                onClick={() => setShowPaymentModal(true)}
-                                className="p-2 bg-indigo-50 text-indigo-600 rounded-xl hover:bg-indigo-100"
-                            >
-                                <Plus size={20} />
-                            </button>
-                        </div>
-
-                        <div className="space-y-4 flex-1">
-                            {paymentMethods.length > 0 ? paymentMethods.map((method) => (
-                                <div key={method.method_id} className="p-4 bg-white/50 rounded-2xl border border-white/60 group hover:shadow-md transition-all relative">
-                                    <div className="flex items-center gap-3">
-                                        <div className={`p-2 rounded-xl ${method.type === 'bank' ? 'bg-indigo-50 text-indigo-600' : 'bg-orange-50 text-orange-600'}`}>
-                                            <CreditCard size={18} />
+                    {/* Tài khoản nhận thanh toán (chủ trọ) */}
+                    {isLandlord && (
+                        <section className="flex flex-col rounded-2xl border border-[#c3c6d7] bg-white p-6 md:p-8">
+                            <h3 className="mb-5 flex items-center gap-2 text-lg font-bold text-[#191b23]"><Landmark size={20} className="text-[#2563eb]" /> Nhận thanh toán</h3>
+                            {account ? (
+                                <>
+                                    <div className="rounded-xl border border-[#dbe1ff] bg-[#f5f8ff] p-4">
+                                        <div className="mb-3 flex flex-wrap items-center gap-2">
+                                            <span className="rounded-full bg-[#2563eb] px-3 py-1 text-xs font-semibold text-white">Chuyển khoản ngân hàng</span>
+                                            {account.is_default && <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700">Mặc định</span>}
                                         </div>
-                                        <div>
-                                            <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">{method.provider}</p>
-                                            <p className="font-bold text-gray-800 text-sm">{method.account_number}</p>
-                                            <p className="text-[10px] font-bold text-gray-500">{method.account_name}</p>
-                                        </div>
+                                        <p className="text-xs font-semibold text-[#737686]">{account.bank_name}</p>
+                                        <p className="text-lg font-bold tracking-wide text-[#191b23]">{account.account_number}</p>
+                                        <p className="text-sm text-[#434655]">{account.account_name}</p>
                                     </div>
-                                    <button
-                                        onClick={() => handleDeletePaymentMethod(method.method_id)}
-                                        className="absolute top-4 right-4 text-red-400 hover:text-red-600 opacity-0 group-hover:opacity-100 transition-opacity"
-                                    >
-                                        <Trash2 size={16} />
-                                    </button>
-                                </div>
-                            )) : (
-                                <div className="text-center py-10 text-gray-400 space-y-2">
-                                    <CreditCard size={32} className="mx-auto opacity-20" />
-                                    <p className="text-xs font-bold">Chưa có phương thức nào</p>
-                                </div>
+                                    <p className="mt-3 text-xs leading-relaxed text-[#434655]">
+                                        {account.is_default
+                                            ? 'Đang dùng tài khoản SePay của hệ thống. Tiền người thuê thanh toán được cộng vào ví của bạn.'
+                                            : 'Tài khoản của bạn đã được lưu. Hiện tiền người thuê thanh toán vẫn đi qua tài khoản SePay của hệ thống rồi cộng vào ví của bạn.'}
+                                    </p>
+                                    <div className="mt-4 flex flex-wrap gap-3">
+                                        <button type="button" onClick={openAccountModal} className="flex items-center gap-2 rounded-lg border border-[#2563eb] px-4 py-2 text-sm font-semibold text-[#2563eb] transition-colors hover:bg-[#eff4ff]">
+                                            <CreditCard size={16} /> {account.is_default ? 'Thêm ngân hàng của bạn' : 'Sửa ngân hàng'}
+                                        </button>
+                                        {!account.is_default && (
+                                            <button type="button" onClick={handleResetAccount} className="rounded-lg px-4 py-2 text-sm font-semibold text-[#434655] hover:bg-[#f3f3fe]">Dùng lại mặc định</button>
+                                        )}
+                                    </div>
+                                </>
+                            ) : (
+                                <div className="flex flex-1 items-center justify-center py-10"><Loader className="animate-spin text-[#2563eb]" size={24} /></div>
                             )}
-                        </div>
-
-                        <div className="bg-indigo-50 p-6 rounded-3xl space-y-3">
-                            <p className="text-[10px] font-black text-indigo-400 uppercase tracking-widest flex items-center gap-2">
-                                <CircleCheck size={14} /> Bảo mật thanh toán
-                            </p>
-                            <p className="text-[10px] font-bold text-indigo-900/60 leading-relaxed uppercase">
-                                Thông tin của bạn được mã hóa và bảo vệ theo tiêu chuẩn SSL 256-bit.
-                            </p>
-                        </div>
-                    </div>
+                        </section>
+                    )}
                 </div>
             </div>
 
-            {/* Payment Method Modal (Simple implementation) */}
-            {showPaymentModal && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 overflow-y-auto">
-                    <div className="fixed inset-0 bg-black/20 backdrop-blur-md" onClick={() => setShowPaymentModal(false)}></div>
-                    <div className="relative glass-dark rounded-[2.5rem] p-10 w-full max-w-md border border-white/20 shadow-2xl animate-in zoom-in duration-300">
-                        <h2 className="text-2xl font-black text-white mb-6">Thêm phương thức mới</h2>
-                        <div className="space-y-6">
-                            <div className="space-y-2">
-                                <label className="text-[10px] font-black text-white/40 uppercase tracking-widest ml-1">Loại tài khoản</label>
-                                <select
-                                    className="w-full bg-white/10 border border-white/10 rounded-2xl px-6 py-4 text-white font-bold outline-none"
-                                    value={newMethod.type} onChange={e => setNewMethod({ ...newMethod, type: e.target.value })}
-                                >
-                                    <option value="bank" className="bg-gray-900">Ngân hàng</option>
-                                    <option value="e-wallet" className="bg-gray-900">Ví điện tử</option>
-                                </select>
-                            </div>
-                            <div className="space-y-2">
-                                <label className="text-[10px] font-black text-white/40 uppercase tracking-widest ml-1">Tên đơn vị (Vd: MB Bank, MoMo)</label>
-                                <input
-                                    className="w-full bg-white/10 border border-white/10 rounded-2xl px-6 py-4 text-white font-bold outline-none"
-                                    value={newMethod.provider} onChange={e => setNewMethod({ ...newMethod, provider: e.target.value })}
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <label className="text-[10px] font-black text-white/40 uppercase tracking-widest ml-1">Số tài khoản / Số điện thoại</label>
-                                <input
-                                    className="w-full bg-white/10 border border-white/10 rounded-2xl px-6 py-4 text-white font-bold outline-none"
-                                    value={newMethod.account_number} onChange={e => setNewMethod({ ...newMethod, account_number: e.target.value })}
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <label className="text-[10px] font-black text-white/40 uppercase tracking-widest ml-1">Tên chủ tài khoản</label>
-                                <input
-                                    className="w-full bg-white/10 border border-white/10 rounded-2xl px-6 py-4 text-white font-bold outline-none uppercase"
-                                    value={newMethod.account_name} onChange={e => setNewMethod({ ...newMethod, account_name: e.target.value })}
-                                />
-                            </div>
-                            <button
-                                onClick={handleAddPaymentMethod}
-                                className="w-full py-4 bg-white text-gray-900 rounded-2xl font-black uppercase tracking-widest hover:scale-105 active:scale-95 transition-all shadow-xl"
-                            >
-                                Thêm phương thức
+            {showPasswordModal && <ChangePasswordModal onClose={() => setShowPasswordModal(false)} />}
+
+            {showAccountModal && (
+                <Modal title="Tài khoản nhận thanh toán" subtitle="Chuyển khoản ngân hàng" onClose={() => setShowAccountModal(false)} busy={accountSaving}
+                    footer={(
+                        <>
+                            <button type="button" onClick={() => setShowAccountModal(false)} disabled={accountSaving} className="rounded-lg border border-[#c3c6d7] px-5 py-2.5 text-sm font-semibold text-[#434655] hover:bg-white">Hủy</button>
+                            <button type="submit" form="account-form" disabled={accountSaving}
+                                className="flex items-center justify-center gap-2 rounded-lg bg-[#2563eb] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#004ac6] disabled:opacity-60">
+                                {accountSaving && <Loader className="animate-spin" size={16} />} Lưu tài khoản
                             </button>
+                        </>
+                    )}>
+                    <form id="account-form" onSubmit={handleSaveAccount} className="space-y-4">
+                        <div>
+                            <label htmlFor="acc-bank" className={LABEL}>Ngân hàng</label>
+                            <select id="acc-bank" required className={FIELD} value={accountForm.bank_name} onChange={e => setAccountForm({ ...accountForm, bank_name: e.target.value })}>
+                                <option value="" disabled>Chọn ngân hàng</option>
+                                {BANKS.map((bank) => <option key={bank} value={bank}>{bank}</option>)}
+                            </select>
                         </div>
-                    </div>
-                </div>
+                        <div>
+                            <label htmlFor="acc-number" className={LABEL}>Số tài khoản</label>
+                            <input id="acc-number" required inputMode="numeric" className={FIELD} value={accountForm.account_number} onChange={e => setAccountForm({ ...accountForm, account_number: e.target.value })} />
+                        </div>
+                        <div>
+                            <label htmlFor="acc-name" className={LABEL}>Tên chủ tài khoản</label>
+                            <input id="acc-name" required className={`${FIELD} uppercase`} placeholder="NGUYEN VAN A" value={accountForm.account_name} onChange={e => setAccountForm({ ...accountForm, account_name: e.target.value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toUpperCase() })} />
+                            <p className="mt-1 text-xs text-[#737686]">Viết hoa, không dấu, đúng như trên thẻ ngân hàng.</p>
+                        </div>
+                    </form>
+                </Modal>
             )}
 
-            {/* Email Change Modal (OTP-gated) */}
             {showEmailModal && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 overflow-y-auto">
-                    <div className="fixed inset-0 bg-black/20 backdrop-blur-md" onClick={resetEmailModal}></div>
-                    <div className="relative glass-dark rounded-[2.5rem] p-10 w-full max-w-md border border-white/20 shadow-2xl animate-in zoom-in duration-300">
-                        <h2 className="text-2xl font-black text-white mb-6">Đổi email</h2>
-                        {emailStep === 'input' ? (
-                            <div className="space-y-6">
-                                <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-white/40 uppercase tracking-widest ml-1">Email mới</label>
-                                    <input
-                                        type="email" value={newEmailInput} onChange={e => setNewEmailInput(e.target.value)}
-                                        placeholder="email-moi@vidu.com"
-                                        className="w-full bg-white/10 border border-white/10 rounded-2xl px-6 py-4 text-white font-bold outline-none"
-                                    />
-                                </div>
-                                <button
-                                    onClick={handleRequestEmailChange} disabled={emailChanging}
-                                    className="w-full py-4 bg-white text-gray-900 rounded-2xl font-black uppercase tracking-widest hover:scale-105 active:scale-95 transition-all shadow-xl disabled:opacity-60 flex items-center justify-center gap-2"
-                                >
-                                    {emailChanging ? <Loader className="animate-spin" size={18} /> : null} Gửi mã xác thực
-                                </button>
+                <Modal title="Đổi email" onClose={resetEmailModal} busy={emailChanging}
+                    footer={(
+                        <>
+                            <button type="button" onClick={resetEmailModal} disabled={emailChanging} className="rounded-lg border border-[#c3c6d7] px-5 py-2.5 text-sm font-semibold text-[#434655] hover:bg-white">Hủy</button>
+                            <button type="button" disabled={emailChanging} onClick={emailStep === 'input' ? handleRequestEmailChange : handleConfirmEmailChange}
+                                className="flex items-center justify-center gap-2 rounded-lg bg-[#2563eb] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#004ac6] disabled:opacity-60">
+                                {emailChanging && <Loader className="animate-spin" size={16} />} {emailStep === 'input' ? 'Gửi mã xác thực' : 'Xác nhận đổi email'}
+                            </button>
+                        </>
+                    )}>
+                    {emailStep === 'input' ? (
+                        <div>
+                            <label htmlFor="new-email" className={LABEL}>Email mới</label>
+                            <input id="new-email" type="email" value={newEmailInput} onChange={e => setNewEmailInput(e.target.value)} placeholder="email-moi@vidu.com" className={FIELD} />
+                        </div>
+                    ) : (
+                        <div className="space-y-4">
+                            <p className="text-sm text-[#434655]">Mã xác thực đã được gửi tới <span className="font-semibold text-[#191b23]">{newEmailInput}</span>. Nhập mã để xác nhận.</p>
+                            <div>
+                                <label htmlFor="email-otp" className={LABEL}>Mã xác thực</label>
+                                <input id="email-otp" value={emailOtpInput} onChange={e => setEmailOtpInput(e.target.value)} placeholder="123456" maxLength={6} inputMode="numeric"
+                                    className={`${FIELD} text-center text-lg tracking-[0.4em]`} />
                             </div>
-                        ) : (
-                            <div className="space-y-6">
-                                <p className="text-white/60 text-sm">Mã xác thực đã được gửi tới <span className="font-bold text-white">{newEmailInput}</span>. Nhập mã để xác nhận.</p>
-                                <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-white/40 uppercase tracking-widest ml-1">Mã OTP</label>
-                                    <input
-                                        value={emailOtpInput} onChange={e => setEmailOtpInput(e.target.value)}
-                                        placeholder="123456" maxLength={6}
-                                        className="w-full bg-white/10 border border-white/10 rounded-2xl px-6 py-4 text-white font-bold outline-none tracking-widest text-center text-xl"
-                                    />
-                                </div>
-                                <button
-                                    onClick={handleConfirmEmailChange} disabled={emailChanging}
-                                    className="w-full py-4 bg-white text-gray-900 rounded-2xl font-black uppercase tracking-widest hover:scale-105 active:scale-95 transition-all shadow-xl disabled:opacity-60 flex items-center justify-center gap-2"
-                                >
-                                    {emailChanging ? <Loader className="animate-spin" size={18} /> : null} Xác nhận đổi email
-                                </button>
-                            </div>
-                        )}
-                    </div>
-                </div>
+                        </div>
+                    )}
+                </Modal>
             )}
         </div>
     );

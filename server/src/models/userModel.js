@@ -57,6 +57,16 @@ class User {
         return result.affectedRows > 0;
     }
 
+    // Receiving bank account of a landlord. Kept out of updateProfile's whitelist so the
+    // generic profile endpoint can never redirect rent money; NULLs mean "use the system default".
+    static async setBankAccount(userId, bankName, accountNumber, accountName) {
+        const [result] = await db.execute(
+            'UPDATE users SET bank_name = ?, bank_account_number = ?, bank_account_name = ? WHERE user_id = ?',
+            [bankName, accountNumber, accountName, userId]
+        );
+        return result.affectedRows > 0;
+    }
+
     // User submits a CCCD photo for an admin to review; no automated check happens here.
     static async submitVerification(userId, cccdImageUrl) {
         const query = "UPDATE users SET cccd_image_url = ?, verification_status = 'pending' WHERE user_id = ? AND is_verified = 0";
@@ -75,39 +85,6 @@ class User {
     static async rejectVerification(userId) {
         const query = "UPDATE users SET verification_status = 'rejected' WHERE user_id = ? AND is_verified = 0";
         const [result] = await db.execute(query, [userId]);
-        return result.affectedRows > 0;
-    }
-
-    static async getPaymentMethods(userId) {
-        const query = 'SELECT * FROM payment_methods WHERE user_id = ? ORDER BY is_default DESC';
-        const [rows] = await db.execute(query, [userId]);
-        return rows;
-    }
-
-    static async addPaymentMethod(userId, data) {
-        const { type, provider, account_number, account_name, is_default } = data;
-        const query = `
-            INSERT INTO payment_methods (user_id, type, provider, account_number, account_name, is_default)
-            VALUES (?, ?, ?, ?, ?, ?)
-        `;
-        const [result] = await db.execute(query, [userId, type, provider, account_number, account_name, is_default ? 1 : 0]);
-
-        // users.bank_name/bank_account_number/bank_account_name is the account billing
-        // (VietQR on bills, wallet payout) actually reads — keep it in sync so a bank
-        // method added here takes effect instead of silently sitting unused.
-        if (type === 'bank') {
-            await db.execute(
-                'UPDATE users SET bank_name = ?, bank_account_number = ?, bank_account_name = ? WHERE user_id = ?',
-                [provider, account_number, account_name, userId]
-            );
-        }
-
-        return result.insertId;
-    }
-
-    static async deletePaymentMethod(userId, methodId) {
-        const query = 'DELETE FROM payment_methods WHERE method_id = ? AND user_id = ?';
-        const [result] = await db.execute(query, [methodId, userId]);
         return result.affectedRows > 0;
     }
 
