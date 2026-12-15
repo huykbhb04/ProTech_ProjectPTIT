@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { getAllUsers, createUser, updateUser, updateUserStatus, deleteUser, reviewVerification, reset } from '../../features/admin/adminUserSlice';
 import { Search, UserPlus, Pencil, Trash2, UserX, UserCheck, CircleCheck, CircleX, Clock, X, Loader } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import AdminPageHeader from '../../components/admin/AdminPageHeader';
 
 /* ── Role Badge ── */
 const RoleBadge = ({ role }) => {
@@ -111,16 +112,11 @@ const UserManagement = () => {
     return (
         <div className="max-w-7xl mx-auto space-y-6 animate-fade-in-up">
 
-            {/* ── Header ── */}
-            <div className="section-divider flex items-end justify-between">
-                <div>
-                    <p className="section-label mb-2">Quản trị</p>
-                    <h1 className="page-title">Quản lý Users</h1>
-                </div>
-                <button onClick={() => setShowCreate(true)} className="btn-danger">
-                    <UserPlus size={15} /> Thêm người dùng
-                </button>
-            </div>
+            <AdminPageHeader eyebrow="Người dùng" title="Quản lý người dùng" action={
+                <button onClick={() => setShowCreate(true)} className="btn-primary">
+                  <UserPlus size={15} /> Thêm người dùng
+              </button>
+            } />
 
             {/* ── Filters ── */}
             <div className="card-base p-4 flex flex-wrap items-center gap-3">
@@ -154,7 +150,7 @@ const UserManagement = () => {
                 <div className="overflow-x-auto">
                     <table className="w-full">
                         <thead>
-                            <tr className="border-b border-gray-100">
+                            <tr className="border-b border-[#c3c6d7]">
                                 <th className="table-header">Người dùng</th>
                                 <th className="table-header">Liên lạc</th>
                                 <th className="table-header">Vai trò</th>
@@ -225,7 +221,7 @@ const UserManagement = () => {
             {reviewUser && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
                     <div className="bg-white w-full max-w-md shadow-2xl animate-fade-in-up">
-                        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+                        <div className="flex items-center justify-between px-6 py-4 border-b border-[#c3c6d7]">
                             <div>
                                 <p className="section-label mb-1">Xác thực danh tính</p>
                                 <h2 className="text-lg font-bold text-black tracking-tight">{reviewUser.full_name}</h2>
@@ -255,7 +251,7 @@ const UserManagement = () => {
             {(showCreate || showEdit) && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
                     <div className="bg-white w-full max-w-lg shadow-2xl animate-fade-in-up max-h-[90vh] overflow-y-auto">
-                        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+                        <div className="flex items-center justify-between px-6 py-4 border-b border-[#c3c6d7]">
                             <div>
                                 <p className="section-label mb-1">{showCreate ? 'Mới' : 'Chỉnh sửa'}</p>
                                 <h2 className="text-lg font-bold text-black tracking-tight">
@@ -302,7 +298,7 @@ const UserManagement = () => {
                                 </Field>
                             )}
 
-                            <div className="flex gap-3 pt-2 border-t border-gray-100">
+                            <div className="flex gap-3 pt-2 border-t border-[#c3c6d7]">
                                 <button type="button" onClick={closeModal} className="btn-ghost flex-1 justify-center">Hủy</button>
                                 <button type="submit" className="btn-primary flex-1 justify-center">
                                     {showCreate ? 'Tạo tài khoản' : 'Lưu thay đổi'}

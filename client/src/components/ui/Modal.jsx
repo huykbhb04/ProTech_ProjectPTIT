@@ -5,13 +5,18 @@ import { X } from 'lucide-react';
 const Modal = ({ title, subtitle, onClose, busy = false, footer, children, size = 'md' }) => {
     const ref = useRef(null);
 
+    // Giữ onClose/busy trong ref để hiệu ứng chỉ chạy một lần khi mở: nếu phụ thuộc vào chúng,
+    // mỗi lần component cha render lại (mỗi phím gõ) focus sẽ bị kéo về hộp thoại.
+    const latest = useRef({ onClose, busy });
+    useEffect(() => { latest.current = { onClose, busy }; });
+
     useEffect(() => {
         const previous = document.activeElement;
-        ref.current?.focus();
-        const onKey = (e) => { if (e.key === 'Escape' && !busy) onClose(); };
+        if (!ref.current?.contains(document.activeElement)) ref.current?.focus();
+        const onKey = (e) => { if (e.key === 'Escape' && !latest.current.busy) latest.current.onClose(); };
         document.addEventListener('keydown', onKey);
         return () => { document.removeEventListener('keydown', onKey); previous?.focus?.(); };
-    }, [onClose, busy]);
+    }, []);
 
     const width = size === 'sm' ? 'max-w-sm' : size === 'lg' ? 'max-w-2xl' : 'max-w-md';
 

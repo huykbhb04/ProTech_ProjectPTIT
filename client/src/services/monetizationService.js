@@ -34,6 +34,12 @@ const monetizationService = {
         return response.data;
     },
 
+    getTopUpMethods: async (token) => {
+        const response = await api.get(`/wallet-topups/payment-methods`, {
+            headers: { Authorization: `Bearer ${token}` }
+        });
+        return response.data;
+    },
     topUpWallet: async (token, payload) => {
         const response = await api.post(`/wallet-topups/topup`, payload, {
             headers: { Authorization: `Bearer ${token}` }
