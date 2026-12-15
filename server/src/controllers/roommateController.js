@@ -1,6 +1,13 @@
 const db = require('../config/database');
 const { validateProfile, scoreProfiles } = require('../utils/roommateMatching');
 const SavedRoommate = require('../models/savedRoommateModel');
+const RoommateVacancy = require('../models/roommateVacancyModel');
+
+// What a roommate search shows about the room: the building and how many places are free.
+const publicRoom = room => room && {
+    building_name: room.building_name, room_number: room.room_number,
+    open_slots: room.open_slots, max_occupants: room.max_occupants, occupants: room.occupants,
+};
 
 function decodeProfile(row) {
     const lifestyle = typeof row.lifestyle_vector === 'string' ? JSON.parse(row.lifestyle_vector) : row.lifestyle_vector;
@@ -29,7 +36,18 @@ module.exports = {
     getMyProfile: async (req, res) => {
         try {
             const [rows] = await db.execute('SELECT * FROM roommate_profiles WHERE user_id = ?', [req.user.user_id]);
-            res.json({ profile: rows[0] || null });
+            const vacancy = req.roommateVacancy;
+            res.json({
+                profile: rows[0] || null,
+                role: req.roommateRole,
+                // A tenant searches on behalf of a room with a free place; a guest has no room yet.
+                vacancy: vacancy ? {
+                    ...publicRoom(vacancy), address_full: vacancy.address_full, coordinates: vacancy.coordinates,
+                    end_date: vacancy.end_date, rent_price: vacancy.base_price,
+                } : null,
+                eligible: req.roommateRole === 'guest' || Boolean(vacancy),
+                reason: vacancy || req.roommateRole === 'guest' ? null : req.roommateVacancyReason,
+            });
         } catch (error) {
             console.error('Roommate profile load failed:', error.message);
             res.status(500).json({ message: 'Không tải được hồ sơ tìm bạn.' });
@@ -80,15 +98,20 @@ module.exports = {
             const mine = decodeProfile(own[0]);
             const validation = validateProfile(mine);
             if (validation) return res.status(400).json({ message: validation });
-            const [others] = await db.execute(
-                `SELECT p.user_id, p.budget_min, p.budget_max, p.lifestyle_vector, p.updated_at, u.full_name, u.avatar_url, u.date_of_birth, u.is_verified
+            // A guest can match other guests, or a tenant who has a free place to offer.
+            // A tenant already has a room, so only guests are worth showing.
+            const roles = req.roommateRole === 'tenant' ? ['guest'] : ['guest', 'tenant'];
+            const [others] = await db.query(
+                `SELECT p.user_id, p.budget_min, p.budget_max, p.lifestyle_vector, p.updated_at, u.full_name, u.avatar_url, u.date_of_birth, u.is_verified, u.role
                  FROM roommate_profiles p JOIN users u ON p.user_id = u.user_id
-                 WHERE p.user_id != ? AND p.status = 'active' AND u.role = 'guest'`,
-                [req.user.user_id]
+                 WHERE p.user_id != ? AND p.status = 'active' AND u.role IN (?)`,
+                [req.user.user_id, roles]
             );
+            const offered = await RoommateVacancy.getVacancies(others.filter(row => row.role === 'tenant').map(row => row.user_id));
             const savedIds = new Set(await SavedRoommate.getSavedIds(req.user.user_id));
             const matches = [];
             for (const row of others) {
+                if (row.role === 'tenant' && !offered.has(Number(row.user_id))) continue;
                 let candidate;
                 try { candidate = decodeProfile(row); } catch { continue; }
                 const result = scoreProfiles(mine, candidate);
@@ -98,6 +121,7 @@ module.exports = {
                     avatar_url: candidate.avatar_url, age: computeAge(row.date_of_birth),
                     is_verified: !!row.is_verified,
                     is_saved: savedIds.has(candidate.user_id),
+                    room: row.role === 'tenant' ? publicRoom(offered.get(Number(row.user_id))) : null,
                     gender: candidate.lifestyle_vector?.gender || null,
                     location_label: candidate.lifestyle_vector?.area?.label || null,
                     habit_tags: buildHabitTags(candidate.lifestyle_vector),

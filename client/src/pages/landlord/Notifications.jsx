@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Bell, Check, Loader, ReceiptText, CalendarClock, AlertTriangle, Search } from 'lucide-react';
+import { Bell, Check, Loader, ReceiptText, CalendarClock, AlertTriangle, Search, Users } from 'lucide-react';
 import notificationService from '../../services/notificationService';
+import ResidentUpdateModal from '../../components/landlord/ResidentUpdateModal';
 
 const TopAppBar = ({ search, onSearch }) => (
     <header
@@ -28,6 +29,7 @@ const NotiIcon = ({ type }) => {
         booking: { icon: CalendarClock, bg: '#eff4ff', color: '#2563eb' },
         bill: { icon: ReceiptText, bg: 'rgba(160, 243, 212, 0.3)', color: '#003b9e' },
         alert: { icon: AlertTriangle, bg: '#fee2e2', color: '#ba1a1a' },
+        resident: { icon: Users, bg: '#eff4ff', color: '#2563eb' },
     };
     const { icon: Icon, bg, color } = map[type] || { icon: Bell, bg: '#f1f4fb', color: '#737686' };
     return (
@@ -58,6 +60,7 @@ const Notifications = () => {
     const [filter, setFilter] = useState('all');
     const [search, setSearch] = useState('');
     const [page, setPage] = useState(1);
+    const [residentNotiId, setResidentNotiId] = useState(null);
     const LIMIT = 10;
 
     useEffect(() => { fetchNotifications(); }, []);
@@ -110,6 +113,7 @@ const Notifications = () => {
         { id: 'unread', label: 'Chưa đọc' },
         { id: 'booking', label: 'Lịch hẹn' },
         { id: 'bill', label: 'Hóa đơn' },
+        { id: 'resident', label: 'Khách thuê' },
         { id: 'alert', label: 'Cảnh báo' },
     ];
 
@@ -189,7 +193,10 @@ const Notifications = () => {
                     paginated.map(noti => (
                         <div
                             key={noti.noti_id}
-                            onClick={() => !noti.is_read && markAsRead(noti.noti_id)}
+                            onClick={() => {
+                                if (!noti.is_read) markAsRead(noti.noti_id);
+                                if (noti.type === 'resident') setResidentNotiId(noti.noti_id);
+                            }}
                             className="group flex items-start gap-4 p-4 hover:bg-[#faf8ff] transition-colors border-b cursor-pointer relative"
                             style={{
                                 backgroundColor: !noti.is_read ? '#f8fafc' : 'white',
@@ -265,6 +272,7 @@ const Notifications = () => {
                     </div>
                 </div>
             </div>
+            {residentNotiId && <ResidentUpdateModal notiId={residentNotiId} onClose={() => setResidentNotiId(null)} />}
         </div>
     );
 };

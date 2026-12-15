@@ -5,6 +5,10 @@ const notificationService = {
         const response = await api.get('/notifications');
         return response.data;
     },
+    getOne: async (id) => {
+        const response = await api.get(`/notifications/${id}`);
+        return response.data;
+    },
     markAsRead: async (id) => {
         const response = await api.put(`/notifications/${id}/read`);
         return response.data;

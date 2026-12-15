@@ -188,7 +188,7 @@ const MyBookings = () => {
 
   return (
     <main className="min-h-screen bg-[#faf8ff] text-[#191b23] font-['Be_Vietnam_Pro',sans-serif]">
-      <div className="mx-auto max-w-[1280px] px-margin-desktop py-8 md:py-10">
+      <div className="mx-auto max-w-[1280px] px-4 md:px-8 py-8 md:py-10">
         <div className="mb-8 flex flex-col items-start justify-between gap-4 border-b border-[#c3c6d7] pb-6 md:flex-row md:items-end">
           <div>
             <div className="mb-2 flex items-center gap-3">

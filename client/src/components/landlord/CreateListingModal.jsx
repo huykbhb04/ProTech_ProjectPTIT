@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import VehicleRuleFields from './VehicleRuleFields';
+import propertyService from '../../services/propertyService';
 import { useSelector } from 'react-redux';
 import { X, Sparkles, Eye, Send, Loader, Globe, MapPin } from 'lucide-react';
 import listingService from '../../services/listingService';
@@ -34,6 +36,7 @@ const getRoomAmenityNames = (room) => {
  */
 const CreateListingModal = ({ room, building, onClose, onCreated }) => {
     const { token } = useSelector((state) => state.auth);
+    const [vehicleRules, setVehicleRules] = useState({ max_vehicles: room.max_vehicles ?? '', allow_electric_vehicle: room.allow_electric_vehicle ?? '' });
     const [step, setStep] = useState('form'); // 'form' | 'preview'
     const [title, setTitle] = useState(`Phòng ${room.room_number} tại ${building?.name || room.building_name || ''}`);
     const [description, setDescription] = useState(room.description || '');
@@ -110,6 +113,10 @@ const CreateListingModal = ({ room, building, onClose, onCreated }) => {
 
         setSubmitting(true);
         try {
+            // Quy định để xe nằm ở phòng; lưu vào phòng để tin đăng và hợp đồng cùng đọc một nguồn.
+            if (String(vehicleRules.max_vehicles ?? '') !== String(room.max_vehicles ?? '') || String(vehicleRules.allow_electric_vehicle ?? '') !== String(room.allow_electric_vehicle ?? '')) {
+                await propertyService.updateRoom(room.room_id, vehicleRules);
+            }
             const payload = {
                 room_id: room.room_id,
                 title: title.trim(),
@@ -228,6 +235,8 @@ const CreateListingModal = ({ room, building, onClose, onCreated }) => {
                                     />
                                 </div>
                             </div>
+
+                            <VehicleRuleFields value={vehicleRules} onChange={setVehicleRules} />
 
                             <div className="space-y-2">
                                 <div className="flex items-center justify-between gap-2">

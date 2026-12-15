@@ -193,16 +193,16 @@ class Property {
     static async createRoom(data) {
         const {
             buildingId, roomNumber, floor, area, basePrice, electricityPrice, waterPrice, servicePrice, description, amenities, images, status,
-            bedrooms, bathrooms, max_occupants, has_ac, has_wifi, has_balcony, has_elevator, has_parking, has_private_bathroom, has_water_heater, has_window
+            bedrooms, bathrooms, max_occupants, max_vehicles, allow_electric_vehicle, has_ac, has_wifi, has_balcony, has_elevator, has_parking, has_private_bathroom, has_water_heater, has_window
         } = data;
         const toBool = v => (v === undefined || v === null || v === '' ? null : (v ? 1 : 0));
         const toInt = v => (v === undefined || v === null || v === '' ? null : parseInt(v, 10));
         const query = `
       INSERT INTO rooms (
         building_id, room_number, floor, area, base_price, electricity_price, water_price, service_price, description, amenities, images, status,
-        bedrooms, bathrooms, max_occupants, has_ac, has_wifi, has_balcony, has_elevator, has_parking, has_private_bathroom, has_water_heater, has_window
+        bedrooms, bathrooms, max_occupants, max_vehicles, allow_electric_vehicle, has_ac, has_wifi, has_balcony, has_elevator, has_parking, has_private_bathroom, has_water_heater, has_window
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `;
         const [result] = await db.execute(query, [
             buildingId,
@@ -217,7 +217,7 @@ class Property {
             JSON.stringify(amenities || {}),
             JSON.stringify(images || []),
             status || 'available',
-            toInt(bedrooms), toInt(bathrooms), toInt(max_occupants),
+            toInt(bedrooms), toInt(bathrooms), toInt(max_occupants), toInt(max_vehicles), toBool(allow_electric_vehicle),
             toBool(has_ac), toBool(has_wifi), toBool(has_balcony), toBool(has_elevator),
             toBool(has_parking), toBool(has_private_bathroom), toBool(has_water_heater), toBool(has_window)
         ]);
@@ -260,7 +260,7 @@ class Property {
     static async updateRoom(roomId, data) {
         const {
             roomNumber, floor, area, basePrice, electricityPrice, waterPrice, servicePrice, description, amenities, images, status,
-            bedrooms, bathrooms, max_occupants, has_ac, has_wifi, has_balcony, has_elevator, has_parking, has_private_bathroom, has_water_heater, has_window
+            bedrooms, bathrooms, max_occupants, max_vehicles, allow_electric_vehicle, has_ac, has_wifi, has_balcony, has_elevator, has_parking, has_private_bathroom, has_water_heater, has_window
         } = data;
         const toBool = v => (v === '' ? null : (v ? 1 : 0));
         const toInt = v => (v === '' ? null : parseInt(v, 10));
@@ -283,6 +283,8 @@ class Property {
         if (bedrooms !== undefined) { fields.push('bedrooms = ?'); values.push(toInt(bedrooms)); }
         if (bathrooms !== undefined) { fields.push('bathrooms = ?'); values.push(toInt(bathrooms)); }
         if (max_occupants !== undefined) { fields.push('max_occupants = ?'); values.push(toInt(max_occupants)); }
+        if (max_vehicles !== undefined) { fields.push('max_vehicles = ?'); values.push(toInt(max_vehicles)); }
+        if (allow_electric_vehicle !== undefined) { fields.push('allow_electric_vehicle = ?'); values.push(toBool(allow_electric_vehicle)); }
         if (has_ac !== undefined) { fields.push('has_ac = ?'); values.push(toBool(has_ac)); }
         if (has_wifi !== undefined) { fields.push('has_wifi = ?'); values.push(toBool(has_wifi)); }
         if (has_balcony !== undefined) { fields.push('has_balcony = ?'); values.push(toBool(has_balcony)); }

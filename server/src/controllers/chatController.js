@@ -54,11 +54,11 @@ function isChatRequest(req) {
 
 exports.createDirect = async (req, res) => {
     try {
-        if (!isGuestRequest(req)) return res.status(403).json({ message: 'Chỉ khách đang tìm phòng mới có thể nhắn tin tìm bạn cùng phòng.' });
+        if (!isGuestRequest(req) && !isTenantRequest(req)) return res.status(403).json({ message: 'Chỉ khách đang tìm phòng hoặc người thuê còn chỗ trống mới có thể nhắn tin tìm bạn cùng phòng.' });
         const me = getActorId(req);
         const target = parsePositiveInteger(req.params.userId);
         if (!target || me === target) return res.status(400).json({ message: 'Người dùng không hợp lệ.' });
-        if (!(await Chat.areGuests([me, target]))) return res.status(403).json({ message: 'Chỉ khách đang tìm phòng mới có thể nhắn tin tìm bạn cùng phòng.' });
+        if (!(await Chat.areRoommateCandidates([me, target]))) return res.status(403).json({ message: 'Chỉ có thể nhắn tin tìm bạn giữa khách đang tìm phòng và người thuê còn chỗ trống.' });
         if (!(await Chat.areVisibleMatches(me, target))) {
             return res.status(403).json({ message: 'Chỉ có thể nhắn tin với người phù hợp trong kết quả tìm bạn.' });
         }

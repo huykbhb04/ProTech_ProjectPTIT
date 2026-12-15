@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const controller = require('../controllers/chatController');
 const { protect, landlordOnly } = require('../middleware/authMiddleware');
-const tenantOnly = require('../middleware/roommateTenantOnly');
+const roommateAccess = require('../middleware/roommateAccess');
 const renterOnly = require('../middleware/renterOnly');
 const { chatUpload } = require('../middleware/chatUploadMiddleware');
 
@@ -21,8 +21,8 @@ router.use(protect);
 router.get('/conversations/ai', renterOnly, controller.getAiConversation);
 router.post('/conversations/ai/messages', renterOnly, controller.chatWithAi);
 
-// Roommate direct messaging is guest-only (still searching, not yet a tenant)
-router.post('/conversations/direct/:userId', tenantOnly, controller.createDirect);
+// Roommate direct messaging: a searching guest, or a tenant whose room has a free place
+router.post('/conversations/direct/:userId', roommateAccess(), controller.createDirect);
 
 // Renter -> landlord direct contact, scoped to a room the landlord owns
 router.post('/conversations/direct/landlord/:landlordId', renterOnly, controller.createDirectWithLandlord);

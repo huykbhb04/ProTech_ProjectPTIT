@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
+import VehicleRuleFields from '../../components/landlord/VehicleRuleFields';
 import { getBuilding, getRooms, createRoom, updateRoom, deleteRoom, getRoomDetails, updateBuilding, reset } from '../../features/properties/propertySlice';
 import propertyService from '../../services/propertyService';
 import listingService from '../../services/listingService';
@@ -443,6 +444,8 @@ const RoomDetailModal = ({ room, onClose, onUpdate, initialEdit = false, onPostL
         bedrooms: room.bedrooms ?? '',
         bathrooms: room.bathrooms ?? '',
         max_occupants: room.max_occupants ?? '',
+        max_vehicles: room.max_vehicles ?? '',
+        allow_electric_vehicle: room.allow_electric_vehicle ?? '',
         furniture_level: room.furniture_level || 'Nội thất cơ bản'
     });
 
@@ -486,6 +489,8 @@ const RoomDetailModal = ({ room, onClose, onUpdate, initialEdit = false, onPostL
                 bedrooms: currentRoomDetails.bedrooms ?? prev.bedrooms,
                 bathrooms: currentRoomDetails.bathrooms ?? prev.bathrooms,
                 max_occupants: currentRoomDetails.max_occupants ?? prev.max_occupants,
+                max_vehicles: currentRoomDetails.max_vehicles ?? prev.max_vehicles,
+                allow_electric_vehicle: currentRoomDetails.allow_electric_vehicle ?? prev.allow_electric_vehicle,
                 furniture_level: currentRoomDetails.furniture_level || prev.furniture_level
             }));
             if (curImages.length) {
@@ -509,7 +514,7 @@ const RoomDetailModal = ({ room, onClose, onUpdate, initialEdit = false, onPostL
         try {
             // Phòng đang có người thuê: server chỉ cho sửa mô tả, tiện nghi và hình ảnh.
             const payload = room.status === 'occupied'
-                ? { description: editForm.description, amenities: editForm.amenities, images: editForm.images }
+                ? { description: editForm.description, amenities: editForm.amenities, images: editForm.images, max_occupants: editForm.max_occupants, max_vehicles: editForm.max_vehicles, allow_electric_vehicle: editForm.allow_electric_vehicle }
                 : { ...editForm, ...(room.status === 'available' || room.status === 'maintenance' ? {} : { status: undefined }) };
             await onUpdate(room.room_id, payload);
             await dispatch(getRoomDetails(room.room_id));
@@ -742,6 +747,11 @@ const RoomDetailModal = ({ room, onClose, onUpdate, initialEdit = false, onPostL
                                                 </div>
                                             )}
                                         </div>
+
+                                        <VehicleRuleFields
+                                            value={{ max_vehicles: editForm.max_vehicles, allow_electric_vehicle: editForm.allow_electric_vehicle }}
+                                            onChange={(v) => setEditForm({ ...editForm, ...v })}
+                                        />
 
                                         {/* Tiện nghi cấu trúc nhanh (Toggle Badges) */}
                                         <div className="pt-2 border-t" style={{ borderColor: '#c3c6d7' }}>
@@ -2144,6 +2154,8 @@ const BuildingDetail = () => {
         bedrooms: '',
         bathrooms: '',
         max_occupants: '',
+        max_vehicles: '',
+        allow_electric_vehicle: 1,
         furniture_level: 'Nội thất cơ bản',
         status: 'available',
         has_ac: 0,
@@ -2214,7 +2226,7 @@ const BuildingDetail = () => {
             setNewRoom({
                 roomNumber: '', floor: 1, area: 20, basePrice: 3000000,
                 electricityPrice: 3500, waterPrice: 15000, servicePrice: 100000,
-                description: '', bedrooms: '', bathrooms: '', max_occupants: '',
+                description: '', bedrooms: '', bathrooms: '', max_occupants: '', max_vehicles: '', allow_electric_vehicle: 1,
                 furniture_level: 'Nội thất cơ bản', status: 'available', has_ac: 0, has_water_heater: 0,
                 has_parking: 0, has_wifi: 0, has_balcony: 0, has_private_bathroom: 0, has_window: 0,
                 selectedAmenities: [], amenities: {}, images: []
@@ -2781,6 +2793,11 @@ const BuildingDetail = () => {
                                                     </div>
                                                 )}
                                             </div>
+
+                                            <VehicleRuleFields
+                                                value={{ max_vehicles: newRoom.max_vehicles, allow_electric_vehicle: newRoom.allow_electric_vehicle }}
+                                                onChange={(v) => setNewRoom({ ...newRoom, ...v })}
+                                            />
 
                                             {/* Tiện nghi cấu trúc nhanh (Toggle Badges) */}
                                             <div className="pt-2 border-t" style={{ borderColor: '#c3c6d7' }}>

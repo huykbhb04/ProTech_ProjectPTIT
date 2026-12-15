@@ -4,7 +4,7 @@ import { useSelector } from 'react-redux';
 import {
   Users, MapPin, Clock3, Info, Search, LoaderCircle, CalendarDays,
   MessageCircle, ChevronLeft, ChevronRight, BadgeCheck, Cigarette, PawPrint,
-  Sparkles, RotateCcw, X, Banknote, SlidersHorizontal, CheckCircle2, Bookmark, ArrowDownUp,
+  Sparkles, RotateCcw, X, Banknote, SlidersHorizontal, CheckCircle2, Bookmark, ArrowDownUp, Home, FileText,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import RoommateAreaPicker from '../../components/RoommateAreaPicker';
@@ -52,6 +52,17 @@ function HabitTag({ icon, children }) {
   </span>;
 }
 
+// A tenant who offers a free place: the guest sees where it is and how many places are left.
+function RoomOffer({ room }) {
+  if (!room) return null;
+  return (
+    <p className="mb-3 flex items-start gap-2 rounded-lg bg-[#eff4ff] px-3 py-2 text-[12.5px] font-medium text-[#1d4ed8]">
+      <Home size={15} className="mt-0.5 shrink-0" />
+      <span>Đang ở {room.building_name} - Phòng {room.room_number} · còn {room.open_slots} chỗ</span>
+    </p>
+  );
+}
+
 function MatchDetailModal({ match, onClose, onMessage, sending }) {
   if (!match) return null;
   const subParts = [match.age ? `${match.age} tuổi` : null, GENDER_LABELS[match.gender] || null].filter(Boolean).join(' • ');
@@ -75,6 +86,8 @@ function MatchDetailModal({ match, onClose, onMessage, sending }) {
               {subParts && <p className="text-[13px] text-[#737686]">{subParts}</p>}
             </div>
           </div>
+
+          <RoomOffer room={match.room} />
 
           <div className="rounded-xl bg-indigo-50 px-4 py-3 flex items-center justify-between">
             <span className="text-[13px] font-semibold text-[#434655]">Độ phù hợp tổng thể</span>
@@ -140,6 +153,7 @@ function MatchCard({ match, onMessage, onViewProfile, onToggleSave, savingToggle
           </span>
         </div>
 
+        <RoomOffer room={match.room} />
         <div className="mb-4 space-y-2 border-b border-[#e2e8f0] pb-4 text-[13px] text-[#191b23]">
           <p className="flex items-center gap-2"><Banknote size={15} className="text-[#2563eb]" /> <span>{formatVnd(match.budget_min)} - {formatVnd(match.budget_max)} đ/tháng</span></p>
           {match.location_label && <p className="flex items-center gap-2"><MapPin size={15} className="shrink-0 text-[#2563eb]" /> <span className="line-clamp-1">{match.location_label}</span></p>}
@@ -219,6 +233,9 @@ export default function RoommateMatching() {
   const [profileStatus, setProfileStatus] = useState(null);
   const [statusUpdating, setStatusUpdating] = useState(false);
   const [profileLoadFailed, setProfileLoadFailed] = useState(false);
+  // For a tenant: the room with a free place this search is for (or why there is none).
+  const [viewer, setViewer] = useState({ vacancy: null, eligible: true, reason: '' });
+  const isTenant = user?.role === 'tenant';
   const [statusNotice, setStatusNotice] = useState('');
   const [toast, setToast] = useState('');
   const showToast = message => setToast(message);
@@ -244,16 +261,24 @@ export default function RoommateMatching() {
 
   useEffect(() => {
     let active = true;
-    if (user?.role !== 'guest') {
+    if (user?.role !== 'guest' && user?.role !== 'tenant') {
       setProfileLoadFailed(true);
-      setError('Chức năng tìm bạn cùng phòng chỉ dành cho khách đang tìm phòng (chưa ký hợp đồng).');
+      setError('Chức năng tìm bạn cùng phòng chỉ dành cho khách đang tìm phòng hoặc người thuê còn chỗ trống trong phòng.');
       setLoadingProfile(false);
       return () => { active = false; };
     }
     (async () => {
       try {
         const { data } = await api.get('/roommates/profile');
-        if (!active || !data.profile) return;
+        if (!active) return;
+        setViewer({ vacancy: data.vacancy || null, eligible: data.eligible !== false, reason: data.reason || '' });
+        if (data.eligible === false) return;
+        if (!data.profile) {
+          // A new tenant search is for their own room: start the map at the building.
+          const place = data.vacancy?.coordinates;
+          if (place?.lat && place?.lng) setValues(previous => ({ ...previous, area: { lat: Number(place.lat), lng: Number(place.lng), label: data.vacancy.address_full || data.vacancy.building_name } }));
+          return;
+        }
         const p = data.profile;
         setProfileStatus(p.status);
         const vector = typeof p.lifestyle_vector === 'string' ? JSON.parse(p.lifestyle_vector) : p.lifestyle_vector;
@@ -371,7 +396,7 @@ export default function RoommateMatching() {
 
   return (
     <div className="min-h-screen bg-[#faf8ff] text-[#191b23]">
-      <div className="border-b border-[#c3c6d7]/60 bg-white">
+      {!isTenant && <div className="border-b border-[#c3c6d7]/60 bg-white">
         <div className="mx-auto max-w-[1280px] px-4 md:px-8 h-12 flex items-center gap-6 overflow-x-auto no-scrollbar">
           {quickCategoryTabs.map(cat => (
             <Link key={cat.id} to={`/guest/discover?category=${cat.id}`} className="shrink-0 whitespace-nowrap py-3 text-[14px] font-medium text-[#515d81] transition-colors hover:text-[#2563eb]">
@@ -382,14 +407,35 @@ export default function RoommateMatching() {
             Tìm bạn cùng phòng
           </Link>
         </div>
-      </div>
+      </div>}
 
       <main className="mx-auto max-w-[1280px] px-4 md:px-8 py-8">
-        {matches === null && (
+        {isTenant && !loadingProfile && !viewer.eligible && (
+          <section className="mx-auto max-w-xl rounded-2xl border border-dashed border-[#c3c6d7] bg-white p-10 text-center">
+            <Users size={36} className="mx-auto mb-5 text-[#2563eb]" />
+            <h1 className="text-[20px] font-bold text-[#191b23]">Chưa thể tìm thêm bạn cùng phòng</h1>
+            <p className="mt-2 text-[14px] leading-relaxed text-[#515d81]">{viewer.reason}</p>
+            <Link to="/tenant/contract" className="mt-6 inline-flex items-center gap-2 rounded-lg bg-[#2563eb] px-5 py-2.5 text-[14px] font-semibold text-white transition-colors hover:bg-[#1d4ed8]">
+              <FileText size={16} /> Xem hợp đồng của tôi
+            </Link>
+          </section>
+        )}
+
+        {isTenant && viewer.vacancy && (
+          <section className="mb-6 flex items-start gap-3 rounded-xl border border-[#bfdbfe] bg-[#eff4ff] p-4 text-[14px] text-[#1d4ed8]">
+            <Home size={20} className="mt-0.5 shrink-0" />
+            <p>
+              Phòng <strong>{viewer.vacancy.room_number}</strong> tại <strong>{viewer.vacancy.building_name}</strong> còn <strong>{viewer.vacancy.open_slots} chỗ</strong> ({viewer.vacancy.occupants}/{viewer.vacancy.max_occupants} người đang ở).
+              Khi bật tìm bạn, khách đang tìm phòng sẽ thấy tên tòa nhà, số phòng và số chỗ còn trống của bạn.
+            </p>
+          </section>
+        )}
+
+        {(!isTenant || viewer.eligible) && matches === null && (
           <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div>
-              <h1 className="text-[26px] md:text-[30px] font-bold text-[#0c1a3a] tracking-tight">Thiết lập hồ sơ &amp; Tiêu chí tìm bạn ở ghép</h1>
-              <p className="mt-1.5 max-w-2xl text-[15px] text-[#515d81]">Tùy chỉnh thói quen sinh hoạt, ngân sách và khu vực mong muốn để hệ thống gợi ý bạn cùng phòng phù hợp nhất.</p>
+              <h1 className="text-[26px] md:text-[30px] font-bold text-[#0c1a3a] tracking-tight">{isTenant ? 'Tìm thêm bạn cùng phòng' : 'Thiết lập hồ sơ & Tiêu chí tìm bạn ở ghép'}</h1>
+              <p className="mt-1.5 max-w-2xl text-[15px] text-[#515d81]">{isTenant ? 'Cho biết thói quen sinh hoạt và mức tiền phòng mỗi người, hệ thống gợi ý khách đang tìm phòng phù hợp để ở cùng bạn.' : 'Tùy chỉnh thói quen sinh hoạt, ngân sách và khu vực mong muốn để hệ thống gợi ý bạn cùng phòng phù hợp nhất.'}</p>
             </div>
             <button type="submit" form="rm-criteria-form" disabled={submitting || statusUpdating || profileLoadFailed} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-[#2563eb] px-5 py-2.5 text-[14px] font-semibold text-white transition-colors hover:bg-[#1d4ed8] disabled:opacity-60">
               {submitting ? <LoaderCircle size={17} className="animate-spin" /> : <CheckCircle2 size={17} />}
@@ -398,7 +444,7 @@ export default function RoommateMatching() {
           </div>
         )}
 
-        {!loadingProfile && !profileLoadFailed && (
+        {!loadingProfile && !profileLoadFailed && viewer.eligible && (
           <section className="mb-6 rounded-xl border border-[#e2e8f0] bg-white p-5 shadow-sm">
             <div className="flex items-start justify-between gap-4">
               <div>
@@ -432,7 +478,7 @@ export default function RoommateMatching() {
 
         {loadingProfile ? (
           <div role="status" className="flex items-center justify-center gap-2.5 py-24 text-[#737686]"><LoaderCircle className="animate-spin" /> Đang tải hồ sơ…</div>
-        ) : matches !== null ? (
+        ) : !viewer.eligible ? null : matches !== null ? (
           <section aria-live="polite">
             <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
               <div>
@@ -534,7 +580,7 @@ export default function RoommateMatching() {
                   </div>
 
                   <fieldset>
-                    <legend className="mb-2 text-[14px] font-medium text-[#191b23]">Ngân sách mỗi người / tháng (VNĐ)</legend>
+                    <legend className="mb-2 text-[14px] font-medium text-[#191b23]">{isTenant ? 'Tiền phòng mỗi người bạn muốn chia / tháng (VNĐ)' : 'Ngân sách mỗi người / tháng (VNĐ)'}</legend>
                     <div className="flex items-center gap-3">
                       <input aria-label="Ngân sách tối thiểu" placeholder="Từ" type="number" min="1000" step="1000" required value={budget.min} onChange={e => setBudget({ ...budget, min: e.target.value })} className="w-full rounded-lg border border-[#e2e8f0] px-3.5 py-2.5 text-[14px] text-[#191b23] focus:border-[#2563eb] focus:outline-none focus:ring-2 focus:ring-[#2563eb]/20" />
                       <span className="text-[#737686]">–</span>
@@ -556,9 +602,9 @@ export default function RoommateMatching() {
               <section className="lg:col-span-6 rounded-xl border border-[#e2e8f0] bg-white p-6">
                 <div className="mb-2 flex items-center gap-2.5">
                   <MapPin size={22} className="text-[#2563eb]" />
-                  <h2 className="text-[18px] font-bold text-[#0c1a3a]">Khu vực muốn ở</h2>
+                  <h2 className="text-[18px] font-bold text-[#0c1a3a]">{isTenant ? 'Vị trí phòng của bạn' : 'Khu vực muốn ở'}</h2>
                 </div>
-                <p className="mb-5 text-[13px] text-[#737686]">Chọn một điểm trên bản đồ và bán kính tìm phòng.</p>
+                <p className="mb-5 text-[13px] text-[#737686]">{isTenant ? 'Đã đặt sẵn tại tòa nhà bạn đang ở. Bạn có thể chỉnh điểm và bán kính để mở rộng hoặc thu hẹp kết quả.' : 'Chọn một điểm trên bản đồ và bán kính tìm phòng.'}</p>
 
                 <RoommateAreaPicker area={values.area} radius={values.radius_meters} onChange={area => change('area', area)} />
 
@@ -582,7 +628,7 @@ export default function RoommateMatching() {
                   <div className="mb-4 flex items-center gap-2"><CalendarDays size={18} className="text-[#2563eb]" /><h3 className="text-[14px] font-bold text-[#0c1a3a]">Thời gian thuê</h3></div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <label className="block">
-                      <span className="mb-2 block text-[14px] font-medium text-[#191b23]">Ngày chuyển vào</span>
+                      <span className="mb-2 block text-[14px] font-medium text-[#191b23]">{isTenant ? 'Ngày bạn cùng phòng chuyển vào' : 'Ngày chuyển vào'}</span>
                       <input required type="date" value={values.move_in} onChange={e => change('move_in', e.target.value)} className="w-full rounded-lg border border-[#e2e8f0] px-3.5 py-2.5 text-[14px] text-[#191b23] focus:border-[#2563eb] focus:outline-none focus:ring-2 focus:ring-[#2563eb]/20" />
                     </label>
                     <label className="block">

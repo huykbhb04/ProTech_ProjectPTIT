@@ -3,6 +3,10 @@ const Maintenance = require('../models/maintenanceModel');
 const Notification = require('../models/notificationModel');
 const db = require('../config/database');
 const { withContractPrices } = require('../utils/contractPrices');
+const { vietnamToday } = require('../utils/vietnamTime');
+
+// A tenant can hold several active contracts (moving from one room to the next); the room they live in today comes first.
+const CURRENT_FIRST = '(c.start_date <= ? AND c.end_date >= ?) DESC, c.contract_id DESC';
 
 exports.getMyRoom = async (req, res) => {
     try {
@@ -15,9 +19,10 @@ exports.getMyRoom = async (req, res) => {
             JOIN rooms r ON c.room_id = r.room_id
             JOIN buildings b ON r.building_id = b.building_id
             WHERE c.tenant_id = ? AND c.status = 'active'
+            ORDER BY ${CURRENT_FIRST}
             LIMIT 1
         `;
-        const [contracts] = await db.execute(contractQuery, [tenantId]);
+        const [contracts] = await db.execute(contractQuery, [tenantId, vietnamToday(), vietnamToday()]);
 
         if (contracts.length === 0) {
             return res.status(200).json({ message: 'No active contract found', hasContract: false });
@@ -55,8 +60,9 @@ exports.createMaintenanceRequest = async (req, res) => {
              FROM contracts c
              JOIN rooms r ON c.room_id = r.room_id
              JOIN buildings b ON r.building_id = b.building_id
-             WHERE c.tenant_id = ? AND c.status = 'active' LIMIT 1`,
-            [tenantId]
+             WHERE c.tenant_id = ? AND c.status = 'active'
+             ORDER BY ${CURRENT_FIRST} LIMIT 1`,
+            [tenantId, vietnamToday(), vietnamToday()]
         );
         if (contracts.length === 0) {
             return res.status(400).json({ message: 'Bạn chưa có phòng đang thuê để gửi yêu cầu sửa chữa.' });

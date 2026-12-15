@@ -2,16 +2,20 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Bell, Calendar, Info, TriangleAlert, CircleCheck, ChevronRight } from 'lucide-react';
 import notificationService from '../../services/notificationService';
 import { Link } from 'react-router-dom';
+import ResidentUpdateModal from '../landlord/ResidentUpdateModal';
 import { getRoleBasePath } from '../../utils/rolePaths';
 import { isFirebaseConfigured } from '../../services/firebase';
 import { ensureFirebaseAuth, subscribeNotifications } from '../../services/firebaseClientService';
 
-const NotificationDropdown = ({ user }) => {
+// tone 'dark' is for the dark sidebar; placement 'side' opens the list beside the sidebar instead of below the bell.
+const NotificationDropdown = ({ user, tone = 'light', placement = 'below' }) => {
     const [notifications, setNotifications] = useState([]);
     const [isOpen, setIsOpen] = useState(false);
     const [unreadCount, setUnreadCount] = useState(0);
+    const [residentNotiId, setResidentNotiId] = useState(null);
     const dropdownRef = useRef(null);
     const userId = user?.user_id || user?.id || null;
+    const dark = tone === 'dark';
 
     useEffect(() => {
         if (!userId) return undefined;
@@ -99,18 +103,19 @@ const NotificationDropdown = ({ user }) => {
         <div className="relative" ref={dropdownRef}>
             <button
                 onClick={() => setIsOpen(!isOpen)}
-                className="p-2 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-full transition-all relative group"
+                aria-label="Thông báo"
+                className={`${dark ? 'p-1.5' : 'p-2'} rounded-full transition-all relative group ${dark ? 'text-white/70 hover:bg-white/10 hover:text-white' : 'text-gray-400 hover:text-indigo-600 hover:bg-indigo-50'}`}
             >
-                <Bell size={24} className="group-hover:rotate-12 transition-transform" />
+                <Bell size={dark ? 18 : 24} className="group-hover:rotate-12 transition-transform" />
                 {unreadCount > 0 && (
-                    <span className="absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-[10px] font-black text-white ring-4 ring-white shadow-sm">
+                    <span className={`absolute flex items-center justify-center rounded-full bg-red-500 font-black text-white shadow-sm ${dark ? 'top-0 right-0 h-4 min-w-4 px-1 text-[10px] ring-2 ring-[#0c1a3a]' : 'top-1 right-1 h-5 w-5 text-[10px] ring-4 ring-white'}`}>
                         {unreadCount}
                     </span>
                 )}
             </button>
 
             {isOpen && (
-                <div className="absolute right-0 mt-3 w-80 md:w-96 bg-white rounded-3xl shadow-2xl border border-gray-100 overflow-hidden z-[100] animate-in slide-in-from-top-2 duration-200">
+                <div className={`absolute ${placement === 'side' ? 'left-full top-0 ml-3' : 'right-0 mt-3'} w-80 md:w-96 bg-white rounded-3xl shadow-2xl border border-gray-100 overflow-hidden z-[100] animate-in slide-in-from-top-2 duration-200`}>
                     <div className="p-4 border-b border-gray-50 flex justify-between items-center bg-gray-50/50">
                         <h3 className="text-sm font-black text-gray-900 uppercase tracking-widest leading-none">Thông báo</h3>
                         <button
@@ -131,7 +136,10 @@ const NotificationDropdown = ({ user }) => {
                             notifications.map((noti) => (
                                 <div
                                     key={noti.noti_id}
-                                    onClick={() => markAsRead(noti.noti_id)}
+                                    onClick={() => {
+                                        markAsRead(noti.noti_id);
+                                        if (noti.type === 'resident') { setResidentNotiId(noti.noti_id); setIsOpen(false); }
+                                    }}
                                     className={`p-4 border-b border-gray-50 flex gap-4 cursor-pointer transition-all hover:bg-gray-50 ${!noti.is_read ? 'bg-indigo-50/30' : ''}`}
                                 >
                                     <div className="flex-shrink-0 mt-1">
@@ -165,6 +173,7 @@ const NotificationDropdown = ({ user }) => {
                     </div>
                 </div>
             )}
+            {residentNotiId && <ResidentUpdateModal notiId={residentNotiId} onClose={() => setResidentNotiId(null)} />}
         </div>
     );
 };

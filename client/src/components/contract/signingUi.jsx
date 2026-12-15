@@ -1,3 +1,4 @@
+import { maxVehiclesText, electricVehicleText } from '../../utils/vehicleRules';
 // Shared pieces of the contract screens: tenant signing and the landlord's contract page.
 import React, { useEffect, useRef } from 'react';
 import { Check, FileText, Home, MapPin, PenLine, Upload, X } from 'lucide-react';
@@ -70,6 +71,8 @@ export const FinanceCard = ({ contract, endLabel = 'Ngày kết thúc' }) => {
         ['Phí dịch vụ / người / tháng', contract.service_price && vnd(contract.service_price)],
         ['Số người ở', contract.service_price && contract.occupants && `${contract.occupants} người`],
         ['Tổng phí dịch vụ / tháng', contract.service_price && contract.occupants && vnd(contract.service_price * contract.occupants)],
+        ['Số phương tiện tối đa', maxVehiclesText(contract.max_vehicles)],
+        ['Xe điện', electricVehicleText(contract.allow_electric_vehicle)],
         ['Ngày bắt đầu', longDate(contract.start_date)],
         [endLabel, longDate(contract.end_date)],
     ].filter(([, value]) => value);

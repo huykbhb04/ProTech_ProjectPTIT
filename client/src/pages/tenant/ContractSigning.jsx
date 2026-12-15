@@ -1,3 +1,4 @@
+import { maxVehiclesText, electricVehicleText } from '../../utils/vehicleRules';
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
@@ -356,6 +357,8 @@ const ContractSigning = () => {
                                 <InfoRow label="Thời hạn"         value={`${duration} tháng`} accent />
                                 <InfoRow label="Ngày kết thúc"    value={fmtDate(endDate)} />
                                 <InfoRow label="Số người ở"       value={`${occupants} người`} />
+                                {maxVehiclesText(contract.max_vehicles) && <InfoRow label="Phương tiện tối đa" value={maxVehiclesText(contract.max_vehicles)} />}
+                                {electricVehicleText(contract.allow_electric_vehicle) && <InfoRow label="Xe điện" value={electricVehicleText(contract.allow_electric_vehicle)} />}
                                 {Number(contract.service_price) > 0 && (
                                     <InfoRow label="Phí dịch vụ / tháng" value={`${fmt(contract.service_price * occupants)}đ (${fmt(contract.service_price)}đ × ${occupants} người)`} />
                                 )}

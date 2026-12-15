@@ -28,6 +28,7 @@ import LandlordMessages from './pages/landlord/LandlordMessages.jsx';
 import Maintenance from './pages/landlord/Maintenance.jsx';
 
 import TenantLayout from './layouts/TenantLayout.jsx';
+import TenantSidebarLayout from './layouts/TenantSidebarLayout.jsx';
 import TenantDashboard from './pages/tenant/Dashboard.jsx';
 import DiscoverRooms from './pages/tenant/DiscoverRooms.jsx';
 import RoomDetail from './pages/tenant/RoomDetail.jsx';
@@ -144,7 +145,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
               path="/tenant"
               element={
                 <ProtectedRoute allowedRoles={['tenant']}>
-                  <TenantLayout />
+                  <TenantSidebarLayout />
                 </ProtectedRoute>
               }
             >
@@ -159,6 +160,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
               <Route path="messages" element={<TenantMessages />} />
               <Route path="profile" element={<UnifiedProfile />} />
               <Route path="roommates" element={<RoommateMatching />} />
+              <Route path="saved" element={<SavedListings />} />
             </Route>
 
             {/* VNPAY payment return â€” public, no auth needed */}

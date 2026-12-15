@@ -44,7 +44,7 @@ class Listing {
         // Query only active and non-expired listings, prioritizing premium ones
         const [rows] = await db.execute(`
             SELECT rl.*, r.room_number, r.area, r.images, r.amenities as room_amenities,
-                   r.bedrooms, r.bathrooms, r.max_occupants,
+                   r.bedrooms, r.bathrooms, r.max_occupants, r.max_vehicles, r.allow_electric_vehicle,
                    r.has_ac, r.has_wifi, r.has_balcony, r.has_elevator, r.has_parking, r.has_private_bathroom, r.has_water_heater, r.has_window,
                    b.name as building_name, b.address_full as address, b.type as type,
                    b.coordinates, b.has_elevator as building_has_elevator,
@@ -243,7 +243,7 @@ class Listing {
     static async getByRoomId(roomId) {
         const [rows] = await db.execute(`
             SELECT rl.*, r.room_number, r.area, r.floor, r.images, r.amenities as room_amenities,
-                   r.bedrooms, r.bathrooms, r.max_occupants, c.name as category_name,
+                   r.bedrooms, r.bathrooms, r.max_occupants, r.max_vehicles, r.allow_electric_vehicle, c.name as category_name,
                    r.has_ac, r.has_water_heater, r.has_parking,
                    r.has_wifi, r.has_balcony, r.has_private_bathroom,
                    COALESCE(r.has_elevator, b.has_elevator, 0) as has_elevator,

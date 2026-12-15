@@ -13,6 +13,16 @@ router.get('/', protect, async (req, res) => {
     }
 });
 
+router.get('/:id', protect, async (req, res) => {
+    try {
+        const noti = await Notification.getById(req.params.id, req.user.user_id || req.user.userId);
+        if (!noti) return res.status(404).json({ message: 'Không tìm thấy thông báo.' });
+        res.json(noti);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+});
+
 router.put('/:id/read', protect, async (req, res) => {
     try {
         await Notification.markAsRead(req.params.id, req.user.user_id || req.user.userId);

@@ -1,3 +1,4 @@
+import { maxVehiclesText } from '../../utils/vehicleRules';
 import { useEffect, useMemo, useState, useRef } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
@@ -35,7 +36,7 @@ import chatService from '../../services/chatService';
 import BookingModal from '../../components/tenant/BookingModal';
 import LandlordCard from '../../components/tenant/LandlordCard';
 import NearbyPlacesModal from '../../components/tenant/NearbyPlacesModal';
-import { getRoleBasePath, isRoomSeeker } from '../../utils/rolePaths';
+import { getRoleBasePath, canSaveListings } from '../../utils/rolePaths';
 import SearchHeader from '../../components/tenant/SearchHeader';
 import { saveWard, useWardArea } from '../../components/tenant/useWardArea';
 import { toggleSaveListing } from '../../features/savedListings/savedListingsSlice';
@@ -445,6 +446,7 @@ const RoomDetail = () => {
         { label: 'Diện tích', value: `${listing.area || '—'} m²` },
         { label: 'Tiền đặt cọc', value: listing.deposit_amount ? `${formatCurrency(listing.deposit_amount)} VNĐ` : 'Không yêu cầu' },
         listing.max_occupants && { label: 'Số người ở', value: `Tối đa ${listing.max_occupants} người` },
+        maxVehiclesText(listing.max_vehicles) && { label: 'Để xe', value: `Tối đa ${maxVehiclesText(listing.max_vehicles)}${listing.allow_electric_vehicle === null || listing.allow_electric_vehicle === undefined ? '' : (Number(listing.allow_electric_vehicle) ? ' · cho để xe điện' : ' · không để xe điện')}` },
     ].filter(Boolean);
 
     // Prices are copied from the room. A meter price of 0 means "not set"; a service fee of 0 means free.
@@ -503,7 +505,7 @@ const RoomDetail = () => {
                             <TriangleAlert size={18} />
                         </button>
                         <button onClick={() => setIsShareModalOpen(true)} className="flex h-10 w-10 items-center justify-center rounded-full border border-[#c3c6d7] text-[#434655] hover:bg-[#ededf9]" title="Chia sẻ"><Share2 size={18} /></button>
-                        {isRoomSeeker(user) && (
+                        {canSaveListings(user) && (
                             <button onClick={handleToggleSave} className={`flex h-10 w-10 items-center justify-center rounded-full border ${isSaved ? 'border-[#ba1a1a] bg-[#ba1a1a] text-white' : 'border-[#c3c6d7] text-[#434655] hover:bg-[#ededf9]'}`}>
                                 <Heart size={18} className={isSaved ? 'fill-white' : ''} />
                             </button>

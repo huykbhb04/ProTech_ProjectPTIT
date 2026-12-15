@@ -76,6 +76,7 @@ test('complete booking requires ownership, confirmed status and past appointment
         '../models/bookingModel': { findById: async () => ({ booking_id: 9, landlord_id: 17, status: 'confirmed', booking_date: '2020-01-01', booking_time: '10:00:00' }), updateStatusIfCurrent },
         '../models/notificationModel': {}, '../models/propertyModel': {}, '../config/database': {},
         '../middleware/ownershipMiddleware': { getUserId: user => user.user_id },
+        '../utils/vietnamTime': require('../src/utils/vietnamTime'),
     });
     const res = response();
     await controller.completeBooking({ params: { id: 9 }, user: { user_id: 17 } }, res);
@@ -89,6 +90,7 @@ test('complete booking rejects foreign landlord without status update', async ()
         '../models/bookingModel': { findById: async () => ({ landlord_id: 18, status: 'confirmed' }), updateStatusIfCurrent },
         '../models/notificationModel': {}, '../models/propertyModel': {}, '../config/database': {},
         '../middleware/ownershipMiddleware': { getUserId: user => user.user_id },
+        '../utils/vietnamTime': require('../src/utils/vietnamTime'),
     });
     const res = response();
     await controller.completeBooking({ params: { id: 9 }, user: { user_id: 17 } }, res);
