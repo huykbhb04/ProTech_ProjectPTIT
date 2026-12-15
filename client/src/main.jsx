@@ -22,7 +22,6 @@ import BookingManagement from './pages/landlord/BookingManagement.jsx';
 import Notifications from './pages/landlord/Notifications.jsx';
 import LandlordContracts from './pages/landlord/LandlordContracts.jsx';
 import LandlordBills from './pages/landlord/LandlordBills.jsx';
-import LandlordBillDetail from './pages/landlord/LandlordBillDetail.jsx';
 import LandlordContractDetail from './pages/landlord/LandlordContractDetail.jsx';
 import AdCampaigns from './pages/landlord/AdCampaigns.jsx';
 import LandlordMessages from './pages/landlord/LandlordMessages.jsx';
@@ -110,7 +109,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
               <Route path="contracts" element={<LandlordContracts />} />
               <Route path="contracts/:id" element={<LandlordContractDetail />} />
               <Route path="bills" element={<LandlordBills />} />
-              <Route path="bills/:id" element={<LandlordBillDetail />} />
+              <Route path="bills/:id" element={<LandlordBills />} />
               <Route path="campaigns" element={<AdCampaigns />} />
               <Route path="analytics" element={<div className="text-center mt-10 text-gray-500">Äang phÃ¡t triá»ƒn: PhÃ¢n tÃ­ch</div>} />
               <Route path="maintenance" element={<Maintenance />} />

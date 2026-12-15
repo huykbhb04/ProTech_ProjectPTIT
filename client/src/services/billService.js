@@ -45,6 +45,22 @@ const billService = {
         return response.data;
     },
 
+    // Only for invoices that are not paid yet.
+    previewBillEdit: async (id, invoice) => {
+        const response = await api.post(`/bills/${id}/preview`, invoice);
+        return response.data;
+    },
+
+    updateBill: async (id, invoice) => {
+        const response = await api.put(`/bills/${id}`, invoice);
+        return response.data;
+    },
+
+    deleteBill: async (id) => {
+        const response = await api.delete(`/bills/${id}`);
+        return response.data;
+    },
+
     getBillPaymentStatus: async (intentId) => {
         const response = await api.get(`/bill-payments/${intentId}`);
         return response.data;

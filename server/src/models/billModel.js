@@ -493,16 +493,17 @@ class Bill {
         return average > 0 && consumption > average * 3;
     }
 
-    static async findByContractAndMonth(contractId, billingMonth) {
+    static async findByContractAndMonth(contractId, billingMonth, excludeBillId = null) {
         const [rows] = await db.execute(
-            "SELECT bill_id FROM bills WHERE contract_id = ? AND billing_month = ? AND status <> 'cancelled' LIMIT 1",
-            [contractId, billingMonth]
+            "SELECT bill_id FROM bills WHERE contract_id = ? AND billing_month = ? AND status <> 'cancelled' AND bill_id <> ? LIMIT 1",
+            [contractId, billingMonth, excludeBillId || 0]
         );
         return rows[0]?.bill_id || null;
     }
 
     // One calculation for both the landlord's preview and the saved invoice.
-    static async buildInvoice(contract, input) {
+    // `excludeBillId` is the invoice being edited, so it does not count as a duplicate of itself.
+    static async buildInvoice(contract, input, excludeBillId = null) {
         const { billing_month } = input;
         const pricing = await this.getPricing(contract);
         const errors = [];
@@ -568,8 +569,66 @@ class Bill {
             service_total: serviceTotal,
             total: errors.length ? null : typedRent + electricity.amount + water.amount + serviceTotal,
             errors,
-            existing_bill_id: await this.findByContractAndMonth(contract.contract_id, billing_month)
+            existing_bill_id: await this.findByContractAndMonth(contract.contract_id, billing_month, excludeBillId)
         };
+    }
+
+    // ==================== Editing and Deleting ====================
+
+    // Only invoices nobody has started paying can still be changed or removed.
+    static EDITABLE_STATUSES = ['confirmed', 'overdue'];
+
+    // A later invoice starts its meters from this one, so its readings must stay put.
+    static async hasLaterBill(contractId, billingMonth) {
+        const [rows] = await db.execute(
+            "SELECT bill_id FROM bills WHERE contract_id = ? AND billing_month > ? AND status <> 'cancelled' LIMIT 1",
+            [contractId, billingMonth]
+        );
+        return rows.length > 0;
+    }
+
+    static async updateInvoice(billId, { due_date, invoice }) {
+        const { room_rent, electricity, water, total } = invoice;
+        const [result] = await db.execute(`
+            UPDATE bills
+            SET electricity_old = ?, electricity_new = ?, electricity_consumption = ?, electricity_amount = ?,
+                water_old = ?, water_new = ?, water_consumption = ?, water_amount = ?,
+                room_rent = ?, total_amount = ?, due_date = ?,
+                status = IF(? < CURDATE(), 'overdue', 'confirmed')
+            WHERE bill_id = ? AND status IN ('confirmed', 'overdue')
+        `, [
+            electricity.old, electricity.new, electricity.consumption, electricity.amount,
+            water.old, water.new, water.consumption, water.amount,
+            room_rent, total, due_date,
+            due_date, billId
+        ]);
+        return result.affectedRows > 0;
+    }
+
+    // The row is removed for good, which also frees the month for a new invoice
+    // (the table allows one invoice per contract and month).
+    static async deleteUnpaid(billId) {
+        const [result] = await db.execute(
+            "DELETE FROM bills WHERE bill_id = ? AND status IN ('confirmed', 'overdue')",
+            [billId]
+        );
+        return result.affectedRows > 0;
+    }
+
+    // A QR code made before the change still carries the old amount, so it must stop working.
+    static async expirePaymentIntents(tenantId, billId) {
+        const [intents] = await db.execute(
+            "SELECT intent_id, bill_ids FROM bill_payment_intents WHERE tenant_id = ? AND status IN ('pending', 'matched')",
+            [tenantId]
+        );
+        const affected = intents.filter((intent) => {
+            const ids = typeof intent.bill_ids === 'string' ? JSON.parse(intent.bill_ids || '[]') : intent.bill_ids;
+            return Array.isArray(ids) && ids.map(Number).includes(Number(billId));
+        });
+        for (const intent of affected) {
+            await db.execute("UPDATE bill_payment_intents SET status = 'expired' WHERE intent_id = ?", [intent.intent_id]);
+        }
+        return affected.length;
     }
 
     // ==================== Status Updates ====================

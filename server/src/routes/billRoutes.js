@@ -20,4 +20,9 @@ router.put('/:id/mark-paid', protect, landlordOnly, billController.landlordMarkA
 router.post('/preview', protect, landlordOnly, billController.previewBill);
 router.post('/create', protect, landlordOnly, billController.createBill);
 
+// Editing and deleting an invoice that is not paid yet (landlord only)
+router.post('/:id/preview', protect, landlordOnly, billController.previewBillEdit);
+router.put('/:id', protect, landlordOnly, billController.updateBill);
+router.delete('/:id', protect, landlordOnly, billController.deleteBill);
+
 module.exports = router;

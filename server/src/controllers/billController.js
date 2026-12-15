@@ -306,4 +306,123 @@ exports.createBill = async (req, res) => {
     }
 };
 
+// ==================== Editing and Deleting ====================
+
+const failWith = (status, message) => Object.assign(new Error(message), { status });
+
+const monthLabel = (billingMonth) => {
+    const [year, month] = String(billingMonth).split('-');
+    return `${month}/${year}`;
+};
+
+// The landlord's own unpaid invoice, its contract, and the invoice recalculated from the request.
+const loadEditableBill = async (req) => {
+    const landlordId = getUserId(req.user);
+    const bill = await getBillForLandlord(req.params.id, landlordId);
+    if (!bill) throw failWith(404, 'Không tìm thấy hóa đơn hoặc bạn không có quyền thực hiện.');
+    if (!Bill.EDITABLE_STATUSES.includes(bill.status)) {
+        throw failWith(409, bill.status === 'pending_approval'
+            ? 'Người thuê đã báo thanh toán hóa đơn này. Hãy bấm "Chưa nhận được tiền" nếu chưa nhận, rồi mới sửa hoặc xóa.'
+            : 'Hóa đơn đã hoàn tất thanh toán nên không thể sửa hoặc xóa.');
+    }
+    const contract = await Contract.getById(bill.contract_id);
+    if (!contract) throw failWith(404, 'Không tìm thấy hợp đồng của hóa đơn này.');
+
+    const billingMonth = String(bill.billing_month).slice(0, 10);
+    const invoice = await Bill.buildInvoice(contract, { ...req.body, billing_month: billingMonth }, bill.bill_id);
+    // Service fees stay as they were issued, even if the contract has changed since.
+    invoice.service_fees = Bill.normalizeServiceFees(bill.service_fees);
+    invoice.service_total = Object.values(invoice.service_fees).reduce((sum, fee) => sum + fee, 0);
+    invoice.total = invoice.errors.length ? null : invoice.room_rent + invoice.electricity.amount + invoice.water.amount + invoice.service_total;
+    return { bill, invoice, billingMonth };
+};
+
+exports.previewBillEdit = async (req, res) => {
+    try {
+        res.json((await loadEditableBill(req)).invoice);
+    } catch (error) {
+        res.status(error.status || 500).json({ message: error.message });
+    }
+};
+
+exports.updateBill = async (req, res) => {
+    try {
+        const { bill, invoice, billingMonth } = await loadEditableBill(req);
+        if (invoice.errors.length) return res.status(400).json({ message: invoice.errors[0] });
+
+        const dueDate = String(req.body.due_date || '');
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate) || Number.isNaN(Date.parse(dueDate))) {
+            return res.status(400).json({ message: 'Vui lòng chọn hạn thanh toán.' });
+        }
+        const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
+        if (dueDate !== String(bill.due_date).slice(0, 10) && dueDate < today) {
+            return res.status(400).json({ message: 'Hạn thanh toán không được ở trong quá khứ.' });
+        }
+
+        const metersChanged = invoice.electricity.new !== Number(bill.electricity_new)
+            || invoice.water.new !== Number(bill.water_new)
+            || invoice.electricity.old !== Number(bill.electricity_old)
+            || invoice.water.old !== Number(bill.water_old);
+        if (metersChanged && await Bill.hasLaterBill(bill.contract_id, billingMonth)) {
+            return res.status(409).json({ message: 'Đã có hóa đơn của kỳ sau nên không thể đổi chỉ số điện nước. Bạn vẫn sửa được tiền phòng và hạn thanh toán.' });
+        }
+
+        if (!await Bill.updateInvoice(bill.bill_id, { due_date: dueDate, invoice })) {
+            return res.status(409).json({ message: 'Trạng thái hóa đơn đã thay đổi. Vui lòng tải lại.' });
+        }
+        await Bill.expirePaymentIntents(bill.tenant_id, bill.bill_id);
+
+        // The invoice is already saved, so a failed notification must not fail the request.
+        try {
+            await Notification.create(
+                bill.tenant_id,
+                `Hóa đơn tháng ${monthLabel(billingMonth)} đã được cập nhật`,
+                `Phòng ${bill.room_number}: tổng mới ${invoice.total.toLocaleString('vi-VN')} đ, hạn thanh toán ${dueDate.split('-').reverse().join('/')}.`,
+                'bill'
+            );
+        } catch (notifyError) {
+            console.error('[Bill] Could not notify tenant:', notifyError.message);
+        }
+
+        res.json({ success: true, total: invoice.total, message: 'Đã cập nhật hóa đơn' });
+    } catch (error) {
+        res.status(error.status || 500).json({ message: error.message });
+    }
+};
+
+exports.deleteBill = async (req, res) => {
+    try {
+        const landlordId = getUserId(req.user);
+        const bill = await getBillForLandlord(req.params.id, landlordId);
+        if (!bill) return res.status(404).json({ message: 'Không tìm thấy hóa đơn hoặc bạn không có quyền thực hiện.' });
+        if (!Bill.EDITABLE_STATUSES.includes(bill.status)) {
+            return res.status(409).json({
+                message: bill.status === 'pending_approval'
+                    ? 'Người thuê đã báo thanh toán hóa đơn này. Hãy bấm "Chưa nhận được tiền" nếu chưa nhận, rồi mới sửa hoặc xóa.'
+                    : 'Hóa đơn đã hoàn tất thanh toán nên không thể sửa hoặc xóa.'
+            });
+        }
+
+        await Bill.expirePaymentIntents(bill.tenant_id, bill.bill_id);
+        if (!await Bill.deleteUnpaid(bill.bill_id)) {
+            return res.status(409).json({ message: 'Trạng thái hóa đơn đã thay đổi. Vui lòng tải lại.' });
+        }
+
+        try {
+            await Notification.create(
+                bill.tenant_id,
+                `Hóa đơn tháng ${monthLabel(bill.billing_month)} đã được hủy`,
+                `Chủ trọ đã xóa hóa đơn phòng ${bill.room_number} tháng ${monthLabel(bill.billing_month)}. Bạn không cần thanh toán hóa đơn này.`,
+                'bill'
+            );
+        } catch (notifyError) {
+            console.error('[Bill] Could not notify tenant:', notifyError.message);
+        }
+
+        res.json({ success: true, message: 'Đã xóa hóa đơn' });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
 module.exports = exports;
