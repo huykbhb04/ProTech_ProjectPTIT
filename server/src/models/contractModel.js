@@ -500,7 +500,7 @@ class Contract {
                 [contractId, JSON.stringify(assets)]
             );
 
-            const today = new Date().toISOString().split('T')[0];
+            const today = vietnamToday();
             await connection.execute(
                 `INSERT INTO service_readings (room_id, record_date, service_type, old_index, new_index, source) 
                  VALUES (?, ?, 'electricity', 0, ?, 'manual')`,

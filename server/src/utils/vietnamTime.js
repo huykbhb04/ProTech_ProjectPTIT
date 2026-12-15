@@ -11,4 +11,15 @@ const atVietnamTime = (date, time) => {
 // Today's calendar date in Vietnam as yyyy-mm-dd, however the server clock is set.
 const vietnamToday = (now = new Date()) => now.toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
 
-module.exports = { atVietnamTime, vietnamToday };
+// yyyyMMddHHmmss in Vietnam time, the format VNPay expects for vnp_CreateDate / vnp_ExpireDate.
+const vietnamStamp = (date = new Date()) => {
+    const parts = Object.fromEntries(
+        new Intl.DateTimeFormat('en-GB', {
+            timeZone: 'Asia/Ho_Chi_Minh', hourCycle: 'h23',
+            year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
+        }).formatToParts(date).map((part) => [part.type, part.value])
+    );
+    return `${parts.year}${parts.month}${parts.day}${parts.hour}${parts.minute}${parts.second}`;
+};
+
+module.exports = { atVietnamTime, vietnamToday, vietnamStamp };
