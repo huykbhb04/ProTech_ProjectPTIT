@@ -66,7 +66,10 @@ export const FinanceCard = ({ contract, endLabel = 'Ngày kết thúc' }) => {
         ['Tiền đặt cọc', contract.deposit_amount != null && vnd(contract.deposit_amount)],
         ['Điện / số', contract.electricity_price && vnd(contract.electricity_price)],
         ['Nước / khối', contract.water_price && vnd(contract.water_price)],
-        ['Phí dịch vụ / tháng', contract.service_price && vnd(contract.service_price)],
+        // The service fee is per person per month, so the room pays it once for every person living there.
+        ['Phí dịch vụ / người / tháng', contract.service_price && vnd(contract.service_price)],
+        ['Số người ở', contract.service_price && contract.occupants && `${contract.occupants} người`],
+        ['Tổng phí dịch vụ / tháng', contract.service_price && contract.occupants && vnd(contract.service_price * contract.occupants)],
         ['Ngày bắt đầu', longDate(contract.start_date)],
         [endLabel, longDate(contract.end_date)],
     ].filter(([, value]) => value);

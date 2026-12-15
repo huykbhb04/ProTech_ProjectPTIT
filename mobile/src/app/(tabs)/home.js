@@ -72,7 +72,7 @@ export default function MyRoom() {
                                 <Card>
                                     <Text style={styles.sectionTitle}>Biểu phí dịch vụ</Text>
                                     {room.utility_configs.map(item => (
-                                        <Row key={item.config_id} label={item.name} value={formatMoney(item.price)} />
+                                        <Row key={item.config_id} label={item.type === 'service' ? `${item.name} (mỗi người/tháng)` : item.name} value={formatMoney(item.price)} />
                                     ))}
                                 </Card>
                             ) : null}

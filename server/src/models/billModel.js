@@ -1,6 +1,6 @@
 const db = require('../config/database');
 
-const { priceOf } = require('../utils/contractPrices');
+const { priceOf, headcount } = require('../utils/contractPrices');
 
 class Bill {
     // ==================== CRUD Operations ====================
@@ -556,8 +556,12 @@ class Bill {
         if (!(typedRent >= 0)) errors.push('Tiền phòng không hợp lệ.');
 
         const serviceFees = this.normalizeServiceFees(contract.additional_services);
+        // The service fee is per person per month, so it is multiplied by the headcount in the contract.
         const serviceFee = priceOf(contract.service_commitments, 'service');
-        if (serviceFee) serviceFees['Phí dịch vụ'] = serviceFee;
+        if (serviceFee) {
+            const people = headcount(contract.occupants);
+            serviceFees[`Phí dịch vụ (${people} người)`] = serviceFee * people;
+        }
         const serviceTotal = Object.values(serviceFees).reduce((sum, fee) => sum + fee, 0);
 
         return {

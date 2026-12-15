@@ -7,7 +7,7 @@ import { Modal } from '../contract/signingUi';
 const INPUT = 'w-full rounded-lg border border-[#c3c6d7] bg-white px-3.5 py-2.5 text-sm text-[#191b23] focus:border-[#2563eb] focus:outline-none focus:ring-2 focus:ring-[#2563eb]/20';
 const HEADING = 'text-sm font-bold uppercase text-[#191b23]';
 const LABEL = 'mb-1.5 block text-xs font-semibold uppercase text-[#434655]';
-const PRICE_LABELS = { electricity: ['Điện', '/kWh'], water: ['Nước', '/m³'], service: ['Phí dịch vụ', '/tháng'] };
+const PRICE_LABELS = { electricity: ['Điện', '/kWh'], water: ['Nước', '/m³'], service: ['Phí dịch vụ', '/người/tháng'] };
 const CONDITIONS = { new: 'Mới', good: 'Tốt' };
 const COMMITMENT_FIELDS = [
     ['maintenance_response_time', 'Thời gian phản hồi bảo trì'],

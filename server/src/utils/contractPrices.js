@@ -41,11 +41,22 @@ const withContractPrices = (configs, commitments) => {
     return [...own, ...configs.filter(row => !replaced.has(row.type))];
 };
 
-const applyContractPrices = contract => contract && ({
-    ...contract,
-    electricity_price: priceOf(contract.service_commitments, 'electricity') ?? contract.electricity_price,
-    water_price: priceOf(contract.service_commitments, 'water') ?? contract.water_price,
-    service_price: priceOf(contract.service_commitments, 'service'),
-});
+// The service fee is charged per person per month, so a contract for 3 people pays it 3 times.
+const headcount = occupants => Math.max(parseInt(occupants, 10) || 1, 1);
 
-module.exports = { roomPrices, listingPrices, priceOf, keepPrices, withContractPrices, applyContractPrices };
+const applyContractPrices = contract => {
+    if (!contract) return contract;
+    const servicePrice = priceOf(contract.service_commitments, 'service');
+    const occupants = headcount(contract.occupants);
+    return {
+        ...contract,
+        electricity_price: priceOf(contract.service_commitments, 'electricity') ?? contract.electricity_price,
+        water_price: priceOf(contract.service_commitments, 'water') ?? contract.water_price,
+        // Per person per month; service_total is what the whole room pays per month.
+        service_price: servicePrice,
+        occupants,
+        service_total: servicePrice === null ? null : servicePrice * occupants,
+    };
+};
+
+module.exports = { roomPrices, listingPrices, priceOf, keepPrices, withContractPrices, applyContractPrices, headcount };

@@ -100,7 +100,7 @@ export default function RoomDetail() {
                         <Row label="Tiền cọc" value={formatMoney(room.deposit_amount)} />
                         <Row label="Điện (mỗi số)" value={formatMoney(room.electricity_price)} />
                         <Row label="Nước (mỗi khối)" value={formatMoney(room.water_price)} />
-                        <Row label="Phí dịch vụ" value={formatMoney(room.service_price)} />
+                        <Row label="Phí dịch vụ (mỗi người/tháng)" value={formatMoney(room.service_price)} />
                     </Card>
 
                     {features.length || room.furniture_level ? (

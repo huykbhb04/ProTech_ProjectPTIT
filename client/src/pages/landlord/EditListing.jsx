@@ -237,7 +237,7 @@ const EditListing = () => {
                   />
                 </div>
                 <div>
-                  <label className="mb-2 block text-sm font-semibold text-[#1e293b]">Phí dịch vụ cố định (đ/tháng)</label>
+                  <label className="mb-2 block text-sm font-semibold text-[#1e293b]">Phí dịch vụ (đ/người/tháng)</label>
                   <input
                     type="number"
                     value={form.service_price}

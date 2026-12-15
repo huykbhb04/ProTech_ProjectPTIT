@@ -290,7 +290,9 @@ const BillDetailModal = ({ billId, onClose, onChanged, onEdit }) => {
                                                 ['Tiền phòng', bill.rent_price],
                                                 [`Điện (${bill.electricity_consumption ?? 0} kWh)`, bill.electric_cost],
                                                 [`Nước (${bill.water_consumption ?? 0} m³)`, bill.water_cost],
-                                                ['Dịch vụ', bill.service_price],
+                                                ...(bill.service_items?.length
+                                                    ? bill.service_items.map((item) => [item.name, item.amount])
+                                                    : [['Dịch vụ', bill.service_price]]),
                                             ].map(([label, value]) => (
                                                 <div key={label} className="flex justify-between items-center">
                                                     <span className="text-[#434655]">{label}</span>
