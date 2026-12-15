@@ -5,9 +5,9 @@ import { useSelector } from 'react-redux';
 import { toast } from 'react-hot-toast';
 import chatService from '../../services/chatService';
 import chatSocket from '../../services/chatSocket';
-import notificationService from '../../services/notificationService';
 import bookingService from '../../services/bookingService';
 import { setTyping, subscribePresence, subscribeTyping } from '../../services/firebaseClientService';
+import LandlordTopBar from '../../components/landlord/LandlordTopBar';
 
 const newClientMessageId = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
@@ -99,41 +99,6 @@ const Avatar = ({ src, size, className = '', online = false }) => (
             <span className="absolute rounded-full border-2" style={{ width: Math.max(10, Math.round(size * 0.28)), height: Math.max(10, Math.round(size * 0.28)), right: -1, bottom: -1, backgroundColor: '#16a34a', borderColor: '#ffffff' }} />
         )}
     </span>
-);
-
-const TopAppBar = ({ search, onSearchChange, unreadCount, user }) => (
-    <header
-        className="fixed top-16 md:top-0 left-0 md:left-[260px] right-0 h-20 flex items-center justify-between px-4 md:px-6 z-30 border-b"
-        style={{ backgroundColor: '#faf8ff', borderColor: '#c3c6d7' }}
-    >
-        <div className="flex items-center gap-6">
-            <h1 className="text-[24px] leading-8 font-semibold tracking-tight" style={{ color: '#191b23' }}>Tin nhắn</h1>
-            <div className="relative hidden md:block w-80">
-                <Search style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', width: 20, height: 20, color: '#737686' }} />
-                <input
-                    value={search}
-                    onChange={e => onSearchChange(e.target.value)}
-                    placeholder="Tìm kiếm cuộc trò chuyện..."
-                    className="w-full rounded-lg border pl-10 pr-4 py-2 text-[14px] outline-none focus:ring-2"
-                    style={{ borderColor: '#c3c6d7', backgroundColor: '#ffffff', color: '#191b23' }}
-                />
-            </div>
-        </div>
-        <div className="flex items-center gap-3">
-            <Link to="/landlord/notifications" className="flex h-10 w-10 items-center justify-center rounded-lg transition-all hover:bg-[#f3f3fe] relative" title="Thông báo">
-                <Bell style={{ color: '#434655', width: 22, height: 22 }} />
-                {unreadCount > 0 && <span className="absolute top-2 right-2 h-2 w-2 rounded-full" style={{ backgroundColor: '#ba1a1a' }} />}
-            </Link>
-            <div className="h-6 w-px mx-1" style={{ backgroundColor: '#c3c6d7' }} />
-            <div className="flex items-center gap-2.5 rounded-lg py-1 pl-1 pr-2">
-                <Avatar src={user?.avatar_url} size={36} />
-                <div className="hidden text-left sm:block">
-                    <p className="text-[14px] font-medium leading-tight" style={{ color: '#191b23' }}>{user?.full_name || user?.fullName || 'Chủ nhà'}</p>
-                    <p className="text-[12px] font-normal" style={{ color: '#434655' }}>Chủ nhà</p>
-                </div>
-            </div>
-        </div>
-    </header>
 );
 
 const FilterTab = ({ active, label, onClick }) => (
@@ -251,7 +216,6 @@ const LandlordMessages = () => {
     const [showLatest, setShowLatest] = useState(false);
     const [search, setSearch] = useState('');
     const [sidebarFilter, setSidebarFilter] = useState('all');
-    const [unreadCount, setUnreadCount] = useState(0);
     const [showAppointment, setShowAppointment] = useState(false);
     const [presenceMap, setPresenceMap] = useState({});
     const [otherTyping, setOtherTyping] = useState(false);
@@ -312,11 +276,6 @@ const LandlordMessages = () => {
 
     useEffect(() => { loadConversations(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-    useEffect(() => {
-        notificationService.getNotifications()
-            .then(list => setUnreadCount((list || []).filter(n => !n.is_read).length))
-            .catch(() => {});
-    }, []);
 
     useEffect(() => {
         if (!activeId) return;
@@ -448,7 +407,18 @@ const LandlordMessages = () => {
 
     return (
         <div className="min-h-screen pb-6 pt-[92px]" style={{ backgroundColor: '#faf8ff', fontFamily: "'Be Vietnam Pro', sans-serif" }}>
-            <TopAppBar search={search} onSearchChange={setSearch} unreadCount={unreadCount} user={user} />
+            <LandlordTopBar>
+                <div className="relative hidden w-80 md:block">
+                <Search style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', width: 20, height: 20, color: '#737686' }} />
+                <input
+                    value={search}
+                    onChange={e => setSearch(e.target.value)}
+                    placeholder="Tìm kiếm cuộc trò chuyện..."
+                    className="w-full rounded-lg border bg-white py-2 pl-10 pr-4 text-[14px] outline-none focus:ring-2"
+                    style={{ borderColor: '#c3c6d7', color: '#191b23' }}
+                />
+            </div>
+            </LandlordTopBar>
 
             <div
                 className="mx-auto grid overflow-hidden border bg-white md:grid-cols-[320px_1fr]"

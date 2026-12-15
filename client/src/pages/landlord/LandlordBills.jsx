@@ -5,22 +5,9 @@ import {
     Receipt, Clock, CheckCircle, TriangleAlert, ChevronLeft, ChevronRight as ChevronRightIcon
 } from 'lucide-react';
 import api from '../../services/api';
-import notificationService from '../../services/notificationService';
 import CreateInvoiceModal from '../../components/landlord/CreateInvoiceModal';
 import BillDetailModal from '../../components/landlord/BillDetailModal';
-
-const TopAppBar = ({ unreadCount }) => (
-    <header
-        className="fixed top-16 md:top-0 left-0 md:left-[260px] right-0 h-20 flex items-center justify-between px-4 md:px-6 z-30 border-b"
-        style={{ backgroundColor: '#faf8ff', borderColor: '#e2e8f0' }}
-    >
-        <h2 className="text-[20px] font-semibold text-[#0c1a3a]">Hóa đơn</h2>
-        <Link to="/landlord/notifications" className="p-1.5 rounded-full hover:bg-[#f1f4fb] transition-all relative">
-            <Bell style={{ color: '#434655', width: 20, height: 20 }} />
-            {unreadCount > 0 && <span className="absolute top-1 right-1 w-2 h-2 rounded-full border-2" style={{ backgroundColor: '#ba1a1a', borderColor: '#faf8ff' }} />}
-        </Link>
-    </header>
-);
+import LandlordTopBar from '../../components/landlord/LandlordTopBar';
 
 /* ── Stat Card ── */
 const StatCard = ({ icon, iconBg, label, value, subtitle }) => (
@@ -151,13 +138,7 @@ const LandlordBills = () => {
     const [searchTerm, setSearchTerm] = useState('');
     const [currentPage, setCurrentPage] = useState(1);
     const [showCreateModal, setShowCreateModal] = useState(false);
-    const [unreadCount, setUnreadCount] = useState(0);
 
-    useEffect(() => {
-        notificationService.getNotifications()
-            .then((list) => setUnreadCount((list || []).filter((n) => !n.is_read).length))
-            .catch(() => {});
-    }, []);
 
     const fetchBills = () => {
         setLoading(true);
@@ -250,7 +231,7 @@ const LandlordBills = () => {
                 margin: '0 auto'
             }}
         >
-            <TopAppBar unreadCount={unreadCount} />
+            <LandlordTopBar />
             {/* Header */}
             <div className="flex items-end justify-between mb-6 mt-2">
                 <div>

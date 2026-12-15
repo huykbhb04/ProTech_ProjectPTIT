@@ -11,6 +11,7 @@ import notificationService from '../../services/notificationService';
 import statisticsService from '../../services/statisticsService';
 import { Spinner } from '../../components/ui';
 import ReputationModal from '../../components/landlord/ReputationModal';
+import LandlordTopBar from '../../components/landlord/LandlordTopBar';
 
 /* ── Page Header ── */
 const PageHeader = ({ label, title, description, actions }) => (
@@ -222,53 +223,6 @@ const ReputationScoreCard = ({ score = 100, onShowHistory }) => {
 };
 
 /* ── Top App Bar ── */
-const TopAppBar = ({ unreadCount = 0 }) => {
-    return (
-        <header
-            className="fixed top-16 md:top-0 left-0 md:left-[260px] right-0 h-20 flex items-center justify-between px-4 md:px-6 z-30 border-b"
-            style={{
-                backgroundColor: '#faf8ff',
-                borderColor: '#e2e8f0'
-            }}
-        >
-            <div className="flex items-center gap-8">
-                <h2 className="whitespace-nowrap text-lg sm:text-[20px] font-semibold text-[#0c1a3a]">Trang chủ</h2>
-                <div className="hidden lg:flex gap-6">
-                    <Link to="/landlord/properties" className="text-[#004ac6] font-bold border-b-2 border-[#004ac6] pb-1 text-sm">
-                        Tất cả tòa nhà
-                    </Link>
-                    <Link to="/landlord/bills" className="text-[#434655] font-medium hover:text-[#004ac6] transition-all text-sm">
-                        Hóa đơn
-                    </Link>
-                </div>
-            </div>
-            <div className="flex items-center gap-2 sm:gap-4">
-                <div className="flex items-center gap-1 sm:gap-2">
-                    <Link to="/landlord/notifications" className="p-1.5 rounded-full hover:bg-[#f1f4fb] transition-all relative">
-                        <Bell style={{ color: '#434655', width: 22, height: 22 }} />
-                        {unreadCount > 0 && (
-                            <span
-                                className="absolute top-1 right-1 w-2 h-2 rounded-full border-2"
-                                style={{ backgroundColor: '#ba1a1a', borderColor: '#faf8ff' }}
-                            />
-                        )}
-                    </Link>
-                    <Link to="/landlord/profile" className="p-1.5 rounded-full hover:bg-[#f1f4fb] transition-all">
-                        <User style={{ color: '#434655', width: 22, height: 22 }} />
-                    </Link>
-                </div>
-                <Link
-                    to="/landlord/properties"
-                    className="whitespace-nowrap text-white px-3 sm:px-4 py-1.5 rounded-lg text-sm font-semibold hover:opacity-90 transition-all"
-                    style={{ backgroundColor: '#2563eb' }}
-                >
-                    + <span className="max-[359px]:hidden">Thêm </span>tòa nhà
-                </Link>
-            </div>
-        </header>
-    );
-};
-
 const LandlordDashboard = () => {
     const navigate = useNavigate();
     const { user } = useSelector(state => state.auth);
@@ -322,7 +276,6 @@ const LandlordDashboard = () => {
         return new Date(d).toLocaleDateString('vi-VN');
     };
 
-    const unread = notifications.filter(n => !n.is_read).length;
     const tasksToday = (stats?.pendingBookings || 0) + (stats?.openRequests || 0) + (stats?.pendingBills || 0);
 
     if (loading) {
@@ -344,7 +297,7 @@ const LandlordDashboard = () => {
             }}
         >
             {/* Top App Bar */}
-            <TopAppBar unreadCount={unread} />
+            <LandlordTopBar />
 
             {/* Welcome Header */}
             <section className="flex flex-col gap-1 sm:flex-row sm:justify-between sm:items-end mt-4 sm:mt-0 mb-6">

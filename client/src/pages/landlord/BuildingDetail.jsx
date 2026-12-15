@@ -6,7 +6,6 @@ import { getBuilding, getRooms, createRoom, updateRoom, deleteRoom, getRoomDetai
 import propertyService from '../../services/propertyService';
 import listingService from '../../services/listingService';
 import aiService from '../../services/aiService';
-import notificationService from '../../services/notificationService';
 import AiPriceSuggestionWidget from '../../components/ai/AiPriceSuggestionWidget';
 import CreateListingModal from '../../components/landlord/CreateListingModal';
 import { extractFromDescription } from '../../utils/descriptionExtractor';
@@ -51,6 +50,7 @@ import {
 import LocationPicker from '../../components/LocationPicker';
 import AddressMapPicker from '../../components/landlord/AddressMapPicker';
 import { splitAddress } from '../../utils/geocodeAddress';
+import LandlordTopBar from '../../components/landlord/LandlordTopBar';
 
 const ROOM_STATUS_META = {
     available: { label: 'Phòng trống', bg: 'rgba(199,211,253,0.5)', color: '#515d81', icon: DoorOpen },
@@ -74,29 +74,6 @@ const Avatar = ({ src, size = 36 }) => (
             <UserRound style={{ color: '#2563eb', width: size * 0.55, height: size * 0.55 }} />
         </div>
     )
-);
-
-const TopAppBar = ({ unreadCount, user }) => (
-    <header
-        className="fixed top-16 md:top-0 left-0 md:left-[260px] right-0 h-20 flex items-center justify-between px-4 md:px-6 z-30 border-b"
-        style={{ backgroundColor: '#faf8ff', borderColor: '#c3c6d7' }}
-    >
-        <h2 className="text-[24px] font-semibold leading-8 text-[#191b23]">Tòa nhà & Phòng</h2>
-        <div className="flex items-center gap-3">
-            <Link to="/landlord/notifications" className="p-1.5 rounded-full hover:bg-[#f3f3fe] transition-all relative">
-                <Bell style={{ color: '#434655', width: 20, height: 20 }} />
-                {unreadCount > 0 && <span className="absolute top-1 right-1 w-2 h-2 rounded-full border-2" style={{ backgroundColor: '#ba1a1a', borderColor: '#faf8ff' }} />}
-            </Link>
-            <div className="h-8 w-px" style={{ backgroundColor: '#c3c6d7' }} />
-            <div className="flex items-center gap-2">
-                <Avatar src={user?.avatar_url} />
-                <div className="hidden md:block leading-tight">
-                    <p className="text-sm font-semibold text-[#191b23]">{user?.full_name || user?.fullName || 'Chủ nhà'}</p>
-                    <p className="text-[11.5px] text-[#737686]">Chủ nhà</p>
-                </div>
-            </div>
-        </div>
-    </header>
 );
 
 const AMENITIES_LIST = [
@@ -2115,12 +2092,10 @@ const BuildingDetail = () => {
     const navigate = useNavigate();
     const dispatch = useDispatch();
     const { currentBuilding, rooms } = useSelector((state) => state.properties);
-    const { user } = useSelector((state) => state.auth);
 
     const [showAddRoom, setShowAddRoom] = useState(false);
     const [selectedRoom, setSelectedRoom] = useState(null); // For Modal
     const [editRoomDirect, setEditRoomDirect] = useState(false);
-    const [unreadCount, setUnreadCount] = useState(0);
     const [statusFilter, setStatusFilter] = useState('all');
     const [floorFilter, setFloorFilter] = useState('all');
     const [roomSearch, setRoomSearch] = useState('');
@@ -2135,11 +2110,6 @@ const BuildingDetail = () => {
         setListingRoom(room);
     };
 
-    useEffect(() => {
-        notificationService.getNotifications()
-            .then((list) => setUnreadCount((list || []).filter((n) => !n.is_read).length))
-            .catch(() => {});
-    }, []);
 
     // Room Form State
     const [newRoom, setNewRoom] = useState({
@@ -2296,7 +2266,7 @@ const BuildingDetail = () => {
 
     return (
         <div className="min-h-screen pb-20 pt-20" style={{ backgroundColor: '#faf8ff', fontFamily: "'Be Vietnam Pro', sans-serif" }}>
-            <TopAppBar unreadCount={unreadCount} user={user} />
+            <LandlordTopBar />
             <div className="max-w-[1280px] mx-auto px-4 md:px-6 space-y-6">
                 {/* Breadcrumb & Back */}
                 <div className="flex flex-wrap items-center justify-between gap-3">

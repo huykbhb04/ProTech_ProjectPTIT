@@ -2,13 +2,13 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import api from '../../services/api';
-import notificationService from '../../services/notificationService';
 import monetizationService from '../../services/monetizationService';
 import {
     Plus, Eye, Trash2, RefreshCw, X, Bell,
     ChevronLeft, ChevronRight as ChevronRightIcon, Image, Download,
     TrendingUp, Search, UserRound, ChevronDown, ArrowUp, Timer, PlusCircle, Wallet, Filter
 } from 'lucide-react';
+import LandlordTopBar from '../../components/landlord/LandlordTopBar';
 
 const LIMIT = 10;
 
@@ -34,41 +34,6 @@ const Avatar = ({ src, size }) => (
             <UserRound size={Math.round(size * 0.55)} />
         </span>
     )
-);
-
-const TopAppBar = ({ unreadCount, user, wallet, search, onSearchChange }) => (
-    <header
-        className="fixed top-16 md:top-0 left-0 md:left-[260px] right-0 h-20 flex items-center justify-between gap-4 px-4 md:px-6 z-30 border-b"
-        style={{ backgroundColor: '#faf8ff', borderColor: '#c3c6d7' }}
-    >
-        <div className="flex items-center gap-4 flex-1 min-w-0">
-            <h2 className="text-[20px] font-semibold shrink-0" style={{ color: '#191b23' }}>Quảng cáo</h2>
-            <div className="relative w-full max-w-sm hidden sm:block">
-                <Search style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', width: 16, height: 16, color: '#737686' }} />
-                <input
-                    value={search}
-                    onChange={(e) => onSearchChange(e.target.value)}
-                    placeholder="Tìm kiếm chiến dịch..."
-                    className="w-full pl-8 pr-3 py-2 rounded-lg border text-[14px] focus:outline-none focus:border-[#2563eb]"
-                    style={{ borderColor: '#c3c6d7', backgroundColor: '#f3f3fe', color: '#191b23' }}
-                />
-            </div>
-        </div>
-        <div className="flex items-center gap-3 shrink-0">
-            <Link to="/landlord/wallet" className="flex items-center gap-1.5 px-3 py-1.5 rounded-full transition-colors hover:opacity-90" style={{ backgroundColor: '#dbe1ff', color: '#191b23' }} title="Số dư ví">
-                <Wallet style={{ width: 16, height: 16 }} />
-                <span className="text-[12px] font-semibold">{formatVND(wallet)}</span>
-            </Link>
-            <Link to="/landlord/notifications" className="p-1.5 rounded-full hover:bg-[#f1f4fb] transition-all relative">
-                <Bell style={{ color: '#434655', width: 20, height: 20 }} />
-                {unreadCount > 0 && <span className="absolute top-1 right-1 w-2 h-2 rounded-full border-2" style={{ backgroundColor: '#ba1a1a', borderColor: '#faf8ff' }} />}
-            </Link>
-            <div className="h-6 w-px" style={{ backgroundColor: '#c3c6d7' }} />
-            <Link to="/landlord/profile" className="flex items-center gap-2 rounded-lg">
-                <Avatar src={user?.avatar_url} size={32} />
-            </Link>
-        </div>
-    </header>
 );
 
 /* ── Stat Card ── */
@@ -171,7 +136,7 @@ const Pagination = ({ currentPage, totalPages, onPageChange, total, pageSize }) 
 };
 
 const AdCampaigns = () => {
-    const { token, user } = useSelector((s) => s.auth);
+    const { token } = useSelector((s) => s.auth);
     const tableRef = useRef(null);
     const [wallet, setWallet] = useState(0);
     const [search, setSearch] = useState('');
@@ -192,7 +157,6 @@ const AdCampaigns = () => {
     const [page, setPage] = useState(1);
     const [totalPages, setTotalPages] = useState(1);
     const [total, setTotal] = useState(0);
-    const [unreadCount, setUnreadCount] = useState(0);
 
     const fetchBannerServices = async () => {
         try {
@@ -276,11 +240,6 @@ const AdCampaigns = () => {
         fetchLandlordActiveListings();
     }, [page]);
 
-    useEffect(() => {
-        notificationService.getNotifications()
-            .then((list) => setUnreadCount((list || []).filter((n) => !n.is_read).length))
-            .catch(() => {});
-    }, []);
 
     useEffect(() => {
         if (!token) return;
@@ -431,7 +390,21 @@ const AdCampaigns = () => {
                 margin: '0 auto'
             }}
         >
-            <TopAppBar unreadCount={unreadCount} user={user} wallet={wallet} search={search} onSearchChange={setSearch} />
+            <LandlordTopBar actions={<Link to="/landlord/wallet" className="flex items-center gap-1.5 rounded-full px-3 py-1.5 transition-colors hover:opacity-90" style={{ backgroundColor: '#dbe1ff', color: '#191b23' }} title="Số dư ví">
+                    <Wallet style={{ width: 16, height: 16 }} />
+                    <span className="text-[12px] font-semibold">{formatVND(wallet)}</span>
+                </Link>}>
+                <div className="relative hidden w-full max-w-sm sm:block">
+                    <Search style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', width: 16, height: 16, color: '#737686' }} />
+                    <input
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        placeholder="Tìm kiếm chiến dịch..."
+                        className="w-full rounded-lg border py-2 pl-8 pr-3 text-[14px] focus:border-[#2563eb] focus:outline-none"
+                        style={{ borderColor: '#c3c6d7', backgroundColor: '#f3f3fe', color: '#191b23' }}
+                    />
+                </div>
+            </LandlordTopBar>
             {/* Hero Banner */}
             <div
                 className="relative rounded-xl p-8 mb-6 overflow-hidden flex items-center mt-2"

@@ -9,13 +9,12 @@ import chatSocket from '../services/chatSocket';
 import useSidebarCounts from '../hooks/useSidebarCounts';
 import NavBadge from '../components/layout/NavBadge';
 import {
-    LayoutDashboard, Bell, Building2, Home, Calendar, FileText,
+    LayoutDashboard, Building2, Home, Calendar, FileText,
     Receipt, CreditCard, Megaphone, Settings, LogOut, Menu, X, MessageSquare
 } from 'lucide-react';
 
 const MENU_ITEMS = [
     { path: '/landlord/dashboard', label: 'Tổng quan', icon: LayoutDashboard },
-    { path: '/landlord/notifications', label: 'Thông báo', icon: Bell },
     { path: '/landlord/properties', label: 'Tòa nhà', icon: Building2 },
     { path: '/landlord/listings', label: 'Tin đăng', icon: Home },
     { path: '/landlord/bookings', label: 'Lịch xem', icon: Calendar },
@@ -29,7 +28,6 @@ const MENU_ITEMS = [
 
 // Mục thanh bên -> khóa trong kết quả /sidebar-counts (tin nhắn lấy từ chat riêng).
 const COUNT_KEYS = {
-    '/landlord/notifications': 'notifications',
     '/landlord/bookings': 'bookings',
     '/landlord/contracts': 'contracts',
     '/landlord/bills': 'bills',

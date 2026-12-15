@@ -8,11 +8,11 @@ import {
 } from 'lucide-react';
 import axios from 'axios';
 import aiService from '../../services/aiService';
-import notificationService from '../../services/notificationService';
 import AddressMapPicker from '../../components/landlord/AddressMapPicker';
 import { splitAddress } from '../../utils/geocodeAddress';
 import { toast } from 'react-hot-toast';
 import { BUILDING_TYPES, getBuildingTypeLabel } from '../../utils/buildingType';
+import LandlordTopBar from '../../components/landlord/LandlordTopBar';
 
 const Avatar = ({ src, size = 36 }) => (
     src ? (
@@ -22,29 +22,6 @@ const Avatar = ({ src, size = 36 }) => (
             <UserRound style={{ color: '#2563eb', width: size * 0.55, height: size * 0.55 }} />
         </div>
     )
-);
-
-const TopAppBar = ({ unreadCount, user }) => (
-    <header
-        className="fixed top-16 md:top-0 left-0 md:left-[260px] right-0 h-20 flex items-center justify-between px-4 md:px-6 z-30 border-b"
-        style={{ backgroundColor: '#faf8ff', borderColor: '#c3c6d7' }}
-    >
-        <h2 className="text-[24px] font-semibold leading-8 text-[#191b23]">Tòa nhà & Phòng</h2>
-        <div className="flex items-center gap-3">
-            <Link to="/landlord/notifications" className="p-1.5 rounded-full hover:bg-[#f3f3fe] transition-all relative">
-                <Bell style={{ color: '#434655', width: 20, height: 20 }} />
-                {unreadCount > 0 && <span className="absolute top-1 right-1 w-2 h-2 rounded-full border-2" style={{ backgroundColor: '#ba1a1a', borderColor: '#faf8ff' }} />}
-            </Link>
-            <div className="h-8 w-px" style={{ backgroundColor: '#c3c6d7' }} />
-            <div className="flex items-center gap-2">
-                <Avatar src={user?.avatar_url} />
-                <div className="hidden md:block leading-tight">
-                    <p className="text-sm font-semibold text-[#191b23]">{user?.full_name || user?.fullName || 'Chủ nhà'}</p>
-                    <p className="text-[11.5px] text-[#737686]">Chủ nhà</p>
-                </div>
-            </div>
-        </div>
-    </header>
 );
 
 /* ── Stat Card ── */
@@ -386,7 +363,6 @@ const PropertyList = () => {
     const navigate = useNavigate();
     const dispatch = useDispatch();
     const { buildings, isLoading, isError, message } = useSelector(s => s.properties);
-    const { user } = useSelector(s => s.auth);
     const [showModal, setShowModal] = useState(false);
     const [editingBuilding, setEditingBuilding] = useState(null);
     const [filter, setFilter] = useState('all');
@@ -404,18 +380,12 @@ const PropertyList = () => {
     const [selWard, setSelWard] = useState('');
     const [locLoading, setLocLoading] = useState(false);
     const [aiLoading, setAiLoading] = useState(false);
-    const [unreadCount, setUnreadCount] = useState(0);
 
     useEffect(() => {
         dispatch(getMyBuildings());
         return () => dispatch(reset());
     }, [dispatch]);
 
-    useEffect(() => {
-        notificationService.getNotifications()
-            .then((list) => setUnreadCount((list || []).filter((n) => !n.is_read).length))
-            .catch(() => {});
-    }, []);
 
     useEffect(() => {
         axios.get('https://provinces.open-api.vn/api/?depth=1')
@@ -563,7 +533,7 @@ const PropertyList = () => {
                 margin: '0 auto'
             }}
         >
-            <TopAppBar unreadCount={unreadCount} user={user} />
+            <LandlordTopBar />
             {/* Header */}
             <div className="flex items-end justify-between mb-6 mt-2">
                 <div>

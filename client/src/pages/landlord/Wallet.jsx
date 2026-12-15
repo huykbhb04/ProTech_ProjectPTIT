@@ -17,10 +17,10 @@ import {
     UserRound,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
-import notificationService from '../../services/notificationService';
 import monetizationService from '../../services/monetizationService';
 import listingService from '../../services/listingService';
 import { submitCheckoutForm } from '../../utils/checkoutForm';
+import LandlordTopBar from '../../components/landlord/LandlordTopBar';
 
 const LIMIT = 10;
 
@@ -34,35 +34,6 @@ const Avatar = ({ src, size }) => (
             <UserRound size={Math.round(size * 0.55)} />
         </span>
     )
-);
-
-const TopAppBar = ({ unreadCount, user }) => (
-    <header
-        className="fixed top-16 md:top-0 left-0 md:left-[260px] right-0 h-20 flex items-center justify-between px-4 md:px-6 z-30 border-b"
-        style={{ backgroundColor: '#faf8ff', borderColor: '#c3c6d7' }}
-    >
-        <div className="flex items-center gap-6">
-            <h2 className="text-[24px] leading-8 font-semibold tracking-tight" style={{ color: '#191b23' }}>Ví &amp; Thanh toán</h2>
-            <div className="hidden md:flex items-center gap-5">
-                <span className="pb-1 text-[14px] font-bold border-b-2" style={{ color: '#2563eb', borderColor: '#2563eb' }}>Tất cả giao dịch</span>
-                <Link to="/landlord/campaigns" className="text-[14px] font-medium transition-colors hover:text-[#2563eb]" style={{ color: '#434655' }}>Quản lý quảng cáo</Link>
-            </div>
-        </div>
-        <div className="flex items-center gap-3">
-            <Link to="/landlord/notifications" className="flex h-10 w-10 items-center justify-center rounded-lg transition-all hover:bg-[#f3f3fe] relative" title="Thông báo">
-                <Bell style={{ color: '#434655', width: 22, height: 22 }} />
-                {unreadCount > 0 && <span className="absolute top-2 right-2 h-2 w-2 rounded-full" style={{ backgroundColor: '#ba1a1a' }} />}
-            </Link>
-            <div className="h-6 w-px mx-1" style={{ backgroundColor: '#c3c6d7' }} />
-            <div className="flex items-center gap-2.5 rounded-lg py-1 pl-1 pr-2">
-                <Avatar src={user?.avatar_url} size={36} />
-                <div className="hidden text-left sm:block">
-                    <p className="text-[14px] font-medium leading-tight" style={{ color: '#191b23' }}>{user?.full_name || user?.fullName || 'Chủ nhà'}</p>
-                    <p className="text-[12px] font-normal" style={{ color: '#434655' }}>Chủ nhà</p>
-                </div>
-            </div>
-        </div>
-    </header>
 );
 
 const StatBox = ({ label, value, borderRight }) => (
@@ -277,8 +248,7 @@ const TopUpModal = ({ isOpen, onClose, onSubmit, amount, setAmount, token }) => 
 
 const Wallet = () => {
     const navigate = useNavigate();
-    const { token, user } = useSelector((s) => s.auth);
-    const [unreadCount, setUnreadCount] = useState(0);
+    const { token } = useSelector((s) => s.auth);
     const [wallet, setWallet] = useState({ balance: 0 });
     const [fullHistory, setFullHistory] = useState([]);
     const [packages, setPackages] = useState([]);
@@ -320,9 +290,6 @@ const Wallet = () => {
             }
         };
         load();
-        notificationService.getNotifications()
-            .then((list) => setUnreadCount((list || []).filter((n) => !n.is_read).length))
-            .catch(() => {});
     }, [token]);
 
     const fetchListings = async (page) => {
@@ -394,7 +361,7 @@ const Wallet = () => {
 
     return (
         <div className="min-h-screen bg-[#faf8ff] px-6 pb-20 pt-20 font-['Be_Vietnam_Pro',sans-serif]">
-            <TopAppBar unreadCount={unreadCount} user={user} />
+            <LandlordTopBar />
             <div className="mx-auto max-w-[1280px]">
                 <div className="mb-6 flex items-end justify-between mt-2">
                     <div>
