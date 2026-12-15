@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { getAllUsers, createUser, updateUser, updateUserStatus, deleteUser, reviewVerification, reset } from '../../features/admin/adminUserSlice';
-import { Search, UserPlus, Pencil, Trash2, UserX, UserCheck, CircleCheck, CircleX, Clock, X, Loader } from 'lucide-react';
+import { Search, UserPlus, Pencil, Trash2, UserX, UserCheck, CircleCheck, CircleX, Clock, X, Loader, ShieldCheck } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import AdminPageHeader from '../../components/admin/AdminPageHeader';
+import ReputationAdjustModal from '../../components/admin/ReputationAdjustModal';
 
 /* ── Role Badge ── */
 const RoleBadge = ({ role }) => {
@@ -41,6 +42,7 @@ const UserManagement = () => {
     const [showEdit, setShowEdit] = useState(false);
     const [selUser, setSelUser] = useState(null);
     const [reviewUser, setReviewUser] = useState(null);
+    const [reputationUser, setReputationUser] = useState(null);
     const [formData, setFormData] = useState({ fullName: '', email: '', password: '', phoneNumber: '', role: 'tenant', status: 'active' });
 
     useEffect(() => { dispatch(getAllUsers(filters)); }, [dispatch, filters]);
@@ -182,7 +184,10 @@ const UserManagement = () => {
                                         <p className="text-sm font-medium text-gray-700">{u.email}</p>
                                         <p className="meta-text text-gray-400">{u.phone_number || '—'}</p>
                                     </td>
-                                    <td className="table-cell"><RoleBadge role={u.role} /></td>
+                                    <td className="table-cell">
+                                        <RoleBadge role={u.role} />
+                                        {u.role === 'landlord' && <p className="meta-text mt-1 text-gray-500">Uy tín {u.reputation_score ?? 100}/100</p>}
+                                    </td>
                                     <td className="table-cell">
                                         {u.is_verified ? (
                                             <CircleCheck size={16} className="text-emerald-500" />
@@ -198,6 +203,11 @@ const UserManagement = () => {
                                     <td className="table-cell"><StatusDot status={u.status} /></td>
                                     <td className="table-cell text-right">
                                         <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                            {u.role === 'landlord' && (
+                                                <button onClick={() => setReputationUser(u)} title="Điểm uy tín" className="p-2 border border-gray-200 text-gray-500 hover:text-black hover:border-black transition-all">
+                                                    <ShieldCheck size={13} />
+                                                </button>
+                                            )}
                                             <button onClick={() => openEdit(u)} title="Sửa" className="p-2 border border-gray-200 text-gray-500 hover:text-black hover:border-black transition-all">
                                                 <Pencil size={13} />
                                             </button>
@@ -307,6 +317,14 @@ const UserManagement = () => {
                         </form>
                     </div>
                 </div>
+            )}
+
+            {reputationUser && (
+                <ReputationAdjustModal
+                    user={reputationUser}
+                    onClose={() => setReputationUser(null)}
+                    onChanged={() => dispatch(getAllUsers(filters))}
+                />
             )}
         </div>
     );

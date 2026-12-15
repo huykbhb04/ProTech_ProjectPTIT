@@ -60,7 +60,14 @@ api.interceptors.request.use(
 
 // Handle unauthorized responses
 api.interceptors.response.use(
-    (response) => response,
+    (response) => {
+        // Một thao tác thay đổi dữ liệu có thể đổi số việc cần xử lý trên thanh bên.
+        const method = String(response.config?.method || 'get').toLowerCase();
+        if (method !== 'get' && typeof window !== 'undefined') {
+            window.dispatchEvent(new Event('sidebar-counts:refresh'));
+        }
+        return response;
+    },
     (error) => {
         const requestUrl = error.config?.url || '';
         const isLoginRequest = requestUrl.includes('/auth/login');

@@ -274,7 +274,7 @@ class Listing {
     // What a visitor may know about the person renting out the room.
     static async getLandlordProfile(landlordId) {
         const [rows] = await db.execute(`
-            SELECT u.is_verified, u.created_at,
+            SELECT u.is_verified, u.created_at, u.reputation_score,
                    (SELECT COUNT(*)
                     FROM room_listings rl
                     JOIN rooms r ON rl.room_id = r.room_id
@@ -291,6 +291,7 @@ class Listing {
         return {
             is_verified: Boolean(rows[0].is_verified),
             joined_at: rows[0].created_at,
+            reputation_score: Number(rows[0].reputation_score ?? 100),
             listing_count: Number(rows[0].listing_count)
         };
     }

@@ -5,6 +5,8 @@ import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { logout, reset } from '../features/auth/authSlice';
 import { resetSavedListings } from '../features/savedListings/savedListingsSlice';
+import useSidebarCounts from '../hooks/useSidebarCounts';
+import NavBadge from '../components/layout/NavBadge';
 import {
     Users, LogOut, Menu, X, Search, Palette, Folder,
     TrendingUp, Megaphone, DollarSign, Shield, ShieldCheck,
@@ -22,7 +24,13 @@ const MENU_ITEMS = [
     { path: '/admin/theme', label: 'Quản lý giao diện', icon: Palette },
 ];
 
-const NavList = ({ onLinkClick }) => {
+const COUNT_KEYS = {
+    '/admin/users': 'users',
+    '/admin/reports': 'reports',
+    '/admin/banners': 'banners',
+};
+
+const NavList = ({ onLinkClick, counts = {} }) => {
     const { pathname } = useLocation();
     return (
         <nav className="flex-1 overflow-y-auto py-2 px-3 space-y-1" aria-label="Menu quản trị">
@@ -35,7 +43,7 @@ const NavList = ({ onLinkClick }) => {
                         to={item.path}
                         onClick={onLinkClick}
                         aria-current={isActive ? 'page' : undefined}
-                        className={`flex items-center gap-3 px-3 py-2.5 transition-colors duration-200 ${
+                        className={`flex items-center justify-between gap-3 px-3 py-2.5 transition-colors duration-200 ${
                             isActive ? 'text-white font-bold border-l-[3px] rounded-r-lg' : 'text-white/70 font-normal rounded-lg hover:bg-white/5 hover:text-white'
                         }`}
                         style={{
@@ -43,8 +51,11 @@ const NavList = ({ onLinkClick }) => {
                             borderLeftColor: isActive ? '#dbe1ff' : 'transparent',
                         }}
                     >
-                        <Icon style={{ width: 20, height: 20 }} />
-                        <span className="text-[16px] leading-6">{item.label}</span>
+                        <span className="flex items-center gap-3">
+                            <Icon style={{ width: 20, height: 20 }} />
+                            <span className="text-[16px] leading-6">{item.label}</span>
+                        </span>
+                        <NavBadge count={counts[COUNT_KEYS[item.path]]} />
                     </Link>
                 );
             })}
@@ -106,6 +117,7 @@ const AdminLayout = () => {
     const navigate = useNavigate();
     const dispatch = useDispatch();
     const { user } = useSelector((state) => state.auth);
+    const counts = useSidebarCounts();
 
     const onLogout = () => {
         dispatch(logout()); dispatch(reset()); dispatch(resetSavedListings()); navigate('/');
@@ -118,7 +130,7 @@ const AdminLayout = () => {
                 style={{ backgroundColor: '#0c1a3a', borderColor: '#c3c6d7' }}
             >
                 <SidebarHeader />
-                <NavList />
+                <NavList counts={counts} />
                 <AccountRow user={user} />
                 <LogoutBtn onLogout={onLogout} />
             </aside>
@@ -148,7 +160,7 @@ const AdminLayout = () => {
                         <div className="absolute inset-0" style={{ backgroundColor: 'rgba(0,0,0,0.5)' }} onClick={() => setIsSidebarOpen(false)} />
                         <aside className="absolute left-0 top-0 h-full w-[260px] flex flex-col" style={{ backgroundColor: '#0c1a3a' }}>
                             <SidebarHeader showClose onClose={() => setIsSidebarOpen(false)} />
-                            <NavList onLinkClick={() => setIsSidebarOpen(false)} />
+                            <NavList counts={counts} onLinkClick={() => setIsSidebarOpen(false)} />
                             <AccountRow user={user} onLinkClick={() => setIsSidebarOpen(false)} />
                             <LogoutBtn onLogout={onLogout} />
                         </aside>

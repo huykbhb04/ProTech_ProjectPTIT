@@ -1,5 +1,6 @@
 import React from 'react';
 import { BadgeCheck, Calendar, MessageCircle, Phone, ShieldAlert } from 'lucide-react';
+import ReputationBadge from '../common/ReputationBadge';
 
 const ago = (ms) => {
     const minutes = Math.floor(Math.max(0, Date.now() - ms) / 60000);
@@ -49,10 +50,11 @@ const LandlordCard = ({ listing, hasBooking, onBooking, onMessage }) => {
             {profile && (
                 <dl className="mb-6 divide-y divide-[#e2e8f0] border-y border-[#e2e8f0] text-[14px]">
                     {[
+                        ['Điểm uy tín', profile.reputation_score != null ? `${profile.reputation_score}/100` : null],
                         ['Tin đang đăng', `${profile.listing_count} tin`],
                         ['Trạng thái', activity(profile.presence)],
                         ['Tham gia từ', new Date(String(profile.joined_at).replace(' ', 'T')).toLocaleDateString('vi-VN')],
-                    ].map(([label, value]) => (
+                    ].filter(([, value]) => value !== null).map(([label, value]) => (
                         <div key={label} className="flex items-center justify-between gap-4 py-2.5">
                             <dt className="text-[#737686]">{label}</dt>
                             <dd className={`text-right font-semibold ${label === 'Trạng thái' && online ? 'text-emerald-700' : 'text-[#191b23]'}`}>{value}</dd>

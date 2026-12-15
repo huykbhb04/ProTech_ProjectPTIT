@@ -6,6 +6,8 @@ import { logout, reset } from '../features/auth/authSlice';
 import { resetSavedListings } from '../features/savedListings/savedListingsSlice';
 import chatService from '../services/chatService';
 import chatSocket from '../services/chatSocket';
+import useSidebarCounts from '../hooks/useSidebarCounts';
+import NavBadge from '../components/layout/NavBadge';
 import {
     LayoutDashboard, Bell, Building2, Home, Calendar, FileText,
     Receipt, CreditCard, Megaphone, Settings, LogOut, Menu, X, MessageSquare
@@ -25,14 +27,23 @@ const MENU_ITEMS = [
     { path: '/landlord/maintenance', label: 'Bảo trì', icon: Settings },
 ];
 
-const NavList = ({ onLinkClick, unreadMessages }) => {
+// Mục thanh bên -> khóa trong kết quả /sidebar-counts (tin nhắn lấy từ chat riêng).
+const COUNT_KEYS = {
+    '/landlord/notifications': 'notifications',
+    '/landlord/bookings': 'bookings',
+    '/landlord/contracts': 'contracts',
+    '/landlord/bills': 'bills',
+    '/landlord/maintenance': 'maintenance',
+};
+
+const NavList = ({ onLinkClick, unreadMessages, counts = {} }) => {
     const location = useLocation();
     return (
         <nav className="flex-1 overflow-y-auto py-2 px-3 space-y-1">
             {MENU_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const isActive = location.pathname === item.path || location.pathname.startsWith(item.path + '/');
-                const badge = item.path === '/landlord/messages' ? unreadMessages : 0;
+                const badge = item.path === '/landlord/messages' ? unreadMessages : counts[COUNT_KEYS[item.path]] || 0;
                 return (
                     <Link
                         key={item.path}
@@ -50,11 +61,7 @@ const NavList = ({ onLinkClick, unreadMessages }) => {
                             <Icon style={{ width: 20, height: 20 }} />
                             <span className="text-[16px] leading-6">{item.label}</span>
                         </span>
-                        {badge > 0 && (
-                            <span className="rounded-full px-2 py-0.5 text-[12px] font-semibold leading-4" style={{ backgroundColor: '#2563eb', color: '#ffffff' }}>
-                                {badge}
-                            </span>
-                        )}
+                        <NavBadge count={badge} />
                     </Link>
                 );
             })}
@@ -98,6 +105,7 @@ const LogoutBtn = ({ onLogout }) => (
 const LandlordLayout = () => {
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
     const [unreadMessages, setUnreadMessages] = useState(0);
+    const counts = useSidebarCounts();
     const navigate = useNavigate();
     const dispatch = useDispatch();
 
@@ -127,7 +135,7 @@ const LandlordLayout = () => {
                 style={{ backgroundColor: '#0c1a3a', borderColor: '#c3c6d7' }}
             >
                 <SidebarHeader />
-                <NavList unreadMessages={unreadMessages} />
+                <NavList unreadMessages={unreadMessages} counts={counts} />
                 <LogoutBtn onLogout={onLogout} />
             </aside>
 
@@ -165,7 +173,7 @@ const LandlordLayout = () => {
                             style={{ backgroundColor: '#0c1a3a' }}
                         >
                             <SidebarHeader showClose onClose={() => setIsSidebarOpen(false)} />
-                            <NavList unreadMessages={unreadMessages} onLinkClick={() => setIsSidebarOpen(false)} />
+                            <NavList unreadMessages={unreadMessages} counts={counts} onLinkClick={() => setIsSidebarOpen(false)} />
                             <LogoutBtn onLogout={onLogout} />
                         </aside>
                     </div>

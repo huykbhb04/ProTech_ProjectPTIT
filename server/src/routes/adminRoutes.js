@@ -28,6 +28,16 @@ router.put('/payment-methods/:id', paymentMethodController.adminUpdate);
 router.patch('/payment-methods/:id/toggle', paymentMethodController.adminToggle);
 router.delete('/payment-methods/:id', paymentMethodController.adminDelete);
 
+// ===== LANDLORD REPUTATION =====
+const reputationController = require('../controllers/reputationController');
+router.get('/users/:id/reputation', reputationController.adminGet);
+router.post('/users/:id/reputation', reputationController.adminAdjust);
+
+// ===== TENANT COMPLAINTS ABOUT LANDLORDS =====
+const complaintController = require('../controllers/complaintController');
+router.get('/landlord-complaints', complaintController.adminList);
+router.put('/landlord-complaints/:id/resolve', complaintController.adminResolve);
+
 // ===== SYSTEM CONFIGS =====
 const adminConfigController = require('../controllers/adminConfigController');
 router.get('/system-configs', adminConfigController.getSystemConfigs);

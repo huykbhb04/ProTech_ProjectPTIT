@@ -7,9 +7,11 @@ import {
 import { toast } from 'react-hot-toast';
 import reportService from '../../services/reportService';
 import AdminPageHeader from '../../components/admin/AdminPageHeader';
+import TenantComplaintsTab from '../../components/admin/TenantComplaintsTab';
 
 const ReportManagement = () => {
-    const [activeTab, setActiveTab] = useState('reports'); // 'reports' or 'disputes'
+    const [activeTab, setActiveTab] = useState('reports'); // 'reports', 'disputes' hoặc 'complaints'
+    const [complaintCount, setComplaintCount] = useState(null);
     const [reports, setReports] = useState([]);
     const [disputes, setDisputes] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -24,6 +26,7 @@ const ReportManagement = () => {
     const [showImageLightbox, setShowImageLightbox] = useState(null);
 
     const fetchData = async () => {
+        if (activeTab === 'complaints') { setLoading(false); return; }
         setLoading(true);
         try {
             if (activeTab === 'reports') {
@@ -108,12 +111,13 @@ const ReportManagement = () => {
     return (
         <div className="space-y-6">
             
-            <AdminPageHeader eyebrow="Kiểm duyệt" title="Quản lý phản ánh và khiếu nại" description="Duyệt phản ánh tin đăng bất thường từ người thuê và khiếu nại giải trình của chủ trọ." />
+            <AdminPageHeader eyebrow="Kiểm duyệt" title="Quản lý phản ánh và khiếu nại" description="Duyệt phản ánh tin đăng, khiếu nại giải trình của chủ trọ và khiếu nại của người thuê đối với chủ trọ." />
 
             <div className="flex flex-wrap gap-2" role="tablist">
                 {[
                     { id: 'reports', label: `Phản ánh tin đăng (${reports.length})` },
                     { id: 'disputes', label: `Đơn khiếu nại chủ trọ (${disputes.length})` },
+                    { id: 'complaints', label: `Khiếu nại từ người thuê${complaintCount === null ? '' : ` (${complaintCount})`}` },
                 ].map((tab) => (
                     <button
                         key={tab.id}
@@ -127,7 +131,9 @@ const ReportManagement = () => {
                 ))}
             </div>
 
-            {loading ? (
+            {activeTab === 'complaints' ? (
+                <TenantComplaintsTab onLoaded={setComplaintCount} />
+            ) : loading ? (
                 <div className="flex justify-center items-center py-20 bg-white rounded-2xl border border-[#c3c6d7]">
                     <Loader2 className="animate-spin text-[#2563eb]" size={40} />
                 </div>

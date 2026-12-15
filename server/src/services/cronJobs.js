@@ -31,12 +31,25 @@ class CronJobs {
             timezone: 'Asia/Ho_Chi_Minh'
         });
 
+        // 4. Hồi điểm uy tín cho chủ trọ không vi phạm thêm (mỗi ngày lúc 3:00)
+        cron.schedule('0 3 * * *', async () => {
+            try {
+                const result = await require('./reputationService').runAutoRecovery();
+                console.log(`🛡️ Reputation recovery: ${result.recovered}/${result.checked} landlords`);
+            } catch (error) {
+                console.error('[Reputation] Auto recovery failed:', error.message);
+            }
+        }, {
+            timezone: 'Asia/Ho_Chi_Minh'
+        });
+
         initWalletTopupPoller();
 
         console.log('✅ Cron Jobs initialized successfully');
         console.log('   - Invoice reminders: 25th @ 9:00 AM');
         console.log('   - Overdue check: Daily @ 6:00 AM');
         console.log('   - Payment reminders: 7th @ 10:00 AM');
+        console.log('   - Reputation recovery: Daily @ 3:00 AM');
         console.log('   - Wallet topup polling: every interval');
     }
 

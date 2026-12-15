@@ -84,9 +84,9 @@ exports.submitReport = async (req, res) => {
         // Filter 3: Reputation score updates
         // If reported for 'fake_info' or 'no_contact', automatically decrease reputation score
         if (reason === 'fake_info') {
-            await User.updateReputationScore(landlordId, -5); // deduct 5 points
+            await User.updateReputationScore(landlordId, -5, { source: 'report', reason: 'Tin đăng bị phản ánh thông tin sai sự thật', refId: reportId }); // deduct 5 points
         } else if (reason === 'no_contact') {
-            await User.updateReputationScore(landlordId, -3); // deduct 3 points
+            await User.updateReputationScore(landlordId, -3, { source: 'report', reason: 'Tin đăng bị phản ánh không liên hệ được', refId: reportId }); // deduct 3 points
         }
 
         res.status(201).json({
@@ -186,7 +186,7 @@ exports.adminResolveReport = async (req, res) => {
             );
 
             // Deduct landlord reputation score
-            await User.updateReputationScore(landlord_id, -20);
+            await User.updateReputationScore(landlord_id, -20, { source: 'report', reason: 'Admin khóa tin đăng do vi phạm' });
 
             // Resolve all pending reports for this listing
             await ReportModel.updateAllReportsForListing(listing_id, 'resolved_lock', adminNotes);
@@ -231,7 +231,7 @@ exports.adminResolveReport = async (req, res) => {
             }
 
             // Restore landlord reputation score (kindness/reward for being innocent, add 5 points)
-            await User.updateReputationScore(landlord_id, 5);
+            await User.updateReputationScore(landlord_id, 5, { source: 'report', reason: 'Phản ánh bị bác bỏ, tin đăng được khôi phục' });
 
             // Resolve all pending reports for this listing
             await ReportModel.updateAllReportsForListing(listing_id, 'resolved_dismiss', adminNotes);
@@ -284,7 +284,7 @@ exports.adminResolveDispute = async (req, res) => {
             await ReportModel.updateDisputeStatus(disputeId, 'resolved_approved', adminNotes);
 
             // Boost landlord reputation score for being cleared
-            await User.updateReputationScore(landlord_id, 10);
+            await User.updateReputationScore(landlord_id, 10, { source: 'dispute', reason: 'Khiếu nại giải trình được chấp nhận' });
 
         } else if (action === 'reject') {
             // Reject dispute, listing remains locked/hidden

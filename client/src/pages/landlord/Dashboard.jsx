@@ -10,6 +10,7 @@ import {
 import notificationService from '../../services/notificationService';
 import statisticsService from '../../services/statisticsService';
 import { Spinner } from '../../components/ui';
+import ReputationModal from '../../components/landlord/ReputationModal';
 
 /* ── Page Header ── */
 const PageHeader = ({ label, title, description, actions }) => (
@@ -163,7 +164,7 @@ const PortfolioSummary = ({ totalBuildings, totalRooms, occupiedRooms }) => (
 );
 
 /* ── Reputation Score Card ── */
-const ReputationScoreCard = ({ score = 100 }) => {
+const ReputationScoreCard = ({ score = 100, onShowHistory }) => {
     let badgeClass = 'bg-[#10b981]'; // green
     let ringColor = '#10b981';
     let text = 'Rất uy tín';
@@ -211,6 +212,9 @@ const ReputationScoreCard = ({ score = 100 }) => {
                     <p className="mt-2 text-sm text-white/60 leading-relaxed">
                         {desc}
                     </p>
+                    <button type="button" onClick={onShowHistory} className="mt-2 text-sm font-semibold text-[#93b4ff] underline-offset-2 hover:underline">
+                        Xem lịch sử điểm
+                    </button>
                 </div>
             </div>
         </div>
@@ -270,6 +274,7 @@ const LandlordDashboard = () => {
     const { user } = useSelector(state => state.auth);
     const [notifications, setNotifications] = useState([]);
     const [stats, setStats] = useState(null);
+    const [showReputation, setShowReputation] = useState(false);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
@@ -506,9 +511,11 @@ const LandlordDashboard = () => {
                     />
 
                     {/* Landlord Reputation Score */}
-                    <ReputationScoreCard score={stats?.reputationScore} />
+                    <ReputationScoreCard score={stats?.reputationScore} onShowHistory={() => setShowReputation(true)} />
                 </div>
             </div>
+
+            {showReputation && <ReputationModal onClose={() => setShowReputation(false)} />}
         </div>
     );
 };

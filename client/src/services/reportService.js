@@ -29,6 +29,17 @@ const reportService = {
     adminResolveDispute: async (disputeId, actionData) => {
         const response = await api.post(`${API_PATH}/admin/disputes/${disputeId}/resolve`, actionData);
         return response.data;
+    },
+
+    // Khiếu nại của người thuê đối với chủ trọ
+    adminGetTenantComplaints: async () => {
+        const response = await api.get('/admin/landlord-complaints');
+        return response.data;
+    },
+
+    adminResolveTenantComplaint: async (complaintId, payload) => {
+        const response = await api.put(`/admin/landlord-complaints/${complaintId}/resolve`, payload);
+        return response.data;
     }
 };
 
